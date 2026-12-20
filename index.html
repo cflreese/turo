@@ -817,8 +817,9 @@ function plannerView(){
   const PZ=puzzleView(day,P);
   if(PZ.P)PZ.P.forEach(p=>{if(!meta[p.b.id]){const c=p.b.cars||{};meta[p.b.id]={car:c.name,addr:c.addr,host:(c.profiles||{}).name}}});
   const showP=PZ.P||P;
+  const miss=showP.filter(p=>{const r=p.b.raw||{};if(!r.ret_day)return false;const t=claimT(r.ret_day,r.ret_min,22);return t&&(t.day<day||(t.day===day&&p.en>t.min))}).length;
   const nLate=showP.filter(p=>p.late>0).length,drv=showP.reduce((a,p)=>a+(p.drive||0),0);
-  const strip2=showP.length?`<div class="card" style="border-left:4px solid ${nLate?'#e5484d':'#2fa866'}"><div class="row"><div class="grow"><b>${showP.length} stop${showP.length>1?'s':''} · done ${fmt(showP[showP.length-1].en)}</b><div class="sub">${drv} min driving · ${nLate?'<span class="late">'+nLate+' running late</span>':'nobody late'}${PZ.P?' · includes your picks':''}</div></div><span class="pill ${nLate?'red':'grn'}">${nLate?'Conflicts':'On track'}</span></div></div>`:'';
+  const strip2=showP.length?`<div class="card" style="border-left:4px solid ${nLate?'#e5484d':'#2fa866'}"><div class="row"><div class="grow"><b>${showP.length} stop${showP.length>1?'s':''} · done ${fmt(showP[showP.length-1].en)}</b><div class="sub">${drv} min driving · ${nLate?'<span class="late">'+nLate+' running late</span>':'nobody late'} · ${miss?'<span class="late">'+miss+' past the 22-hour target</span>':'all inside the 22-hour target'}${PZ.P?' · includes your picks':''}</div></div><span class="pill ${nLate?'red':'grn'}">${nLate?'Conflicts':'On track'}</span></div></div>`:'';
   const chart=showP.length?`<div class="card"><b>Your day${PZ.P?' with your picks':''}</b>${head1}${dayLine(showP,PZ.P?PZ.base:null,PZ.P?PZ.ids:null,meta,'',day)}</div>`:'<div class="card sub">No stops on this day.</div>';
   const map=P.length?`<div id="bmap" style="height:200px;border-radius:12px;margin:10px 0;overflow:hidden;background:#161616"></div>`:'';
   // best order
@@ -838,6 +839,7 @@ function reqItem(r){
   else if(r.kind==='special'){m=effBase(car.size||'Sedan');e=r.time_min;dl=r.deadline_min||S.set.end_min}
   else if(r.kind==='runner'){m=60;e=r.time_min;dl=r.deadline_min||e+60}
   else{m=30;e=r.time_min;dl=r.deadline_min||e+30}
+  const tg=r.ret_day?claimT(r.ret_day,r.ret_min,22):null;if(tg){if(tg.day<r.day)dl=e;else if(tg.day===r.day)dl=Math.min(dl,tg.min)}
   return {id:'cand'+r.id,loc:car.loc,mins:m,earliest:e,deadline:dl,cars:{name:KIND[r.kind]+' · '+(car.name||''),addr:car.addr,size:car.size||'Sedan',profiles:r.profiles},cand:r}}
 function candList(day){
   const C=[];
@@ -862,8 +864,9 @@ function puzzle(day,C,inc){
   const idOf=k=>(C.find(c=>c.key===k)||{}).id,nameOf=id=>{const p=cur.P.find(x=>x.b.id===id);return p?((p.b.cars&&p.b.cars.name)||'Stop'):'Stop'};
   const newLate=ev=>[...ev.late].filter(id=>!base.late.has(id));
   const solo={};C.forEach(c=>{const e=puzzleEval(day,[c.key],C);solo[c.key]={nl:newLate(e),self:e.late.has(c.id),e}});
-  const sugg={};C.forEach(c=>{if(c.type!=='req')return;const z=solo[c.key];if(!z.self&&!z.nl.length)return;const it=reqItem(c.r),lim=Math.min(S.set.end_min-it.mins,it.deadline-it.mins+90);
+  const sugg={};C.forEach(c=>{if(c.type!=='req')return;const z=solo[c.key];if(!z.self&&!z.nl.length)return;const it=reqItem(c.r),lim=Math.min(S.set.end_min-it.mins,it.deadline-it.mins);
     for(let T=Math.ceil(it.earliest/15)*15+15;T<=lim;T+=15){const e=puzzleEval(day,[c.key],C,{[c.key]:T});if(![...e.late].some(id=>!base.late.has(id))){sugg[c.key]=T;break}}});
+  const needAlt=C.filter(c=>c.type==='req'&&(solo[c.key].self||solo[c.key].nl.length)&&!sugg[c.key]);
   const clash=[];
   for(let i=0;i<C.length;i++)for(let j=i+1;j<C.length;j++){const a=C[i],b=C[j],e=puzzleEval(day,[a.key,b.key],C),nl=newLate(e),u=new Set([...solo[a.key].nl,...solo[b.key].nl,...(solo[a.key].self?[a.id]:[]),...(solo[b.key].self?[b.id]:[])]),extra=[...nl].filter(x=>!u.has(x));if(extra.length)clash.push({a,b,who:extra})}
   // causes in current picks
@@ -872,7 +875,33 @@ function puzzle(day,C,inc){
   let bestC=null;const n=C.length;
   if(n&&n<=6){for(let m=(1<<n)-1;m>=1;m--){const ks=C.filter((c,i)=>m&(1<<i)).map(c=>c.key),e=puzzleEval(day,ks,C);
       if([...e.late].every(id=>base.late.has(id))&&!ks.some(k=>e.late.has(idOf(k)))){const sz=ks.length;if(!bestC||sz>bestC.ks.length||(sz===bestC.ks.length&&e.cost<bestC.e.cost))bestC={ks,e}}}}
-  return {base,cur,solo,clash,causes,bestC,nameOf,newLate,sugg}}
+  return {base,cur,solo,clash,causes,bestC,nameOf,newLate,sugg,needAlt}}
+
+S.alt=S.alt||{};
+function altTxt(c){const a=S.alt[c.key+'|'+c.r.status+'|'+(S.reqs||[]).length];
+  if(a===undefined)return ' · looking for another day…';
+  if(a===null)return c.r.ret_day?' · <b class="late">no day fits inside the 22 hours. Ask the host to arrange another way, or decline.</b>':' · no other day found soon';
+  return ' · other option: <b>'+dlab(a.day)+' '+fmt(a.st)+' to '+fmt(a.en)+'</b>'+(c.r.ret_day?' (still inside the 22 hours)':'')}
+async function altAll(){
+  if(S.altBusy||S.view!=='planner')return;const C=candList(S.day);
+  const todo=C.filter(c=>c.type==='req'&&S.alt[c.key+'|'+c.r.status+'|'+(S.reqs||[]).length]===undefined);if(!todo.length)return;
+  const inc0=[];S.altBusy=true;let any=false;
+  for(const c of todo){
+    const z=puzzleEval(S.day,[c.key],C),b0=puzzleEval(S.day,[],C);
+    const fails=z.late.has(c.id)||[...z.late].some(id=>!b0.late.has(id));
+    const k=c.key+'|'+c.r.status+'|'+(S.reqs||[]).length;
+    if(!fails){S.alt[k]=undefined;continue}
+    const it=reqItem(c.r),tg=c.r.ret_day?claimT(c.r.ret_day,c.r.ret_min,22):null;let found=null;
+    let d=addDays(S.day,1),g=0;
+    while(g++<10&&!found){
+      if(tg&&d>tg.day)break;if(!tg&&g>4)break;
+      if(isOpen(d)){
+        try{await loadBusy(d);const slots=await getSlots(d),t0=dayStartT(d),dl=(tg&&d===tg.day)?Math.min(tg.min,S.set.end_min):S.set.end_min;
+          for(let T=Math.ceil(Math.max(S.set.start_min,0)/15)*15;T<=dl-it.mins;T+=15){const f=fitCheck(slots,{id:'new',loc:it.loc,mins:it.mins,earliest:T,deadline:dl},t0);if(f.level!=='red'){found={day:d,st:f.mine.st,en:f.mine.en};break}}}catch(e){}
+      }
+      d=addDays(d,1)}
+    S.alt[k]=found;any=true}
+  S.altBusy=false;if(any&&S.view==='planner')render()}
 function pzToggle(k){S.inc=S.inc||{};const a=S.inc[S.day]||[];S.inc[S.day]=a.includes(k)?a.filter(x=>x!==k):a.concat(k);render()}
 function pzSet(ks){S.inc=S.inc||{};S.inc[S.day]=ks;render()}
 async function pzAccept(){
@@ -886,7 +915,7 @@ function puzzleView(day,P0){
   const inc=((S.inc&&S.inc[day])||[]).filter(k=>C.some(c=>c.key===k));
   const Z=puzzle(day,C,inc),idOf=k=>C.find(c=>c.key===k).id;
   const dotOf=c=>{const z=Z.solo[c.key];return z.self?'r':z.nl.length?'a':'g'};
-  const txtOf=c=>{const z=Z.solo[c.key];const fx=[...Z.base.late].filter(id=>!z.e.late.has(id));return (z.self?'Too late on its own':z.nl.length?'Alone, it makes '+z.nl.map(Z.nameOf).join(', ')+' late':'Fits by itself')+(fx.length?' · fixes '+fx.map(Z.nameOf).join(', ')+' being late':'')+(Z.sugg[c.key]?' · would fit if it started at '+fmt(Z.sugg[c.key]):'')};
+  const txtOf=c=>{const z=Z.solo[c.key];const fx=[...Z.base.late].filter(id=>!z.e.late.has(id));return (z.self?'Too late on its own':z.nl.length?'Alone, it makes '+z.nl.map(Z.nameOf).join(', ')+' late':'Fits by itself')+(fx.length?' · fixes '+fx.map(Z.nameOf).join(', ')+' being late':'')+(Z.sugg[c.key]?' · would fit if it started at '+fmt(Z.sugg[c.key])+(c.r.ret_day?' (still inside the 22 hours)':''):(Z.needAlt.includes(c)?altTxt(c):''))};
   const rows=C.map(c=>{const on=inc.includes(c.key),why=on&&Z.cur.late.has(c.id)?`<div class="why">With your other picks, this one would be ${Math.round((Z.cur.P.find(p=>p.b.id===c.id)||{}).late||0)} min late.</div>`:'';
     return `<div class="card pdec ${dotOf(c)}${on?' pon':''}"><div class="row"><div class="grow"><b>${esc(c.name)}</b><div class="sub">${esc(c.sub)}</div><div class="sub" style="margin-top:2px"><span class="pd ${dotOf(c)}" style="display:inline-block;margin-right:5px"></span>${txtOf(c)}</div></div><button class="btn ${on?'':'ghost'} sm" onclick="pzToggle('${c.key}')">${on?'\u2713 In':'+ Add'}</button></div>${why}</div>`}).join('');
   const lateIds=[...Z.cur.late];
@@ -1482,7 +1511,7 @@ function render(){
   const a=$('app');
   if(S.terms){a.innerHTML=termsView();return}
   a.innerHTML=(!S.user?authView():S.recovery?authView():!S.profile?head()+banner()+'<p class="sub">Loading…</p>':S.profile.role==='admin'?adminView():hostView())+(S.user&&!S.recovery?timerBar():'');
-  if(S.user&&S.profile&&S.profile.role==='admin'&&(S.view==='today'||S.view==='planner')){drawMap();fetchDrives();if(S.here)hereCalc(false);if(S.view==='planner'&&S.pt&&S.pt.k==='r')setTimeout(()=>reqFit(S.pt.id),80)}
+  if(S.user&&S.profile&&S.profile.role==='admin'&&(S.view==='today'||S.view==='planner')){drawMap();fetchDrives();if(S.here)hereCalc(false);if(S.view==='planner'){setTimeout(altAll,300);if(S.pt&&S.pt.k==='r')setTimeout(()=>reqFit(S.pt.id),80)}}
 }
 if(location.hash==='#terms')S.terms=true;
 boot();
