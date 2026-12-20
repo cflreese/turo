@@ -895,9 +895,26 @@ async function loadOffers(quiet){const r=await sb.from('offers').select('*, book
 async function offerAns(id,yes){const r=await sb.rpc('offer_answer',{p_id:id,p_accept:yes});if(r.error)return say(r.error.message,1);await loadMyBookings(true);await loadOffers(true);say(yes?'Done. Your booking moved to the new time.':'Declined. Chance was told.')}
 function offerCards(){return (S.offers||[]).map(o=>`<div class="card warn"><b>Chance offered another time</b><div class="sub" style="color:var(--ink)">${esc(((o.bookings||{}).cars||{}).name||'Your car')}: ${dlab(o.day)}, ready ${fmt(o.earliest)}, pick-up ${fmt(o.deadline)}${o.note?'. '+esc(o.note):''}</div><div class="btns" style="margin-top:8px"><button class="btn sm" onclick="offerAns(${o.id},true)">Accept</button><button class="btn ghost sm" onclick="offerAns(${o.id},false)">Decline</button></div></div>`).join('')}
 function offerForm(){
-  const bid=S.offer;return `<div class="card"><h3>Offer another time</h3><div class="two"><div><label>Day</label><select id="of_day">${nextOpenDays(10).map(d=>`<option value="${d}">${dlab(d)}</option>`).join('')}</select></div><div><label>Ready from</label><select id="of_e">${timeOpts(480,360,1200)}</select></div></div><label>Guest pick-up by</label><select id="of_d">${timeOpts(1020,420,1380)}</select><label>Note to host</label><input id="of_n" placeholder="e.g. The 25th is full, how about the 26th?"><div class="btns" style="margin-top:8px"><button class="btn sm" onclick="sendOffer('${bid}')">Send offer</button><button class="btn ghost sm" onclick="S.offer=null;render()">Cancel</button></div></div>`}
+  const bid=S.offer;setTimeout(offerFit,60);return `<div class="card"><h3>Offer another time</h3><div class="two"><div><label>Day</label><select id="of_day" onchange="offerFit()">${nextOpenDays(10).map(d=>`<option value="${d}">${dlab(d)}</option>`).join('')}</select></div><div><label>You start from</label><select id="of_e" onchange="offerFit()">${timeOpts(480,360,1200)}</select></div></div><label>Done by (the host only sees this)</label><select id="of_d" onchange="offerFit()">${timeOpts(1020,420,1380)}</select><div id="of_fit" class="sub" style="margin:8px 0">Checking your schedule…</div><label>Note to host</label><input id="of_n" placeholder="e.g. The 25th is full, how about the 26th?"><div class="btns" style="margin-top:8px"><button class="btn sm" id="of_send" onclick="sendOffer('${bid}')">Send offer</button><button class="btn ghost sm" onclick="S.offer=null;render()">Cancel</button></div></div>`}
+async function offerFit(){
+  const bid=S.offer,box=$('of_fit');if(!bid||!box||!$('of_day'))return null;
+  const day=v('of_day'),e=+v('of_e'),d=+v('of_d');
+  const key=day+'|'+e+'|'+d;S.offKey=key;
+  const q=await sb.from('bookings').select('id,mins,loc,cars(name)').eq('id',bid).single();
+  if(q.error||!q.data){box.textContent='Could not check your schedule.';return null}
+  const bk=q.data;
+  if(d<e+bk.mins){box.innerHTML='<b style="color:#ff8a8a">That window is too short.</b> This car needs '+bk.mins+' minutes of work, so “Done by” must be at least '+bk.mins+' minutes after you start.';$('of_send').disabled=true;return 'red'}
+  await loadBusy(day);const slots=(await getSlotsX(day)).filter(x=>x.id!==bid);
+  const f=fitCheck(slots,{id:'new',loc:bk.loc,mins:bk.mins,earliest:e,deadline:d},dayStartT(day));
+  if(S.offKey!==key)return null;
+  const nm=p=>((p.b.cars||{}).name)||'another stop';
+  let msg,col;
+  if(f.level==='green'){col='#7ddc8a';msg='<b>This fits.</b> You would do it around '+fmt(f.mine.st)+' and nothing else moves.'}
+  else if(f.level==='amber'){col='#ffcc66';msg='<b>This fits, but it moves later: </b>'+f.pushed.map(nm).join(', ')+'. They are still done before their pick-up.'}
+  else{col='#ff8a8a';const who=f.newlyLate.map(p=>nm(p)+' (about '+Math.round(p.late)+' min late)').concat(f.mine.late>0?['this car itself (about '+Math.round(f.mine.late)+' min late)']:[]);msg='<b>That time would double-book you.</b> '+(who.length?'It would make '+who.join(', ')+' miss the pick-up.':'The day does not have room.')+' Pick another time or day.'}
+  box.innerHTML='<span style="color:'+col+'">'+msg+'</span>';$('of_send').disabled=f.level==='red';return f.level}
 async function quickOffer(bid,day,e,d){const r=await sb.rpc('offer_make',{p_booking:bid,p_day:day,p_earliest:e,p_deadline:d,p_note:'Chance is running behind and can’t make your original time. This is the soonest he can do it.'});if(r.error)return say(r.error.message,1);say('Offer sent. The host sees it in My turns and gets an alert.')}
-async function sendOffer(bid){const r=await sb.rpc('offer_make',{p_booking:bid,p_day:v('of_day'),p_earliest:+v('of_e'),p_deadline:+v('of_d'),p_note:v('of_n').trim()||null});if(r.error)return say(r.error.message,1);S.offer=null;say('Offer sent. The host will see it in My turns.')}
+async function sendOffer(bid){const lv=await offerFit();if(lv==='red')return say('That time would double-book you. Pick another time or day.',1);const r=await sb.rpc('offer_make',{p_booking:bid,p_day:v('of_day'),p_earliest:+v('of_e'),p_deadline:+v('of_d'),p_note:v('of_n').trim()||null});if(r.error)return say(r.error.message,1);S.offer=null;say('Offer sent. The host will see it in My turns.')}
 
 /* ---------- known damage ---------- */
 async function loadDmg(){
