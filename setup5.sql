@@ -17,3 +17,6 @@
 -- Step 8 (applied via connector): requests (shop run, runner, listing photos, special)
 --  table requests; settings.price_shop_block/price_mile/price_runner_min/price_photos
 --  functions: request_decide, request_complete, request_cancel; triggers requests_before/requests_after; create_invoice now includes completed requests
+
+-- Step 9 (applied via connector): messages (one thread per host), offers (Chance proposes another time), change requests (requests.kind='change', requests.urgent)
+--  functions: offer_make, offer_answer; request_decide/request_before updated

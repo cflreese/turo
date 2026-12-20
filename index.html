@@ -43,7 +43,7 @@ const S={user:null,profile:null,cars:[],hosts:[],view:'cars',edit:null,mode:'in'
 const $=id=>document.getElementById(id), v=id=>($(id)||{}).value||'';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const say=(m,e)=>{S.msg=e?null:m;S.err=e?m:null;render()};
-const nav=(view)=>{S.view=view;S.edit=null;S.msg=S.err=null;S.cancel=null;S.del=null;if(view==='book')bfInit();render();if(view==='today')loadBoard();if(view==='bookings')loadMyBookings();if(view==='history')loadHistory();if(view==='alerts')openAlerts();if(view==='bills')loadBills();if(view==='requests')loadReqs()};
+const nav=(view)=>{S.view=view;S.edit=null;S.msg=S.err=null;S.cancel=null;S.del=null;if(view==='book')bfInit();render();if(view==='today')loadBoard();if(view==='bookings'){loadMyBookings();loadOffers()};if(view==='history')loadHistory();if(view==='alerts')openAlerts();if(view==='bills')loadBills();if(view==='requests')loadReqs();if(view==='messages'){S.mh=null;loadMsgs()}};
 const banner=()=>(S.err?`<div class="msg err">${esc(S.err)}</div>`:'')+(S.msg?`<div class="msg ok">${esc(S.msg)}</div>`:'');
 const head=()=>`<div class="top"><div class="brand"><b>Reese Consulting LLC</b><div class="sub">Turo turnaround service</div></div>${S.user?`<div class="row" style="gap:8px"><button class="btn ghost sm" aria-label="Alerts" onclick="nav('alerts')">&#128276;${unread()?` <b class="bn">${unread()}</b>`:''}</button><button class="btn ghost sm" onclick="signOut()">Sign out</button></div>`:''}</div>`;
 
@@ -325,12 +325,13 @@ function bookView(){
   ${panel}
   <button class="btn full" ${f&&f.level!=='red'&&!f.error&&!b.busy?'':'disabled style="opacity:.4"'} onclick="bfSubmit()">${b.busy?'Saving…':b.editId?'Save changes':'Book this turn'}</button>`}
 function myBookingsView(){
+  const offs=offerCards();
   const rows=S.bk.map(b=>{const e=S.estimates[b.id];
     return `<div class="card"><div class="row"><div class="grow"><h3>${esc(b.cars.name)}</h3><div class="sub">${dlab(b.day)} · ready ${fmt(b.earliest)} · pick-up ${fmt(b.deadline)}</div></div></div>
     ${e?`<div class="sub" style="color:var(--ink);margin-top:6px">Chance expects to start about <b>${fmt(e.st)}</b> and finish by <b>${fmt(e.en)}</b>${e.late>0?`. <span class="late">That’s ${e.late} min after your pick-up, so Chance will contact you.</span>`:'.'}</div>`:''}
     ${S.cancel===b.id?`<div class="row" style="margin-top:10px"><span class="sub grow">Cancel this turn? Free before Chance starts.</span><button class="btn sm" onclick="cancelBooking('${b.id}')">Yes, cancel</button><button class="btn ghost sm" onclick="S.cancel=null;render()">No</button></div>`:`<div class="row" style="margin-top:10px"><button class="btn ghost sm" onclick="bfInit(null,'${b.id}');S.view='book';S.msg=S.err=null;render();bfFit()">Change day or times</button><button class="btn ghost sm" onclick="S.cancel='${b.id}';render()">Cancel</button></div>`}</div>`}).join('');
   const past=S.turns.filter(t=>t.status!=='working');
-  return `<h2>Your upcoming turns</h2>${rows||'<div class="card sub">Nothing booked yet.</div>'}<button class="btn full" onclick="nav('book')">+ Book a turn</button><h2>Recent turns and reports</h2>${S.turns.map(turnCard).join('')||'<div class="card sub">Finished turns show up here with the report.</div>'}`}
+  return `${offs}<h2>Your upcoming turns</h2>${rows||'<div class="card sub">Nothing booked yet.</div>'}<button class="btn full" onclick="nav('book')">+ Book a turn</button><h2>Recent turns and reports</h2>${S.turns.map(turnCard).join('')||'<div class="card sub">Finished turns show up here with the report.</div>'}`}
 async function cancelBooking(id){
   const r=await sb.from('bookings').update({status:'cancelled'}).eq('id',id);
   if(r.error)return say(r.error.message,1);S.cancel=null;await loadMyBookings(true);if(S.profile.role==='admin')await loadBoard(true);say('Cancelled.')
@@ -348,9 +349,10 @@ function boardView(){
   const P=plan(list,t0);S.lastP=P;
   const late=P.filter(p=>p.late>0);
   if(late.length&&S.day>=todayS())queueLate(late);
+  const offerBox=S.offer?offerForm():'';
   const strip=`<div class="days">${days.map(d=>`<button class="day ${S.day===d?'on':''} ${isOpen(d)?'':'off'}" onclick="S.day='${d}';S.board=[];render();loadBoard()"><span>${DOW[pdate(d).getDay()]}</span><b>${pdate(d).getDate()}</b><span>${isOpen(d)?'':'closed'}</span></button>`).join('')}</div>`;
   const total=P.reduce((a,p)=>a+p.b.mins,0),drive=P.reduce((a,p,i)=>a+(i?p.drive:0),0);
-  let h=strip+`<h1>${dlab(S.day)}</h1><div class="sub">${P.length} stop${P.length===1?'':'s'} · ${Math.round(total/6)/10} hrs of work · about ${drive} min driving${P.length?' · done around '+fmt(P[P.length-1].en):''}</div>`;
+  let h=offerBox+strip+`<h1>${dlab(S.day)}</h1><div class="sub">${P.length} stop${P.length===1?'':'s'} · ${Math.round(total/6)/10} hrs of work · about ${drive} min driving${P.length?' · done around '+fmt(P[P.length-1].en):''}</div>`;
   if(late.length)h+=`<div class="card warn"><b class="late">${late.length} car${late.length>1?'s':''} would miss a guest pick-up</b><div class="sub" style="color:var(--ink)">${late.map(p=>esc(p.b.cars.name)+' by '+p.late+' min').join(', ')}. Contact the host.</div></div>`;
   {const dr=(S.reqs||[]).filter(r=>r.status==='accepted'&&r.day===S.day&&r.kind!=='special');if(dr.length)h+=`<div class="card warn"><b>Also on ${dlab(S.day)} (not in the route above)</b>${dr.map(r=>`<div class="kv"><span>${KIND[r.kind]}: ${esc((r.cars||{}).name||'')}</span><span style="text-align:right">${r.time_min!=null?fmt(r.time_min):''} ${esc(r.shop_name||'')}</span></div>`).join('')}<div class="sub">Block that time in your head when you read the stops below.</div></div>`}
   if(P.length)h+=`<div id="bmap" style="height:220px;border-radius:12px;margin:10px 0;overflow:hidden;background:#161616"></div>`;
@@ -365,7 +367,7 @@ function boardView(){
     <div class="sub" style="color:var(--ink);margin-top:4px"><b>Timing:</b> ${fmt(p.st)} to ${fmt(p.en)}. Guest picks it up at ${fmt(p.b.deadline)}, ${p.late>0?`<span class="late">${p.late} min too late</span>`:`${p.spare} min to spare`}.</div>
     <div class="kv" style="margin-top:6px"><span>Parked at</span><span style="text-align:right">${esc(c.addr||'No address')}${c.spot?', '+esc(c.spot):''}</span></div>
     ${c.lockbox?`<div class="kv"><span>Lockbox / gate</span><span>${esc(c.lockbox)}</span></div>`:''}${c.instructions?`<div class="kv"><span>Instructions</span><span style="text-align:right">${esc(c.instructions)}</span></div>`:''}
-    <div class="row" style="margin-top:10px">${S.day===todayS()&&!S.active?`<button class="btn sm" onclick="startTurn('${p.b.id}')">Start timer</button>`:''}${c.addr?`<a class="btn ghost sm" href="${mapsNav(c.addr)}" target="_blank" rel="noopener" style="text-decoration:none">Navigate</a>`:''}${S.cancel===p.b.id?`<span class="sub grow">Cancel it?</span><button class="btn sm" onclick="cancelBooking('${p.b.id}')">Yes</button><button class="btn ghost sm" onclick="S.cancel=null;render()">No</button>`:`<button class="btn ghost sm" onclick="S.cancel='${p.b.id}';render()">Cancel</button>`}</div></div>`}).join('')||`<div class="card sub">${isOpen(S.day)?'Nothing booked for this day yet.':'Closed this day.'}</div>`;
+    <div class="row" style="margin-top:10px;flex-wrap:wrap">${S.day===todayS()&&!S.active?`<button class="btn sm" onclick="startTurn('${p.b.id}')">Start timer</button>`:''}<button class="btn ghost sm" onclick="S.offer='${p.b.id}';render();window.scrollTo(0,0)">Offer another time</button>${c.addr?`<a class="btn ghost sm" href="${mapsNav(c.addr)}" target="_blank" rel="noopener" style="text-decoration:none">Navigate</a>`:''}${S.cancel===p.b.id?`<span class="sub grow">Cancel it?</span><button class="btn sm" onclick="cancelBooking('${p.b.id}')">Yes</button><button class="btn ghost sm" onclick="S.cancel=null;render()">No</button>`:`<button class="btn ghost sm" onclick="S.cancel='${p.b.id}';render()">Cancel</button>`}</div></div>`}).join('')||`<div class="card sub">${isOpen(S.day)?'Nothing booked for this day yet.':'Closed this day.'}</div>`;
   return h+`<p class="sub">${S.mapsErr?esc(S.mapsErr)+' ':''}Drive times ${Object.keys(S.drv).length?'use live Google Maps estimates (with a safety cushion)':'are estimates ('+S.set.drive_min+' min between different locations, 0 in the same lot)'}, and are 0 in the same lot.</p>`}
 
 
@@ -592,7 +594,7 @@ function billsView(){
   return head()+tabsH()+banner()+`<h2>Invoices</h2>${unb.length?`<div class="card"><b>Coming on your next invoice</b><div class="sub" style="color:var(--ink)">${unb.length} finished turn${unb.length>1?'s':''}, about ${money(un)}.</div></div>`:''}${S.profile.paused?'<div class="card warn"><b class="late">Booking is paused</b><div class="sub" style="color:var(--ink)">An invoice is more than 14 days unpaid. Pay it and booking opens again.</div></div>':''}${pay}${inv.map(i=>invCard(i,0)).join('')||'<div class="card sub">No invoices yet. Chance sends one after finished turns.</div>'}<p class="sub">Questions about a charge? Tell Chance within 10 days of the invoice.</p>`}
 
 /* ---------- requests: shop runs, runner, listing photos, special ---------- */
-const KIND={shop:'Shop run',runner:'Runner',photos:'Listing photos',special:'Special request'};
+const KIND={shop:'Shop run',runner:'Runner',photos:'Listing photos',special:'Special request',change:'Change request'};
 async function loadReqs(quiet){
   const r=await sb.from('requests').select('*, cars(name,addr), profiles:host_id(name,email)').order('id',{ascending:false}).limit(100);
   S.reqs=r.data||[];if(!quiet)render();
@@ -603,6 +605,7 @@ async function submitReq(){
   if(k==='shop'){Object.assign(row,{service:v('rq_svc'),day:v('rq_day'),time_min:+v('rq_time'),shop_name:v('rq_shop').trim(),shop_addr:v('rq_addr').trim(),pay:v('rq_pay')});if(!row.day)return say('Pick the appointment day.',1)}
   if(k==='special'){Object.assign(row,{service:'Special request',day:v('rq_day'),time_min:+v('rq_time'),deadline_min:+v('rq_dl')});if(!row.day)return say('Pick the day.',1)}
   if(k==='runner')row.service='Runner';
+  if(k==='change'){row.service=v('rq_svc');row.urgent=!!($('rq_urg')||{}).checked;if(!row.detail)return say('Describe the change.',1)}
   if(k==='photos')row.service='Listing photos';
   const r=await sb.from('requests').insert(row);if(r.error)return say(r.error.message.replace(/^.*?:/,''),1);
   S.rqk=null;await loadReqs(true);say('Request sent. Chance will accept or decline it and you will get an alert.')
@@ -615,14 +618,15 @@ function reqForm(){
   if(k==='shop')f=`<div class="sub">${money(P.price_shop_block)} per 30 minutes at the shop (one block minimum) plus ${money(P.price_mile)} per mile round trip. Chance isn’t a mechanic: he drives the car to the shop, waits and brings it back. 48 hours’ notice.</div>${cars}<label>Service</label><select id="rq_svc"><option>Oil change</option><option>State inspection</option><option>Tire shop</option><option>Other</option></select><div class="two"><div><label>Appointment day</label><input id="rq_day" type="date" min="${days}"></div><div><label>Time</label><select id="rq_time">${timeOpts(540,480,1020)}</select></div></div><label>Shop name</label><input id="rq_shop" placeholder="e.g. Quick Lube"><label>Shop address</label><input id="rq_addr" placeholder="e.g. 120 Main St, Dallas TX"><label>Who pays the shop</label><select id="rq_pay"><option value="host">I pay the shop</option><option value="chance">Chance pays and bills me at cost</option></select>${note}`;
   else if(k==='runner')f=`<div class="sub">Chance runs an errand in the car or picks something up: ${money(P.price_mile)} per mile, ${money(P.price_runner_min)} minimum.</div>${cars}<label>Where to go and what to do</label><textarea id="rq_detail" rows="3" placeholder="e.g. Pick up a part at 55 Oak Ave and bring it to the car"></textarea>`;
   else if(k==='photos')f=`<div class="sub">Listing photos of the car: ${money(P.price_photos)} per car.</div>${cars}${note}`;
+  else if(k==='change')f=`<div class="sub">Ask Chance to change how a car is handled. He approves or declines, and you get an alert.</div>${cars}<label>What kind of change</label><select id="rq_svc"><option>Remove a task</option><option>Add a task</option><option>Parking or access instructions</option><option>Other</option></select><label>Details</label><textarea id="rq_detail" rows="3" placeholder="e.g. Skip the tire pressure check on this car"></textarea><label class="chk"><input type="checkbox" id="rq_urg"> Urgent: needed for the next turn</label>`;
   else f=`<div class="sub">Need a turn outside the normal rules, like a closed day or a tight window? Ask here. Chance approves it and it goes on his board.</div>${cars}<label>Day</label><input id="rq_day" type="date" min="${todayS()}"><div class="two"><div><label>Earliest start</label><select id="rq_time">${timeOpts(480,360,1200)}</select></div><div><label>Guest pick-up</label><select id="rq_dl">${timeOpts(1020,420,1380)}</select></div></div><label>Why</label><textarea id="rq_detail" rows="2" placeholder="e.g. Guest returns Sunday night, next trip Monday 7 AM"></textarea>`;
   return `<div class="card"><h3>${KIND[k]}</h3>${f}<div class="btns" style="margin-top:10px"><button class="btn" onclick="submitReq()">Send request</button><button class="btn ghost" onclick="S.rqk=null;render()">Cancel</button></div></div>`;
 }
-const stPill=r=>({new:'Waiting for Chance',accepted:'Accepted',declined:'Declined',done:'Done',cancelled:'Cancelled'})[r.status];
+const stPill=r=>r.kind==='change'&&r.status==='done'?'Approved':({new:'Waiting for Chance',accepted:'Accepted',declined:'Declined',done:'Done',cancelled:'Cancelled'})[r.status];
 const reqWhen=r=>r.day?dlab(r.day)+(r.time_min!=null?' at '+fmt(r.time_min)+(r.deadline_min?', pick-up '+fmt(r.deadline_min):''):''):'';
 function reqCard(r,adm){
   const open=r.status==='new'||r.status==='accepted';
-  return `<div class="card"><div class="row"><div class="grow"><h3>${KIND[r.kind]}${r.service&&r.kind==='shop'?': '+esc(r.service):''} · ${esc((r.cars||{}).name||'')}</h3><div class="sub">${adm?esc((r.profiles||{}).name||(r.profiles||{}).email||'')+' · ':''}${esc(reqWhen(r))}</div></div><span class="pill">${stPill(r)}</span></div>
+  return `<div class="card"><div class="row"><div class="grow"><h3>${r.urgent?'<span class="late">URGENT</span> ':''}${KIND[r.kind]}${r.service&&(r.kind==='shop'||r.kind==='change')?': '+esc(r.service):''} · ${esc((r.cars||{}).name||'')}</h3><div class="sub">${adm?esc((r.profiles||{}).name||(r.profiles||{}).email||'')+' · ':''}${esc(reqWhen(r))}</div></div><span class="pill">${stPill(r)}</span></div>
   ${r.shop_name?`<div class="kv"><span>Shop</span><span style="text-align:right">${esc(r.shop_name)}, ${esc(r.shop_addr)}</span></div><div class="kv"><span>Shop bill</span><span>${r.pay==='chance'?'Chance pays, bills at cost':'Host pays the shop'}</span></div>`:''}
   ${r.detail?`<div class="sub" style="color:var(--ink);margin-top:6px">${esc(r.detail)}</div>`:''}${r.admin_note?`<div class="sub" style="margin-top:6px">Note: ${esc(r.admin_note)}</div>`:''}
   ${r.status==='done'&&r.lines&&r.lines.length?`<div style="margin-top:8px">${invLines({lines:r.lines})}<div class="kv"><b>Total</b><b>${money(r.amount)}</b></div></div>`:''}
@@ -639,7 +643,32 @@ function requestsView(){
   const adm=S.profile.role==='admin',rs=S.reqs||[];
   if(adm){const n=rs.filter(r=>r.status==='new'),a=rs.filter(r=>r.status==='accepted'),o=rs.filter(r=>!['new','accepted'].includes(r.status)).slice(0,15);
     return head()+tabsA()+banner()+`<h2>New requests</h2>${n.map(r=>reqCard(r,1)).join('')||'<div class="card sub">Nothing waiting.</div>'}<h2>Accepted, to do</h2>${a.map(r=>reqCard(r,1)).join('')||'<div class="card sub">Nothing accepted yet.</div>'}<h2>Recent</h2>${o.map(r=>reqCard(r,1)).join('')||'<div class="card sub">Nothing yet.</div>'}`}
-  return head()+tabsH()+banner()+`<h2>Requests</h2>${S.rqk?reqForm():`<div class="card"><div class="sub" style="color:var(--ink)">Ask Chance for something beyond a normal turn.</div><div class="chips"><button class="chip" onclick="S.rqk='shop';render()">Shop run</button><button class="chip" onclick="S.rqk='runner';render()">Runner</button><button class="chip" onclick="S.rqk='photos';render()">Listing photos</button><button class="chip" onclick="S.rqk='special';render()">Special request</button></div></div>`}${rs.map(r=>reqCard(r,0)).join('')}`}
+  return head()+tabsH()+banner()+`<h2>Requests</h2>${S.rqk?reqForm():`<div class="card"><div class="sub" style="color:var(--ink)">Ask Chance for something beyond a normal turn.</div><div class="chips"><button class="chip" onclick="S.rqk='shop';render()">Shop run</button><button class="chip" onclick="S.rqk='runner';render()">Runner</button><button class="chip" onclick="S.rqk='photos';render()">Listing photos</button><button class="chip" onclick="S.rqk='special';render()">Special request</button><button class="chip" onclick="S.rqk='change';render()">Change request</button></div></div>`}${rs.map(r=>reqCard(r,0)).join('')}`}
+
+/* ---------- messages and offers ---------- */
+async function loadMsgs(quiet){const r=await sb.from('messages').select('*').order('id');S.msgs=r.data||[];if(!quiet)render()}
+async function sendMsg(hid){
+  const t=v('msg_body').trim();if(!t)return;
+  const adm=S.profile.role==='admin',host=adm?hid:S.user.id;
+  const r=await sb.from('messages').insert({host_id:host,from_admin:adm,body:t});if(r.error)return say(r.error.message,1);
+  await loadMsgs(true);render();setTimeout(()=>{const e=$('msg_end');if(e)e.scrollIntoView()},50)
+}
+function thread(hid){
+  const m=(S.msgs||[]).filter(x=>x.host_id===hid),adm=S.profile.role==='admin';
+  return `<div class="card">${m.map(x=>`<div style="margin:8px 0;text-align:${x.from_admin===adm?'right':'left'}"><div style="display:inline-block;max-width:85%;text-align:left;padding:8px 12px;border-radius:12px;background:${x.from_admin===adm?'#3a1313':'#202026'}">${esc(x.body)}</div><div class="sub">${x.from_admin?'Chance':'Host'} · ${dlab(dstr(new Date(x.created_at)))} ${fmtT(x.created_at)}</div></div>`).join('')||'<div class="sub">No messages yet.</div>'}<div id="msg_end"></div></div>
+  <textarea id="msg_body" rows="2" placeholder="Write a message"></textarea><button class="btn full" style="margin-top:8px" onclick="sendMsg('${hid}')">Send</button>`}
+function messagesView(){
+  const adm=S.profile.role==='admin';
+  if(!adm)return head()+tabsH()+banner()+`<h2>Messages with Chance</h2>${thread(S.user.id)}`;
+  const hs=S.hosts||[],last=h=>{const m=(S.msgs||[]).filter(x=>x.host_id===h.id);return m[m.length-1]};
+  if(S.mh){const h=hs.find(x=>x.id===S.mh);return head()+tabsA()+banner()+`<button class="btn ghost sm" onclick="S.mh=null;render()">All hosts</button><h2>${esc((h||{}).name||(h||{}).email||'Host')}</h2>${thread(S.mh)}`}
+  return head()+tabsA()+banner()+`<h2>Messages</h2>${hs.map(h=>{const l=last(h);return `<div class="card" onclick="S.mh='${h.id}';render()" style="cursor:pointer"><div class="row"><div class="grow"><h3>${esc(h.name||h.email)}</h3><div class="sub">${l?esc((l.from_admin?'You: ':'')+l.body).slice(0,80):'No messages yet'}</div></div><span class="sub">${l?dlab(dstr(new Date(l.created_at))):''}</span></div></div>`}).join('')||'<div class="card sub">No hosts yet.</div>'}`}
+async function loadOffers(quiet){const r=await sb.from('offers').select('*, bookings(cars(name))').eq('status','new').order('id',{ascending:false});S.offers=r.data||[];if(!quiet)render()}
+async function offerAns(id,yes){const r=await sb.rpc('offer_answer',{p_id:id,p_accept:yes});if(r.error)return say(r.error.message,1);await loadMyBookings(true);await loadOffers(true);say(yes?'Done. Your booking moved to the new time.':'Declined. Chance was told.')}
+function offerCards(){return (S.offers||[]).map(o=>`<div class="card warn"><b>Chance offered another time</b><div class="sub" style="color:var(--ink)">${esc(((o.bookings||{}).cars||{}).name||'Your car')}: ${dlab(o.day)}, ready ${fmt(o.earliest)}, pick-up ${fmt(o.deadline)}${o.note?'. '+esc(o.note):''}</div><div class="btns" style="margin-top:8px"><button class="btn sm" onclick="offerAns(${o.id},true)">Accept</button><button class="btn ghost sm" onclick="offerAns(${o.id},false)">Decline</button></div></div>`).join('')}
+function offerForm(){
+  const bid=S.offer;return `<div class="card"><h3>Offer another time</h3><div class="two"><div><label>Day</label><select id="of_day">${nextOpenDays(10).map(d=>`<option value="${d}">${dlab(d)}</option>`).join('')}</select></div><div><label>Ready from</label><select id="of_e">${timeOpts(480,360,1200)}</select></div></div><label>Guest pick-up by</label><select id="of_d">${timeOpts(1020,420,1380)}</select><label>Note to host</label><input id="of_n" placeholder="e.g. The 25th is full, how about the 26th?"><div class="btns" style="margin-top:8px"><button class="btn sm" onclick="sendOffer('${bid}')">Send offer</button><button class="btn ghost sm" onclick="S.offer=null;render()">Cancel</button></div></div>`}
+async function sendOffer(bid){const r=await sb.rpc('offer_make',{p_booking:bid,p_day:v('of_day'),p_earliest:+v('of_e'),p_deadline:+v('of_d'),p_note:v('of_n').trim()||null});if(r.error)return say(r.error.message,1);S.offer=null;say('Offer sent. The host will see it in My turns.')}
 
 /* ---------- views ---------- */
 function authView(){
@@ -683,15 +712,16 @@ function queueLate(late){
     sb.from('notifications').insert({user_id:r.host_id,title:'Heads up on your '+((r.cars||{}).name||'car'),body:'Chance can’t get it ready before the '+fmt(r.deadline)+' guest pick-up on '+dlab(r.day)+'. He will reach out to you directly.',view:'bookings',dedupe_key:key}).then(()=>{})
   }
 }
-setInterval(loadAlerts,20000);
+setInterval(()=>{loadAlerts();if(S.user&&S.view==='messages'&&!document.querySelector('textarea:focus'))loadMsgs();if(S.user&&S.profile&&S.profile.role!=='admin'&&S.view==='bookings')loadOffers()},20000);
 function tabs(list){return `<div class="tabs">${list.map(t=>`<button class="btn ${S.view===t[0]?'':'ghost'} sm" onclick="nav('${t[0]}')">${t[1]}</button>`).join('')}</div>`}
-const tabsH=()=>tabs([['cars','My cars'],['bookings','My turns'],['book','Book a turn'],['requests','Requests'],['bills','Invoices'],['acct','Account']]);
-const tabsA=()=>tabs([['today','Today'],...(S.active?[['turn','Turn ●']]:[]),['history','History'],['requests','Requests'],['bills','Billing'],['hosts','Hosts'],['settings','Schedule'],['acct','Account']]);
+const tabsH=()=>tabs([['cars','My cars'],['bookings','My turns'],['book','Book a turn'],['requests','Requests'],['messages','Messages'],['bills','Invoices'],['acct','Account']]);
+const tabsA=()=>tabs([['today','Today'],...(S.active?[['turn','Turn ●']]:[]),['history','History'],['requests','Requests'],['messages','Messages'],['bills','Billing'],['hosts','Hosts'],['settings','Schedule'],['acct','Account']]);
 function hostView(){
   let b='';
   if(S.view==='alerts')return alertsView();
   if(S.view==='bills')return billsView();
   if(S.view==='requests')return requestsView();
+  if(S.view==='messages')return messagesView();
   if(S.view==='acct')b=acctView();
   else if(S.view==='book')b=bookView();
   else if(S.view==='bookings')b=myBookingsView();
@@ -703,6 +733,7 @@ function adminView(){
   if(S.view==='alerts')return alertsView();
   if(S.view==='bills')return billsView();
   if(S.view==='requests')return requestsView();
+  if(S.view==='messages')return messagesView();
   let b='';
   if(S.view==='today')b=boardView();
   else if(S.view==='settings')b=settingsView();
