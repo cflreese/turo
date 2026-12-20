@@ -42,7 +42,7 @@ const SUPABASE_URL='https://bkficbkyimpildowyndk.supabase.co';
 const SUPABASE_KEY='sb_publishable_B-AW8UsygTbvQ_tgbHl9hw_-dJgQcgH';
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const S={user:null,profile:null,cars:[],hosts:[],view:'cars',edit:null,mode:'in',msg:null,err:null,recovery:false,del:null,
-  set:{start_min:480,end_min:1080,sedan_min:45,suv_min:60,buffer_min:15,drive_min:15,open_dows:[1,2,3,4,5]},blk:[],
+  set:{start_min:480,end_min:1080,sedan_min:45,suv_min:60,buffer_min:15,drive_min:15,lead_min:240,open_dows:[1,2,3,4,5]},blk:[],
   bf:{},bk:[],board:[],day:null,estimates:{},cancel:null,active:null,turns:[],hist:[],rep:{},photos:{},up:null,nopOk:false,nowT:Date.now()};
 const $=id=>document.getElementById(id), v=id=>($(id)||{}).value||'';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -137,7 +137,8 @@ function fitCheck(existing,nb,t0){
   const mine=P1.find(p=>p.b.id==='new');
   const newlyLate=P1.filter(p=>p.b.id!=='new'&&p.late>0&&!((P0.find(o=>o.b.id===p.b.id)||{}).late>0));
   const pushed=P1.filter(p=>{const o=P0.find(x=>x.b.id===p.b.id);return o&&p.st-o.st>=10});
-  const level=mine.late>0||mine.over>0||newlyLate.length||P1.some(p=>p.over>0)?'red':pushed.length?'amber':'green';
+  const ls=P=>P.reduce((a,p)=>a+Math.max(0,p.late||0),0),worse=ls(P1.filter(p=>p.b.id!=='new'))>ls(P0)+0.5;
+  const level=mine.late>0||mine.over>0||newlyLate.length||worse||P1.some(p=>p.over>0&&!((P0.find(o=>o.b.id===p.b.id)||{}).over>0))?'red':pushed.length?'amber':'green';
   return {level,mine,P1,newlyLate,pushed}}
 const effBase=size=>size==='SUV'?(S.set.use_learned!==false&&S.set.suv_learned?S.set.suv_learned:S.set.suv_min):(S.set.use_learned!==false&&S.set.sedan_learned?S.set.sedan_learned:S.set.sedan_min);
 const turnMins=c=>effBase(c.size)+(c.eyes&&c.eyes!=='off'?5:0);
@@ -369,6 +370,9 @@ async function bfFit(){
     if(it.pick<it.early+m){b.fit={error:c.name+': the guest pick-up needs to be at least '+m+' minutes after the earliest start. This car takes about '+m+' minutes.'};render();return}
     if(it.early<S.set.start_min||it.pick>S.set.end_min+240){b.fit={error:'Chance works '+fmt(S.set.start_min)+' to '+fmt(S.set.end_min)+'.'};render();return}}
   const slots=await getSlotsX(b.day);if(b.key!==key)return;
+  if(b.day===todayS()){const P0=plan(slots,dayStartT(b.day)),lead=S.set.lead_min===undefined?240:S.set.lead_min,leadT=nowMin()+lead,busyP=P0.filter(p=>p.st<leadT);
+    if(busyP.length){const free=Math.ceil((Math.max.apply(null,busyP.map(p=>p.en))+S.set.buffer_min+S.set.drive_min)/15)*15;
+      if(b.items.some(it=>it.early<free)){b.slots=slots;b.fit={error:'Chance already has work lined up in the next '+(Math.round(lead/6)/10)+' hours, so he can’t take a same-day turn that soon. The earliest he could start is about '+fmt(free)+' today. Pick a later start or another day.'};render();return}}}
   b.slots=slots;b.fit=bfCheckAll(slots,b.day,b.items);
   b.chips=[];b.sugg=[];
   if(slots.length<=5&&!b.fit.error)b.items.forEach((it,i)=>{
@@ -747,7 +751,7 @@ function turnCard(t){
 /* ---------- admin: settings ---------- */
 async function saveSettings(){
   const dows=[0,1,2,3,4,5,6].filter(d=>$('dow'+d)&&$('dow'+d).checked);
-  const row={start_min:+v('s_start'),end_min:+v('s_end'),sedan_min:+v('s_sedan')||45,suv_min:+v('s_suv')||60,buffer_min:+v('s_buf')||0,drive_min:+v('s_drive')||15,price_sedan:+v('s_psed')||20,price_suv:+v('s_psuv')||30,price_hour:+v('s_phr')||50,price_run_min:+v('s_prm')||20,pay_info:v('s_pay'),open_dows:dows,use_learned:$('s_learn')?$('s_learn').checked:true};
+  const row={start_min:+v('s_start'),end_min:+v('s_end'),sedan_min:+v('s_sedan')||45,suv_min:+v('s_suv')||60,buffer_min:+v('s_buf')||0,drive_min:+v('s_drive')||15,lead_min:v('s_lead')===''?240:Math.max(0,+v('s_lead')*60),price_sedan:+v('s_psed')||20,price_suv:+v('s_psuv')||30,price_hour:+v('s_phr')||50,price_run_min:+v('s_prm')||20,pay_info:v('s_pay'),open_dows:dows,use_learned:$('s_learn')?$('s_learn').checked:true};
   if(row.end_min<=row.start_min+60)return say('Finish time must be later than the start time.',1);
   const r=await sb.from('settings').update(row).eq('id',1);
   if(r.error)return say(r.error.message,1);await sb.rpc('recalc_scheduled');await loadAll();say('Saved. Hosts see the new schedule right away.')
@@ -762,7 +766,7 @@ function settingsView(){
   const s=S.set;
   return `<h2>Schedule</h2><div class="card"><div class="two"><div><label>Start</label><select id="s_start">${timeOpts(s.start_min,360,720)}</select></div><div><label>Finish by</label><select id="s_end">${timeOpts(s.end_min,840,1260)}</select></div></div>
   <div class="two"><div><label>Sedan turn (min)</label><input id="s_sedan" inputmode="numeric" value="${s.sedan_min}"></div><div><label>SUV turn (min)</label><input id="s_suv" inputmode="numeric" value="${s.suv_min}"></div></div>
-  <div class="two"><div><label>Buffer between stops (min)</label><input id="s_buf" inputmode="numeric" value="${s.buffer_min}"></div><div><label>Drive between locations (min)</label><input id="s_drive" inputmode="numeric" value="${s.drive_min}"></div></div>
+  <div class="two"><div><label>Buffer between stops (min)</label><input id="s_buf" inputmode="numeric" value="${s.buffer_min}"></div><div><label>Drive between locations (min)</label><input id="s_drive" inputmode="numeric" value="${s.drive_min}"></div></div><div><label>Short-notice protection (hours)</label><input id="s_lead" inputmode="decimal" value="${(s.lead_min===undefined?240:s.lead_min)/60}"><div class="sub">A same-day booking that starts sooner than this is refused when you already have work lined up. If your next hours are clear, it is allowed.</div></div>
   <div class="card" style="margin:12px 0 0"><b>Learned from your timers</b><div class="sub">Once 3 or more normal turns are logged, the average of your real times replaces the numbers above. Turns with ozone or severe mess aren’t counted, so one bad day doesn’t skew it.</div>
   <div class="kv"><span>Sedan turn</span><span>${s.sedan_learned?s.sedan_learned+' min ('+s.sedan_learned_n+' turns)':'not enough turns yet ('+(s.sedan_learned_n||0)+')'}</span></div><div class="kv"><span>SUV turn</span><span>${s.suv_learned?s.suv_learned+' min ('+s.suv_learned_n+' turns)':'not enough turns yet ('+(s.suv_learned_n||0)+')'}</span></div>
   <label class="chk"><input type="checkbox" id="s_learn" ${s.use_learned===false?'':'checked'}> Use my learned times when I have them</label></div>
