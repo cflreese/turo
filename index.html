@@ -905,9 +905,10 @@ async function offerFit(){
   const bk=q.data;
   if(d<e+bk.mins){box.innerHTML='<b style="color:#ff8a8a">That window is too short.</b> This car needs '+bk.mins+' minutes of work, so “Done by” must be at least '+bk.mins+' minutes after you start.';$('of_send').disabled=true;return 'red'}
   await loadBusy(day);const slots=(await getSlotsX(day)).filter(x=>x.id!==bid);
+  const nq=await sb.from('bookings').select('id,cars(name)').eq('day',day).eq('status','scheduled');const names={};(nq.data||[]).forEach(x=>names[x.id]=(x.cars||{}).name);slots.forEach(x=>{x.nm=names[x.id]||'Shop run'});
   const f=fitCheck(slots,{id:'new',loc:bk.loc,mins:bk.mins,earliest:e,deadline:d},dayStartT(day));
   if(S.offKey!==key)return null;
-  const nm=p=>((p.b.cars||{}).name)||'another stop';
+  const nm=p=>p.b.nm||((p.b.cars||{}).name)||'another stop';
   let msg,col;
   if(f.level==='green'){col='#7ddc8a';msg='<b>This fits.</b> You would do it around '+fmt(f.mine.st)+' and nothing else moves.'}
   else if(f.level==='amber'){col='#ffcc66';msg='<b>This fits, but it moves later: </b>'+f.pushed.map(nm).join(', ')+'. They are still done before their pick-up.'}
