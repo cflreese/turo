@@ -44,7 +44,7 @@ a{color:var(--red)}.link{background:none;border:0;color:var(--red);cursor:pointe
 .opts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.opt{border-radius:10px;border:1px solid #2c3550;background:#121826;color:var(--ink);padding:7px 4px;font-size:12px;text-align:center;cursor:pointer}.opt small{display:block;font-size:10px;color:#98a2b8}.opt.g{border-color:#1f6a45;background:#0c2218}.opt.a{border-color:#8a6a1f;background:#241c0a}.opt.r{border-color:#8a2b2f;background:#2a1011;opacity:.8}.opt.sel{outline:2px solid #5b9dff}
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.cmp>div{border:1px solid #2c3550;border-radius:10px;padding:8px;font-size:12px}.cmp b{display:block;font-size:13px}.cmp .g{border-color:#1f6a45;background:#0c2218}.cmp .a{border-color:#8a6a1f;background:#241c0a}.cmp .r{border-color:#8a2b2f;background:#2a1011}
 .plus{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#5b9dff;color:#0b0d12;font-weight:800;font-size:15px;line-height:1;margin-right:6px;vertical-align:middle}.gr .gl .plus{width:14px;height:14px;font-size:12px;margin-right:3px}
-.pdec{border-left:4px solid #3a4560}.pdec.g{border-left-color:#2fa866}.pdec.r{border-left-color:#e5484d}.pdec.v{border-left-color:#a58bff}.pdec.a{border-left-color:#e0a63a}.pd{width:10px;height:10px;border-radius:50%;background:#6f7d99;flex:none}.pd.g{background:#2fa866}.pd.r{background:#e5484d}.pd.v{background:#a58bff}
+.pdec{border-left:4px solid #3a4560}.pdec.g{border-left-color:#2fa866}.pdec.r{border-left-color:#e5484d}.pdec.v{border-left-color:#a58bff}.pdec.a{border-left-color:#e0a63a}.pdec.pon{background:#10192b;box-shadow:inset 0 0 0 1px #3a5a99}.pd{width:10px;height:10px;border-radius:50%;background:#6f7d99;flex:none}.pd.g{background:#2fa866}.pd.r{background:#e5484d}.pd.v{background:#a58bff}
 /* COLOR SYSTEM. One meaning per color:
    blue = schedule and information, green = on track / done / money in,
    amber = attention / pushed / in progress, red = brand, late or problem,
@@ -814,7 +814,10 @@ function plannerView(){
   if(S.pt&&S.pt.k==='r'){const r=(S.reqs||[]).find(x=>x.id===S.pt.id);
     if(r)tryP=`<div class="card" style="border:1px solid var(--blue)"><div class="row"><b class="grow">Trying it on your day</b><button class="btn ghost sm" onclick="S.pt=null;render()">Close</button></div>${reqCard(r,1)}${r.kind==='special'&&r.ret_day?'':`<div id="rf_${r.id}" class="sub" style="margin-top:8px">Checking your schedule…</div>`}</div>`}
   const head1=P.length?`<div class="sub">${P.length} stop${P.length>1?'s':''} · done around ${fmt(P[P.length-1].en)}${S.order?' · <b style="color:var(--blue)">custom order in use</b> <button class="link" onclick="S.order=null;render()">Reset</button>':''}</div>`:'';
-  const chart=P.length?`<div class="card"><b>Your day</b>${head1}${dayLine(P,null,null,meta,'',day)}</div>`:'<div class="card sub">No stops on this day.</div>';
+  const PZ=puzzleView(day,P);
+  if(PZ.P)PZ.P.forEach(p=>{if(!meta[p.b.id]){const c=p.b.cars||{};meta[p.b.id]={car:c.name,addr:c.addr,host:(c.profiles||{}).name}}});
+  const showP=PZ.P||P;
+  const chart=showP.length?`<div class="card"><b>Your day${PZ.P?' with your picks':''}</b>${head1}${dayLine(showP,PZ.P?PZ.base:null,PZ.P?PZ.ids:null,meta,'',day)}</div>`:'<div class="card sub">No stops on this day.</div>';
   const map=P.length?`<div id="bmap" style="height:200px;border-radius:12px;margin:10px 0;overflow:hidden;background:#161616"></div>`:'';
   // best order
   let best='';
@@ -824,7 +827,74 @@ function plannerView(){
     best=`<h2>Best order</h2><div class="card sub" style="padding:6px 12px">Same stops, different order. Tap to use one.</div>`+rs.map((o,i)=>{const L=o.r.filter(x=>x.late>0).length,dr=o.r.reduce((a,x)=>a+(x.drive||0),0),cur=o.p.map(b=>b.id).join()===P.map(p=>p.b.id).join();
       return `<div class="card pdec ${L?'r':i===0?'g':'a'}"><div class="row"><div class="grow"><b>${i===0?'Best: ':'Option '+(i+1)+': '}${o.p.map(nm).join(' → ')}</b><div class="sub">Done ${fmt(o.r[o.r.length-1].en)} · ${dr} min driving · ${L?L+' late':'nobody late'}</div></div>${cur?'<span class="pill grn">In use</span>':`<button class="btn sm" onclick="S.order=${JSON.stringify(o.p.map(b=>b.id)).replace(/"/g,"'")};render()">Use</button>`}</div></div>`}).join('')}
   const offerBox=S.offer?offerForm():'';
-  return `${strip}${hereCard()}${offerBox}${S.sp?spCard():''}${dec}${tryP}<h2>Your day</h2>${chart}${map}${best}`}
+  return `${strip}${hereCard()}${offerBox}${S.sp?spCard():''}${dec}${tryP}${PZ.html}<h2>Your day</h2>${chart}${map}${best}`}
+
+/* ---------- planner puzzle ---------- */
+function reqItem(r){
+  const car=r.cars||{},d=S.set.drive_min;let m,e,dl;
+  if(r.kind==='shop'){m=2*d+30;e=r.time_min-d;dl=e+m}
+  else if(r.kind==='special'){m=effBase(car.size||'Sedan');e=r.time_min;dl=r.deadline_min||S.set.end_min}
+  else if(r.kind==='runner'){m=60;e=r.time_min;dl=r.deadline_min||e+60}
+  else{m=30;e=r.time_min;dl=r.deadline_min||e+30}
+  return {id:'cand'+r.id,loc:car.loc,mins:m,earliest:e,deadline:dl,cars:{name:KIND[r.kind]+' · '+(car.name||''),addr:car.addr,size:car.size||'Sedan',profiles:r.profiles},cand:r}}
+function candList(day){
+  const C=[];
+  if(day===todayS()&&!S.active)S.board.forEach(b=>{if(b.dropped_at&&b.status==='scheduled')C.push({key:'b'+b.id,id:b.id,type:'early',name:b.cars.name,sub:'Arrived '+fmtT(b.dropped_at)+' · start now instead of waiting',u:urgKey(b.ret_day,b.ret_min)})});
+  (S.reqs||[]).filter(r=>r.status==='new'&&r.day===day&&r.time_min!=null&&['special','shop','runner','photos'].includes(r.kind)).forEach(r=>C.push({key:'r'+r.id,id:'cand'+r.id,type:'req',r,name:KIND[r.kind]+' · '+((r.cars||{}).name||''),sub:((r.profiles||{}).name||'Host')+' · '+reqWhen(r),u:urgKey(r.ret_day,r.ret_min)}));
+  return C.sort((a,b)=>a.u<b.u?-1:a.u>b.u?1:0)}
+const _pm={};
+function puzzleEval(day,keys,C){
+  const sig=day+'|'+keys.slice().sort().join()+'|'+S.board.map(b=>b.id+b.status+(b.dropped_at?1:0)+b.earliest+b.deadline).join()+'|'+(S.reqs||[]).map(r=>r.id+r.status).join()+'|'+Object.keys(S.drv||{}).length+'|'+(S.hereAt||0)+'|'+(S.firstId||'')+'|'+(S.active?1:0)+'|'+Math.floor(nowMin()/10);
+  if(_pm[sig])return _pm[sig];
+  const list=plannerList();
+  C.forEach(c=>{if(!keys.includes(c.key))return;if(c.type==='early'){const b=list.find(x=>x.id===c.id);if(b)b.earliest=Math.min(b.earliest||0,nowMin())}else list.push(reqItem(c.r))});
+  let t0=dayStartT(day);
+  if(S.active&&S.active.day===day){const sd=new Date(S.active.started_at);t0=Math.max(t0,Math.ceil(nowMin()/5)*5,sd.getHours()*60+sd.getMinutes()+(S.active.budget_mins||45))}
+  const keepO=S.order,keepF=S.firstId;S.order=null;S.useHere=!!(S.hereD&&day===todayS()&&!S.active);
+  const P=plan(list,t0);S.useHere=false;S.order=keepO;
+  const o={P,late:new Set(P.filter(p=>p.late>0).map(p=>p.b.id)),cost:cost(P)};
+  if(Object.keys(_pm).length>400)for(const k in _pm)delete _pm[k];
+  _pm[sig]=o;return o}
+function puzzle(day,C,inc){
+  const base=puzzleEval(day,[],C),cur=puzzleEval(day,inc,C);
+  const idOf=k=>(C.find(c=>c.key===k)||{}).id,nameOf=id=>{const p=cur.P.find(x=>x.b.id===id);return p?((p.b.cars&&p.b.cars.name)||'Stop'):'Stop'};
+  const newLate=ev=>[...ev.late].filter(id=>!base.late.has(id));
+  const solo={};C.forEach(c=>{const e=puzzleEval(day,[c.key],C);solo[c.key]={nl:newLate(e),self:e.late.has(c.id),e}});
+  const clash=[];
+  for(let i=0;i<C.length;i++)for(let j=i+1;j<C.length;j++){const a=C[i],b=C[j],e=puzzleEval(day,[a.key,b.key],C),nl=newLate(e),u=new Set([...solo[a.key].nl,...solo[b.key].nl,...(solo[a.key].self?[a.id]:[]),...(solo[b.key].self?[b.id]:[])]),extra=[...nl].filter(x=>!u.has(x));if(extra.length)clash.push({a,b,who:extra})}
+  // causes in current picks
+  const causes={};cur.late.forEach(id=>{if(base.late.has(id)&&!inc.length)return;causes[id]=inc.filter(k=>{const e=puzzleEval(day,inc.filter(x=>x!==k),C);return !e.late.has(id)})});
+  // best combo
+  let bestC=null;const n=C.length;
+  if(n&&n<=6){for(let m=(1<<n)-1;m>=1;m--){const ks=C.filter((c,i)=>m&(1<<i)).map(c=>c.key),e=puzzleEval(day,ks,C);
+      if([...e.late].every(id=>base.late.has(id))&&!ks.some(k=>e.late.has(idOf(k)))){const sz=ks.length;if(!bestC||sz>bestC.ks.length||(sz===bestC.ks.length&&e.cost<bestC.e.cost))bestC={ks,e}}}}
+  return {base,cur,solo,clash,causes,bestC,nameOf,newLate}}
+function pzToggle(k){S.inc=S.inc||{};const a=S.inc[S.day]||[];S.inc[S.day]=a.includes(k)?a.filter(x=>x!==k):a.concat(k);render()}
+function pzSet(ks){S.inc=S.inc||{};S.inc[S.day]=ks;render()}
+async function pzAccept(){
+  const C=candList(S.day),inc=(S.inc&&S.inc[S.day])||[],rs=C.filter(c=>c.type==='req'&&inc.includes(c.key));
+  if(!rs.length)return say('Pick at least one request first.',1);
+  if(!confirm('Accept '+rs.length+' request'+(rs.length>1?'s':'')+'? The host'+(rs.length>1?'s are':' is')+' told right away.'))return;
+  for(const c of rs){const r=await sb.rpc('request_decide',{p_id:c.r.id,p_accept:true,p_note:null});if(r.error)return say(r.error.message,1)}
+  S.inc[S.day]=[];await loadReqs(true);await loadBoard(true);say('Accepted '+rs.length+'.')}
+function puzzleView(day,P0){
+  const C=candList(day);if(!C.length)return {html:'',P:null,ids:[]};
+  const inc=((S.inc&&S.inc[day])||[]).filter(k=>C.some(c=>c.key===k));
+  const Z=puzzle(day,C,inc),idOf=k=>C.find(c=>c.key===k).id;
+  const dotOf=c=>{const z=Z.solo[c.key];return z.self?'r':z.nl.length?'a':'g'};
+  const txtOf=c=>{const z=Z.solo[c.key];return z.self?'Too late on its own':z.nl.length?'Alone, it makes '+z.nl.map(Z.nameOf).join(', ')+' late':'Fits by itself'};
+  const rows=C.map(c=>{const on=inc.includes(c.key),why=on&&Z.cur.late.has(c.id)?`<div class="why">This one would be late. ${(Z.cur.P.find(p=>p.b.id===c.id)||{}).late?'':''}</div>`:'';
+    return `<div class="card pdec ${dotOf(c)}${on?' pon':''}"><div class="row"><div class="grow"><b>${esc(c.name)}</b><div class="sub">${esc(c.sub)}</div><div class="sub" style="margin-top:2px"><span class="pd ${dotOf(c)}" style="display:inline-block;margin-right:5px"></span>${txtOf(c)}</div></div><button class="btn ${on?'':'ghost'} sm" onclick="pzToggle('${c.key}')">${on?'\u2713 In':'+ Add'}</button></div>${why}</div>`}).join('');
+  const lateIds=[...Z.cur.late];
+  let sum='';
+  if(!inc.length)sum='<div class="card sub">Add things above. I will show what each one does to the rest of your day.</div>';
+  else if(!lateIds.length||lateIds.every(id=>Z.base.late.has(id)))sum=`<div class="card" style="border-left:4px solid #2fa866"><b style="color:#7ddc8a">Everything you picked fits.</b><div class="sub">${inc.length} added · done around ${fmt(Z.cur.P[Z.cur.P.length-1].en)}</div></div>`;
+  else sum=`<div class="card" style="border-left:4px solid #e5484d"><b style="color:#ff8a8a">${lateIds.length} conflict${lateIds.length>1?'s':''} with these picks</b>${lateIds.map(id=>{const p=Z.cur.P.find(x=>x.b.id===id),cs=(Z.causes[id]||[]).map(k=>esc(C.find(c=>c.key===k).name));return `<div class="sub" style="color:var(--ink);margin-top:6px"><b>${esc(Z.nameOf(id))}</b> would be ${Math.round(p.late)} min past its ${fmt(p.b.deadline)} deadline${cs.length?'. Caused by: '+cs.join(' + '):''}.</div>`}).join('')}</div>`;
+  const cl=Z.clash.length?`<div class="card" style="border-left:4px solid #e0a63a"><b style="color:#ffcc66">These clash if you pick both</b>${Z.clash.map(x=>`<div class="sub" style="color:var(--ink);margin-top:6px">${esc(x.a.name)} + ${esc(x.b.name)} \u2192 ${x.who.map(Z.nameOf).map(esc).join(', ')} goes late</div>`).join('')}</div>`:'';
+  const bc=Z.bestC&&Z.bestC.ks.length?`<div class="card" style="border-left:4px solid #5b9dff"><b>Most you can fit with nobody late</b><div class="sub" style="color:var(--ink)">${Z.bestC.ks.length===C.length?'All '+C.length+' fit together.':Z.bestC.ks.length+' of '+C.length+': '+Z.bestC.ks.map(k=>esc(C.find(c=>c.key===k).name)).join(', ')+'.'}</div><button class="btn sm" style="margin-top:8px" onclick="pzSet(${JSON.stringify(Z.bestC.ks).replace(/"/g,"'")})">Use this</button></div>`:(C.length?'<div class="card sub">None of these fit without making someone late.</div>':'');
+  const acc=inc.some(k=>k[0]==='r')?`<button class="btn full" onclick="pzAccept()">Accept the ${inc.filter(k=>k[0]==='r').length} picked request${inc.filter(k=>k[0]==='r').length>1?'s':''}</button>`:'';
+  const html=`<h2>Try combinations</h2><div class="card sub" style="padding:8px 12px">Tap + Add on anything. The chart and conflicts below update with all of your picks together.</div>${rows}${sum}${cl}${bc}${inc.length?`<div class="btns" style="margin:8px 0"><button class="btn ghost sm" onclick="pzSet([])">Clear picks</button></div>`:''}${acc}`;
+  return {html,P:inc.length?Z.cur.P:null,ids:inc.map(idOf),base:Z.base.P}}
 function startAsk(bid){
   if(S.active)return say('Finish the turn you already have running first.',1);
   const i=(S.lastP||[]).findIndex(p=>p.b.id===bid),p=(S.lastP||[])[i];
@@ -1140,7 +1210,7 @@ async function offerDrives(day,list){
 function dayLine(P1,P0,newId,meta,head,day){
   if(!P1||!P1.length)return '';
   const old={};(P0||[]).forEach(p=>old[p.b.id]=p);const a=S.set.start_min,z=S.set.end_min,span=Math.max(60,z-a);
-  const info=P1.map(p=>{const m=meta[p.b.id]||{},o=old[p.b.id],isNew=p.b.id===newId,moved=o?Math.round(p.st-o.st):0;
+  const info=P1.map(p=>{const m=meta[p.b.id]||{},o=old[p.b.id],isNew=[].concat(newId||[]).includes(p.b.id),moved=o?Math.round(p.st-o.st):0;
     const cls=p.late>0?'r':isNew?'n':moved>=10?'a':'g';return {p,m,o,isNew,moved,cls}});
   const TW=100,tk=(m)=>Math.max(0,Math.min(100,(m-a)/span*100));
   const hrs=[];for(let m=Math.ceil(a/120)*120;m<=z;m+=120)hrs.push(m);
