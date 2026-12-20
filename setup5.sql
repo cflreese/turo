@@ -22,3 +22,5 @@
 --  functions: offer_make, offer_answer; request_decide/request_before updated
 
 -- Step 10 (applied via connector): timer pause (turns.paused_at, turns.paused_secs), known damage (car_damage + alerts)
+
+-- Step 11 (applied via connector): damage-photos private bucket + policies, car_damage.photo_path, day_slots includes accepted shop runs as anonymous fixed blocks

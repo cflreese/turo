@@ -28,6 +28,7 @@ a{color:var(--red)}.link{background:none;border:0;color:var(--red);cursor:pointe
 .num{width:28px;height:28px;border-radius:50%;background:var(--red);display:inline-flex;align-items:center;justify-content:center;font-weight:700;flex:none}
 .bn{background:var(--red);color:#fff;border-radius:9px;padding:0 6px;font-size:12px}.al{border-left:3px solid var(--red)}.al.rd{border-left-color:var(--line);opacity:.65}
 .tbar{position:fixed;left:0;right:0;bottom:0;background:#1d0e0e;border-top:2px solid var(--red);padding:10px 16px;display:flex;gap:10px;align-items:center;z-index:9}.tbar .grow{min-width:0}.tmv{font:700 22px ui-monospace,Menlo,monospace}.dot{width:10px;height:10px;border-radius:50%;background:var(--red);animation:pl 1.2s infinite}@keyframes pl{50%{opacity:.25}}
+.tg{position:absolute;left:3px;top:3px;background:#000b;color:#fff;font-size:10px;padding:1px 5px;border-radius:6px}
 .thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.thumbs .th{position:relative}.thumbs img{width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:pointer}.thumbs .x{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--red);color:#fff;cursor:pointer;line-height:22px;padding:0}
 .chk{display:flex;gap:10px;align-items:flex-start;margin:8px 0;color:var(--ink);font-size:15px}.chk input{width:auto;margin-top:3px}
 .card.warn{border-color:#7a2222;background:#241212}.card.okc{border-color:#1f6a35;background:#0f1d14}
@@ -93,7 +94,7 @@ async function fetchDrives(){
 }
 async function drawMap(){
   const el=document.getElementById('bmap');if(!el||!S.lastP)return;
-  const ads=[];S.lastP.forEach(p=>{const ad=p.b.cars&&p.b.cars.addr;if(ad&&ads[ads.length-1]!==ad)ads.push(ad)});
+  const ads=[];S.lastP.forEach(p=>{const ad=p.b.cars&&p.b.cars.addr;if(ad&&ads[ads.length-1]!==ad)ads.push(ad);if(p.b.shop&&p.b.shop.shop_addr)ads.push(p.b.shop.shop_addr)});
   if(!ads.length){el.style.display='none';return}
   try{
     await loadMaps();
@@ -174,7 +175,7 @@ async function loadActive(){
 }
 async function loadBoard(quiet){
   if(!S.day)return;
-  const r=await sb.from('bookings').select('*, cars(name,addr,spot,lockbox,size,eyes,instructions,profiles(name,phone))').eq('day',S.day).eq('status','scheduled');
+  const r=await sb.from('bookings').select('*, cars(name,addr,spot,lockbox,size,eyes,instructions,profiles(name,phone,email))').eq('day',S.day).eq('status','scheduled');
   S.board=r.error?[]:r.data;if(r.error)S.err='Could not load the board: '+r.error.message;
   if(!quiet)render();
 }
@@ -341,11 +342,19 @@ async function cancelBooking(id){
 
 /* ---------- admin: today board ---------- */
 const mapsNav=a=>'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+encodeURIComponent(a);
-function routeUrl(P){const a=[];P.forEach(p=>{const ad=p.b.cars.addr;if(ad&&a[a.length-1]!==ad)a.push(ad)});if(!a.length)return '';
+function routeUrl(P){const a=[];P.forEach(p=>{const ad=p.b.cars.addr;if(ad&&a[a.length-1]!==ad)a.push(ad);if(p.b.shop&&p.b.shop.shop_addr)a.push(p.b.shop.shop_addr)});if(!a.length)return '';
   return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+encodeURIComponent(a[a.length-1])+(a.length>1?'&waypoints='+a.slice(0,-1).slice(0,8).map(encodeURIComponent).join('|'):'')}
+function shopStop(p,i,prev){
+  const r=p.b.shop,leave=r.time_min-S.set.drive_min;
+  return `<div class="card ${p.late>0?'warn':''}"><div class="row"><span class="num">${i+1}</span><div class="grow"><h3>Shop run: ${esc(r.service)} · ${esc((r.cars||{}).name||'')}</h3><div class="sub">${esc((r.profiles||{}).name||'Host')}${(r.profiles||{}).phone?' · '+esc(r.profiles.phone):''}</div></div><b>${fmt(p.st)}</b></div>
+  <div class="sub" style="color:var(--ink);margin-top:8px"><b>Getting there:</b> ${prev?`${p.drive} min drive + ${S.set.buffer_min} min buffer`:'10 min to get going at the start of the day'}. Appointment is at ${fmt(r.time_min)}; leave the car’s spot around ${fmt(leave)}.</div>
+  <div class="kv" style="margin-top:6px"><span>Shop</span><span style="text-align:right">${esc(r.shop_name)}, ${esc(r.shop_addr)}</span></div><div class="kv"><span>Shop bill</span><span>${r.pay==='chance'?'You pay, bill at cost':'Host pays'}</span></div>
+  <div class="sub" style="color:var(--ink);margin-top:4px"><b>Timing:</b> ${fmt(p.st)} to about ${fmt(p.en)} (drive, 30 min wait, drive back). ${p.late>0?`<span class="late">Running ${p.late} min behind this appointment</span>`:'On schedule'}.</div>
+  <div class="row" style="margin-top:10px;flex-wrap:wrap"><a class="btn ghost sm" href="${mapsNav(r.shop_addr)}" target="_blank" rel="noopener" style="text-decoration:none">Navigate to shop</a><button class="btn sm" onclick="nav('requests')">Finish it in Requests</button></div></div>`}
 function boardView(){
   const days=[];for(let i=0;i<7;i++)days.push(addDays(todayS(),i));
   const list=S.board.map(b=>({id:b.id,loc:b.loc,mins:b.mins,earliest:b.earliest,deadline:b.deadline,cars:b.cars,raw:b}));
+  (S.reqs||[]).filter(r=>r.kind==='shop'&&r.status==='accepted'&&r.day===S.day).forEach(r=>{const m=2*S.set.drive_min+30,e=r.time_min-S.set.drive_min;list.push({id:'req'+r.id,loc:(r.cars||{}).loc,mins:m,earliest:e,deadline:e+m,cars:{name:'Shop run: '+r.service+' · '+((r.cars||{}).name||''),addr:(r.cars||{}).addr,size:'Sedan',profiles:r.profiles},shop:r})});
   let t0=dayStartT(S.day);
   if(S.active&&S.active.day===S.day){const sd=new Date(S.active.started_at);t0=Math.max(t0,Math.ceil(nowMin()/5)*5,sd.getHours()*60+sd.getMinutes()+(S.active.budget_mins||45))}
   const P=plan(list,t0);S.lastP=P;
@@ -355,12 +364,12 @@ function boardView(){
   const strip=`<div class="days">${days.map(d=>`<button class="day ${S.day===d?'on':''} ${isOpen(d)?'':'off'}" onclick="S.day='${d}';S.board=[];render();loadBoard()"><span>${DOW[pdate(d).getDay()]}</span><b>${pdate(d).getDate()}</b><span>${isOpen(d)?'':'closed'}</span></button>`).join('')}</div>`;
   const total=P.reduce((a,p)=>a+p.b.mins,0),drive=P.reduce((a,p,i)=>a+(i?p.drive:0),0);
   let h=offerBox+strip+`<h1>${dlab(S.day)}</h1><div class="sub">${P.length} stop${P.length===1?'':'s'} · ${Math.round(total/6)/10} hrs of work · about ${drive} min driving${P.length?' · done around '+fmt(P[P.length-1].en):''}</div>`;
-  if(late.length)h+=`<div class="card warn"><b class="late">${late.length} car${late.length>1?'s':''} would miss a guest pick-up</b><div class="sub" style="color:var(--ink)">${late.map(p=>esc(p.b.cars.name)+' by '+p.late+' min').join(', ')}. Contact the host.</div></div>`;
-  {const dr=(S.reqs||[]).filter(r=>r.status==='accepted'&&r.day===S.day&&r.kind!=='special');if(dr.length)h+=`<div class="card warn"><b>Also on ${dlab(S.day)} (not in the route above)</b>${dr.map(r=>`<div class="kv"><span>${KIND[r.kind]}: ${esc((r.cars||{}).name||'')}</span><span style="text-align:right">${r.time_min!=null?fmt(r.time_min):''} ${esc(r.shop_name||'')}</span></div>`).join('')}<div class="sub">Block that time in your head when you read the stops below.</div></div>`}
+  if(late.length)h+=`<div class="card warn"><b class="late">${late.length} car${late.length>1?'s':''} would miss a guest pick-up</b><div class="sub" style="color:var(--ink)">${late.map(p=>esc(p.b.cars.name)+' by '+p.late+' min').join(', ')}. Contact the host.</div><div class="btns" style="margin-top:8px">${late.filter(p=>!p.b.shop&&(p.b.cars.profiles||{}).email).map(p=>`<a class="btn sm" href="${lateMail(p)}" style="text-decoration:none">Email ${esc(((p.b.cars.profiles||{}).name||'host').split(' ')[0])} about ${esc(p.b.cars.name)}</a>`).join('')}</div></div>`;
+  {const dr=(S.reqs||[]).filter(r=>r.status==='accepted'&&r.day===S.day&&r.kind!=='special'&&r.kind!=='shop');if(dr.length)h+=`<div class="card warn"><b>Also on ${dlab(S.day)} (not in the route above)</b>${dr.map(r=>`<div class="kv"><span>${KIND[r.kind]}: ${esc((r.cars||{}).name||'')}</span><span style="text-align:right">${r.time_min!=null?fmt(r.time_min):''} ${esc(r.shop_name||'')}</span></div>`).join('')}<div class="sub">Block that time in your head when you read the stops below.</div></div>`}
   if(P.length)h+=`<div id="bmap" style="height:220px;border-radius:12px;margin:10px 0;overflow:hidden;background:#161616"></div>`;
   if(P.length){const u=routeUrl(P);if(u)h+=`<div class="btns" style="margin:10px 0"><a class="btn sm" href="${u}" target="_blank" rel="noopener" style="text-decoration:none">Open the whole day in Google Maps</a></div>`}
   if(S.active&&S.active.day===S.day)h+=`<div class="card okc"><div class="row"><span class="dot"></span><div class="grow"><b>Working now: ${esc(S.active.cars.name)}</b><div class="sub">Started ${fmtT(S.active.started_at)}. The stops below start after you finish this one.</div></div><button class="btn sm" onclick="nav('turn')">Open report</button></div></div>`;
-  h+=P.map((p,i)=>{const c=p.b.cars,prev=P[i-1],parts=workParts(c);
+  h+=P.map((p,i)=>{const c=p.b.cars,prev=P[i-1];if(p.b.shop)return shopStop(p,i,prev);const parts=workParts(c);
     return `<div class="card ${p.late>0?'warn':''}"><div class="row"><span class="num">${i+1}</span><div class="grow"><h3>${esc(c.name)}</h3><div class="sub">${esc((c.profiles||{}).name||'Host')}${(c.profiles||{}).phone?' · '+esc(c.profiles.phone):''}</div></div><b>${fmt(p.st)}</b></div>
     <div class="sub" style="color:var(--ink);margin-top:8px"><b>Getting there:</b> ${prev?`${p.drive} min drive${p.drive===0?' (same lot)':''} + ${S.set.buffer_min} min buffer = ${p.drive+S.set.buffer_min} min`:'10 min to get going at the start of the day'}${p.wait>=5?`. Then ${p.wait} min of waiting because the car isn’t ready until ${fmt(p.b.earliest)}`:''}.</div>
     <div class="sub" style="color:var(--ink);margin-top:4px"><b>What needs doing:</b></div>
@@ -376,24 +385,24 @@ function boardView(){
 /* ---------- photos ---------- */
 async function loadPhotos(ids){
   ids=(ids||[]).filter(Boolean);if(!ids.length)return;
-  const r=await sb.from('turn_photos').select('id,turn_id,path').in('turn_id',ids).order('created_at');
+  const r=await sb.from('turn_photos').select('id,turn_id,path,tag').in('turn_id',ids).order('created_at');
   const rows=r.data||[];ids.forEach(i=>S.photos[i]=[]);
   if(!rows.length)return;
   const u=await sb.storage.from('turn-photos').createSignedUrls(rows.map(x=>x.path),3600);
   const map={};(u.data||[]).forEach(x=>map[x.path]=x.signedUrl);
-  rows.forEach(x=>S.photos[x.turn_id].push({id:x.id,path:x.path,url:map[x.path]}));
+  rows.forEach(x=>S.photos[x.turn_id].push({id:x.id,path:x.path,tag:x.tag,url:map[x.path]}));
 }
 function compress(file){return new Promise(res=>{const img=new Image(),url=URL.createObjectURL(file);
   img.onload=()=>{const m=1600,sc=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>{URL.revokeObjectURL(url);res(b||file)},'image/jpeg',.82)};
   img.onerror=()=>{URL.revokeObjectURL(url);res(file)};img.src=url})}
-async function uploadPhotos(input){
+async function uploadPhotos(input,tag){
   const t=S.active,files=[...input.files];if(!t||!files.length)return;
   repSave();S.up={n:0,total:files.length,err:0};S.nopOk=false;render();
   for(const f of files){
     const blob=await compress(f),path=t.id+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';
     const u=await sb.storage.from('turn-photos').upload(path,blob,{contentType:'image/jpeg'});
     if(u.error){S.up.err++;S.up.last=u.error.message;continue}
-    const r=await sb.from('turn_photos').insert({turn_id:t.id,host_id:t.host_id,path,tag:'turn'});
+    const r=await sb.from('turn_photos').insert({turn_id:t.id,host_id:t.host_id,path,tag:tag||'turn'});
     if(r.error){S.up.err++;S.up.last=r.error.message;await sb.storage.from('turn-photos').remove([path]);continue}
     S.up.n++;const e=$('upst');if(e)e.textContent='Uploaded '+S.up.n+' of '+S.up.total+'…';
   }
@@ -412,7 +421,9 @@ async function purgeOld(){
   if(r.error||!r.data||!r.data.length)return;
   await sb.storage.from('turn-photos').remove(r.data.map(x=>x.path));
   await sb.from('turn_photos').delete().in('id',r.data.map(x=>x.id))}catch(e){}}
-const thumbs=(tid,del)=>{const a=S.photos[tid]||[];return a.length?`<div class="thumbs">${a.map(p=>`<div class="th"><img src="${p.url}" onclick="window.open('${p.url}','_blank')" alt="photo">${del?`<button class="x" onclick="delPhoto('${p.id}','${esc(p.path)}')">✕</button>`:''}</div>`).join('')}</div>`:''};
+const phCount=tid=>{const a=S.photos[tid]||[],n=k=>a.filter(p=>p.tag===k).length;return n('before')+' before, '+n('after')+' after'+(a.length-n('before')-n('after')?', '+(a.length-n('before')-n('after'))+' other':'')};
+const tagLab={before:'Before',after:'After'};
+const thumbs=(tid,del)=>{const a=S.photos[tid]||[];return a.length?`<div class="thumbs">${a.map(p=>`<div class="th">${tagLab[p.tag]?`<span class="tg">${tagLab[p.tag]}</span>`:''}<img src="${p.url}" onclick="window.open('${p.url}','_blank')" alt="photo">${del?`<button class="x" onclick="delPhoto('${p.id}','${esc(p.path)}')">✕</button>`:''}</div>`).join('')}</div>`:''};
 
 /* ---------- timer, turn report, history ---------- */
 const fmtT=iso=>{const d=new Date(iso);return fmt(d.getHours()*60+d.getMinutes())};
@@ -482,13 +493,13 @@ function turnView(){
   <h2>4. Charges</h2><div class="card">${ch.map(x=>`<div class="kv"><span>${esc(x.label)}<div class="sub">${esc(x.why)}</div></span><b>${money(x.price)}</b></div>`).join('')||'<div class="sub">Nothing beyond the flat turn price.</div>'}${(R.ex||[]).map((x,i)=>`<div class="row" style="margin-top:8px"><input id="r_xl${i}" value="${esc(x.label)}" placeholder="What did you do? e.g. Coffee stain, rear seat"><input id="r_xp${i}" style="width:90px" inputmode="decimal" value="${esc(x.price)}" placeholder="$"><button class="btn ghost sm" onclick="rmEx(${i})">✕</button></div>`).join('')}
   <button class="btn ghost sm" style="margin-top:8px" onclick="addEx()">+ Other charge</button>${ch.length?`<div class="kv" style="border-top:1px solid var(--line);margin-top:8px;padding-top:6px"><b>Extra charges</b><b>${money(total)}</b></div>`:''}</div>
   <h2>5. Photos</h2><div class="card"><div class="sub" style="color:var(--ink)"><b>Your photos are the record.</b> Every side, the interior, wheels, dash and odometer. The host compares before and after and files any Turo claim. Photos delete 15 days after the turn unless kept (flagged turns are kept automatically).</div>
-  <input type="file" accept="image/*" multiple onchange="uploadPhotos(this)" style="margin-top:10px"><div class="sub" id="upst" style="margin-top:6px">${S.up?'Uploading '+S.up.total+'…':((S.photos[t.id]||[]).length+' photo'+((S.photos[t.id]||[]).length===1?'':'s')+' so far')}</div>${thumbs(t.id,true)}</div>`}
+  <div class="two" style="margin-top:10px"><div><label>Before photos (take these first)</label><input type="file" accept="image/*" multiple onchange="uploadPhotos(this,'before')"></div><div><label>After photos (when finished)</label><input type="file" accept="image/*" multiple onchange="uploadPhotos(this,'after')"></div></div><div class="sub" id="upst" style="margin-top:6px">${S.up?'Uploading '+S.up.total+'…':phCount(t.id)}</div>${thumbs(t.id,true)}</div>`}
   <h2>${R.found?'Notes':'6. Notes and time'}</h2><div class="card"><label>Notes for the host</label><textarea id="r_notes" rows="3" placeholder="e.g. Rear seat stain came out. Front-right tire was low, filled to 35 PSI.">${esc(R.notes)}</textarea>
   ${R.found?'':`<label>Minutes the work actually took</label><input id="r_act" inputmode="numeric" value="${esc(act)}"><div class="sub">Filled from your timer. Change it if you paused the clock.</div>`}</div></div>
   <button class="btn full" onclick="postTurn()">${R.found?'Put on hold and tell the host':'Finish and post the report'}</button>`}
 async function postTurn(){
   repSave();const t=S.active,R=S.rep,c=t.cars||{},hold=!!R.found;
-  if(!hold&&!(S.photos[t.id]||[]).length&&!S.nopOk){S.nopOk=true;return say('No photos added yet. Your photos are the record. Tap the button again to post without photos.',1)}
+  if(!hold){const ph=S.photos[t.id]||[],nb=ph.filter(p=>p.tag==='before').length,na=ph.filter(p=>p.tag==='after').length;if((!nb||!na)&&!S.nopOk){S.nopOk=true;return say('Missing photos: '+(nb?'':'no BEFORE photos. ')+(na?'':'no AFTER photos. ')+'Your photos are the record. Add them, or tap the button again to post anyway.',1)}}
   const act=hold?Math.max(1,Math.round(elapsed(t)/60)):(+R.act||Math.max(1,Math.round(elapsed(t)/60)));
   const flags=hold?[]:FLG.filter((f,i)=>R.flags[i]).map(f=>f[0]);
   const tasks=hold?[]:STD.map((x,i)=>({label:x,done:!!R.tasks[i]})).concat(c.eyes&&c.eyes!=='off'?[{label:'Eyes & Ears check',done:!!R.eyes}]:[]);
@@ -512,8 +523,18 @@ async function learn(){
   const u=await sb.from('settings').update(row).eq('id',1);
   if(!u.error){S.set=Object.assign(S.set,row);await sb.rpc('recalc_scheduled')}}
 async function loadHistory(){
-  const r=await sb.from('turns').select('*, cars(name)').in('status',['done','hold']).order('started_at',{ascending:false}).limit(100);
+  const r=await sb.from('turns').select('*, cars(name,size)').in('status',['done','hold']).order('started_at',{ascending:false}).limit(100);
   S.hist=r.data||[];render()}
+function recapText(d,all){
+  const ts=all.filter(t=>t.status==='done'),hold=all.filter(t=>t.status==='hold'),tb=ts.reduce((a,t)=>a+(t.budget_mins||0),0),ta=ts.reduce((a,t)=>a+(t.actual_mins||0),0);
+  const rev=ts.reduce((a,t)=>a+turnTotal(t),0),fl=[].concat(...ts.map(t=>(t.flags||[]).map(f=>(t.cars||{}).name+': '+f)));
+  return ['Reese Consulting LLC · Day recap · '+dlab(d),
+   'Turns finished: '+ts.length+(hold.length?' · on hold: '+hold.length:''),
+   'Work budgeted '+tb+' min, actually took '+ta+' min',
+   'Billable for the day: '+money(rev)+' (base price plus extras)',
+   fl.length?'Flagged: '+fl.join('; '):'Nothing flagged',
+   ...ts.map(t=>'• '+(t.cars||{}).name+': '+t.actual_mins+' min'+(t.notes?' — '+t.notes:''))].join('\n')}
+const recapBox=(d,all)=>`<textarea readonly rows="8" id="rc_${d}" style="margin-top:8px">${esc(recapText(d,all))}</textarea><button class="btn sm" style="margin-top:6px" onclick="navigator.clipboard.writeText($('rc_${d}').value).then(()=>say('Recap copied.'),()=>say('Select the text and copy it.',1))">Copy recap</button>`;
 function histView(){
   const days={};S.hist.forEach(t=>(days[t.day]=days[t.day]||[]).push(t));
   const m=n=>Math.abs(n)>=60?(Math.abs(n)/60).toFixed(1)+' hrs':Math.abs(n)+' min';
@@ -526,7 +547,8 @@ function histView(){
     return `<div class="card"><div class="row"><div class="grow"><h3>${dlab(d)}</h3><div class="sub">Budgeted ${m(tb)} of work · actually took ${m(ta)}</div></div><span class="pill">${ts.length?vt(ta-tb):'On hold'}</span></div>
     ${days[d].slice().reverse().map(t=>`<div style="border-top:1px solid var(--line);margin-top:8px;padding-top:6px"><div class="row"><div class="grow"><b>${esc(t.cars.name)}</b><div class="sub">${fmtT(t.started_at)}${t.finished_at?' to '+fmtT(t.finished_at):''}</div></div><span class="pill">${t.status==='hold'?'On hold':vt((t.actual_mins||0)-(t.budget_mins||0))}</span></div>
     <div class="sub" style="color:var(--ink);margin-top:4px">Budget ${t.budget_mins} min. Actually took ${t.actual_mins} min.${(t.flags||[]).length?' Flagged: '+esc(t.flags.join(', '))+'.':''}</div></div>`).join('')}
-    <div class="sub" style="color:var(--ink);margin-top:8px"><b>Why:</b> ${why.length?why.map(esc).join('. ')+'.':'Everything ran close to budget.'}</div></div>`}).join('')||'<div class="card sub">Nothing yet. Finished turns show up here.</div>')}
+    <div class="sub" style="color:var(--ink);margin-top:8px"><b>Why:</b> ${why.length?why.map(esc).join('. ')+'.':'Everything ran close to budget.'}</div>
+    <button class="btn ghost sm" style="margin-top:8px" onclick="S.recap=S.recap==='${d}'?null:'${d}';render()">${S.recap===d?'Hide recap':'Day recap'}</button>${S.recap===d?recapBox(d,days[d]):''}</div>`}).join('')||'<div class="card sub">Nothing yet. Finished turns show up here.</div>')}
 function turnCard(t){
   const done=(t.tasks||[]).filter(x=>x.done).map(x=>x.label),nd=(t.tasks||[]).filter(x=>!x.done).map(x=>x.label),tot=(t.charges||[]).reduce((a,x)=>a+(+x.price||0),0);
   return `<div class="card"><div class="row"><div class="grow"><h3>${esc((t.cars||{}).name||'Car')}</h3><div class="sub">${dlab(t.day)} · ${fmtT(t.started_at)}${t.finished_at?' to '+fmtT(t.finished_at):''}</div></div><span class="pill">${t.status==='hold'?'On hold':t.status==='working'?'Working now':'Done'}</span></div>
@@ -568,6 +590,18 @@ function settingsView(){
   <h2>Days off</h2><div class="card">${S.blk.map(b=>`<div class="row" style="margin:4px 0"><div class="grow">${dlab(b.day)}${b.reason?' · '+esc(b.reason):''}</div><button class="btn ghost sm" onclick="rmBlackout('${b.day}')">Reopen</button></div>`).join('')||'<div class="sub">No days off set.</div>'}
   <label>Block a day</label><div class="two"><input id="s_bd" type="date"><input id="s_br" placeholder="e.g. Christmas"></div><button class="btn ghost full" onclick="addBlackout()">Block this day</button></div>`}
 
+/* ---------- manual email (opens your mail app, prefilled) ---------- */
+const mailto=(to,sub,body)=>'mailto:'+(to||'')+'?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(body).replace(/%0A/g,'%0D%0A');
+const SIGN='\n\nThank you,\nChance Reese\nReese Consulting LLC\n940-358-2252';
+function invMail(i,reminder){
+  const nm=((i.profiles||{}).name||'there').split(' ')[0],lines=i.lines.map(l=>'  '+l.label+': '+(l.amount<0?'-':'')+money(Math.abs(l.amount))).join('\n');
+  const pay=S.set.pay_info?'\n\nHow to pay:\n'+S.set.pay_info:'';
+  const body=(reminder?'Hi '+nm+',\n\nA friendly reminder: invoice #'+i.id+' from '+dlab(dstr(new Date(i.sent_at)))+' is still open.\n':'Hi '+nm+',\n\nHere is invoice #'+i.id+' from Reese Consulting LLC.\n')+'\n'+lines+'\n  Total: '+money(i.total)+pay+'\n\nQuestions about a charge? Please reply within 10 days.'+SIGN;
+  return mailto((i.profiles||{}).email,(reminder?'Reminder: ':'')+'Invoice #'+i.id+' from Reese Consulting LLC',body)}
+function lateMail(p){
+  const c=p.b.cars,h=c.profiles||{},nm=(h.name||'there').split(' ')[0];
+  return mailto(h.email,'Heads up on your '+c.name,'Hi '+nm+',\n\nI want to let you know early: I can’t get your '+c.name+' ready before the '+fmt(p.b.deadline)+' guest pick-up on '+dlab(S.day)+'. I expect to finish around '+fmt(p.en)+'.\n\nIf you’d like, tell me whether the guest can pick up later, or whether you’d like to change anything. I’ll do everything I can to get it done sooner.'+SIGN)}
+
 /* ---------- invoices and payments ---------- */
 const baseFor=size=>+(size==='SUV'?S.set.price_suv:S.set.price_sedan)||0;
 const turnTotal=t=>baseFor((t.cars||{}).size)+(t.charges||[]).reduce((a,c)=>a+(+c.price||0),0);
@@ -588,7 +622,7 @@ function invCard(i,adm){
   const d=ageDays(i.sent_at),od=i.status==='sent'&&d>=3;
   return `<div class="card"><div class="row"><div class="grow"><h3>Invoice #${i.id}${adm?' · '+esc((i.profiles||{}).name||(i.profiles||{}).email||''):''}</h3><div class="sub">Sent ${fmtT(i.sent_at)}, ${dlab(dstr(new Date(i.sent_at)))}${i.status==='paid'?' · paid '+dlab(dstr(new Date(i.paid_at))):''}</div></div><span class="pill ${od?'late':''}">${i.status==='paid'?'Paid':i.status==='void'?'Cancelled':od?'Overdue '+d+' days':'Unpaid'}</span></div>
   <div style="margin-top:8px">${invLines(i)}<div class="kv"><b>Total</b><b>${money(i.total)}</b></div></div>
-  ${adm&&i.status==='sent'?`<div class="two" style="margin-top:8px"><input id="crl_${i.id}" placeholder="Credit reason"><input id="cra_${i.id}" inputmode="decimal" placeholder="$ amount"></div><div class="btns" style="margin-top:8px"><button class="btn sm" onclick="rpc('invoice_paid',{p_id:${i.id}},'Marked paid. The host was told.')">Mark paid</button><button class="btn ghost sm" onclick="addCr(${i.id})">Add credit</button><button class="btn ghost sm" onclick="if(confirm('Cancel this invoice and release its turns for re-billing?'))rpc('invoice_void',{p_id:${i.id}},'Cancelled. Its turns are unbilled again.')">Cancel invoice</button></div>`:''}
+  ${adm&&i.status==='sent'?`<div class="two" style="margin-top:8px"><input id="crl_${i.id}" placeholder="Credit reason"><input id="cra_${i.id}" inputmode="decimal" placeholder="$ amount"></div><div class="btns" style="margin-top:8px"><button class="btn sm" onclick="rpc('invoice_paid',{p_id:${i.id}},'Marked paid. The host was told.')">Mark paid</button><button class="btn ghost sm" onclick="addCr(${i.id})">Add credit</button><a class="btn ghost sm" href="${invMail(i,0)}" style="text-decoration:none">Email invoice</a>${od?`<a class="btn ghost sm" href="${invMail(i,1)}" style="text-decoration:none">Email reminder</a>`:''}<button class="btn ghost sm" onclick="if(confirm('Cancel this invoice and release its turns for re-billing?'))rpc('invoice_void',{p_id:${i.id}},'Cancelled. Its turns are unbilled again.')">Cancel invoice</button></div>`:''}
   ${adm&&i.status==='paid'?`<div class="btns" style="margin-top:8px"><button class="btn ghost sm" onclick="if(confirm('Mark the payment as returned and add the $30 fee?'))rpc('invoice_returned',{p_id:${i.id}},'Marked returned. $30 fee added.')">Payment returned</button></div>`:''}</div>`}
 function billsView(){
   const adm=S.profile.role==='admin',inv=S.inv||[],unb=S.unb||[],by={};
@@ -603,7 +637,7 @@ function billsView(){
 /* ---------- requests: shop runs, runner, listing photos, special ---------- */
 const KIND={shop:'Shop run',runner:'Runner',photos:'Listing photos',special:'Special request',change:'Change request'};
 async function loadReqs(quiet){
-  const r=await sb.from('requests').select('*, cars(name,addr), profiles:host_id(name,email)').order('id',{ascending:false}).limit(100);
+  const r=await sb.from('requests').select('*, cars(name,addr,loc,size), profiles:host_id(name,phone,email)').order('id',{ascending:false}).limit(100);
   S.reqs=r.data||[];if(!quiet)render();
 }
 async function submitReq(){
@@ -678,13 +712,18 @@ function offerForm(){
 async function sendOffer(bid){const r=await sb.rpc('offer_make',{p_booking:bid,p_day:v('of_day'),p_earliest:+v('of_e'),p_deadline:+v('of_d'),p_note:v('of_n').trim()||null});if(r.error)return say(r.error.message,1);S.offer=null;say('Offer sent. The host will see it in My turns.')}
 
 /* ---------- known damage ---------- */
-async function loadDmg(){const r=await sb.from('car_damage').select('*').order('id');S.dmg=r.data||[]}
+async function loadDmg(){
+  const r=await sb.from('car_damage').select('*').order('id');S.dmg=r.data||[];
+  const ps=S.dmg.filter(d=>d.photo_path);if(ps.length){const u=await sb.storage.from('damage-photos').createSignedUrls(ps.map(d=>d.photo_path),3600);const m={};(u.data||[]).forEach(x=>m[x.path]=x.signedUrl);S.dmg.forEach(d=>{if(d.photo_path)d.url=m[d.photo_path]})}
+}
 async function addDmg(carId,hid){
   const n=v('dm_'+carId).trim();if(!n)return say('Describe the damage first.',1);
-  const r=await sb.from('car_damage').insert({car_id:carId,host_id:hid,note:n,by_admin:S.profile.role==='admin'});if(r.error)return say(r.error.message,1);
+  let path=null;const f=($('dp_'+carId)||{}).files&&$('dp_'+carId).files[0];
+  if(f){const blob=await compress(f);path=carId+'/'+Date.now()+'.jpg';const u=await sb.storage.from('damage-photos').upload(path,blob,{contentType:'image/jpeg'});if(u.error)return say('Photo failed: '+u.error.message,1)}
+  const r=await sb.from('car_damage').insert({car_id:carId,host_id:hid,note:n,by_admin:S.profile.role==='admin',photo_path:path});if(r.error)return say(r.error.message,1);
   await loadDmg();say('Logged. The other side was alerted.')
 }
-const dmgBox=c=>`<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><div class="sub"><b style="color:var(--ink)">Known damage</b> (so nobody is blamed for it later)</div>${(S.dmg||[]).filter(d=>d.car_id===c.id).map(d=>`<div class="kv"><span>${esc(d.note)}</span><span class="sub">${d.by_admin?'Chance':'Host'} · ${dlab(dstr(new Date(d.created_at)))}</span></div>`).join('')||'<div class="sub">None logged.</div>'}<div class="row" style="margin-top:6px"><input id="dm_${c.id}" placeholder="e.g. Scratch on rear bumper"><button class="btn ghost sm" onclick="addDmg('${c.id}','${c.host_id}')">Log</button></div></div>`;
+const dmgBox=c=>`<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><div class="sub"><b style="color:var(--ink)">Known damage</b> (so nobody is blamed for it later)</div>${(S.dmg||[]).filter(d=>d.car_id===c.id).map(d=>`<div class="kv"><span>${esc(d.note)}</span><span class="sub">${d.by_admin?'Chance':'Host'} · ${dlab(dstr(new Date(d.created_at)))}</span></div>${d.url?`<div class="thumbs"><div class="th"><img src="${d.url}" onclick="window.open('${d.url}','_blank')" alt="damage"></div></div>`:''}`).join('')||'<div class="sub">None logged.</div>'}<div class="row" style="margin-top:6px"><input id="dm_${c.id}" placeholder="e.g. Scratch on rear bumper"><button class="btn ghost sm" onclick="addDmg('${c.id}','${c.host_id}')">Log</button></div><input id="dp_${c.id}" type="file" accept="image/*" style="margin-top:6px"></div>`;
 async function bfAsap(carId){
   if(!isOpen(todayS()))return say('Today is not a working day. Pick the next open day in Book a turn.',1);
   bfInit(carId);const c=S.cars.find(x=>x.id===carId)||{};
