@@ -139,10 +139,17 @@ async function drawMap(){
     if(ads.length===1){
       new google.maps.Geocoder().geocode({address:ads[0]},(r,st)=>{if(st==='OK'){map.setCenter(r[0].geometry.location);map.setZoom(14);new google.maps.Marker({map,position:r[0].geometry.location})}else mapMsg(el,'Google could not find the address ('+st+'). Use the Open in Google Maps button.')});
       return}
-    let r=S.routes[key];
-    if(!r){r=await new Promise(res=>new google.maps.DirectionsService().route({origin:ads[0],destination:ads[ads.length-1],waypoints:ads.slice(1,-1).slice(0,23).map(a=>({location:a})),travelMode:'DRIVING'},(x,st)=>{if(st!=='OK')S.dirSt=st;res(st==='OK'?x:null)}));if(r)S.routes[key]=r}
-    if(r){const dr=new google.maps.DirectionsRenderer({map,directions:r,suppressMarkers:false})}
-    else mapMsg(el,'Google would not draw the route ('+(S.dirSt||'no answer')+'). Use the Open in Google Maps button.')
+    try{
+      const {Route}=await google.maps.importLibrary('routes');
+      const q={origin:ads[0],destination:ads[ads.length-1],travelMode:'DRIVING',fields:['path','legs','viewport']};
+      const mid=ads.slice(1,-1).slice(0,23);if(mid.length)q.intermediates=mid;
+      const x=await Route.computeRoutes(q),rt=x&&x.routes&&x.routes[0];
+      if(!rt)throw new Error('no route');
+      new google.maps.Polyline({map,path:rt.path,strokeColor:'#3b82f6',strokeWeight:5,strokeOpacity:.9});
+      const pts=[];(rt.legs||[]).forEach((L,n)=>{if(n===0&&L.startLocation)pts.push(L.startLocation);if(L.endLocation)pts.push(L.endLocation)});
+      pts.forEach((p,n)=>new google.maps.Marker({map,position:p,label:String(n+1)}));
+      if(rt.viewport)map.fitBounds(rt.viewport);
+    }catch(e){S.dirSt=String(e&&e.message||e).slice(0,70);mapMsg(el,'Google would not draw the route ('+S.dirSt+'). Use the Open in Google Maps button.')}
   }catch(e){mapMsg(el,'The map did not load. Use the Open in Google Maps button. Your times use estimates.')}
 }
 
