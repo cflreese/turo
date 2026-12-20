@@ -68,18 +68,33 @@ const dayStartT=d=>d===todayS()?Math.max(S.set.start_min,Math.ceil(nowMin()/5)*5
 async function loadBusy(d){try{const r=await sb.rpc('day_busy',{d});S.busy=S.busy||{};S.busy[d]=r.error?0:(r.data||0)}catch(e){}}
 
 /* ---------- Google Maps (live drive times and route map) ---------- */
-const MAPS_KEY='AIzaSyCoZdvdwnp-EYLVF8XpYLiB7BtjHbegbx4';
+const MAPS_KEY='AIzaSyAdxHmbBvh04EPuV-BHa3zGWmCxxxLDwkY';
 S.drv=S.drv||{};S.drvTry={};S.routes={};S.mapsErr=null;
 window.gm_authFailure=()=>{S.mapsErr='Google rejected the Maps key.';S.drvTry={};render();fetchDrives&&fetchDrives()};
 let mapsP=null;
 function loadMaps(){
-  if(window.google&&google.maps&&google.maps.DirectionsService)return Promise.resolve();
-  if(!mapsP)mapsP=new Promise((res,rej)=>{window.__mapsReady=res;const sc=document.createElement('script');sc.src='https://maps.googleapis.com/maps/api/js?key='+MAPS_KEY+'&callback=__mapsReady';sc.onerror=()=>rej(new Error('load'));document.head.appendChild(sc)});
+  if(window.google&&google.maps&&google.maps.importLibrary)return Promise.resolve();
+  if(!mapsP)mapsP=new Promise((res,rej)=>{window.__mapsReady=res;const sc=document.createElement('script');sc.src='https://maps.googleapis.com/maps/api/js?key='+MAPS_KEY+'&loading=async&callback=__mapsReady';sc.onerror=()=>rej(new Error('load'));document.head.appendChild(sc)});
   return mapsP;
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function depTime(){const n=Date.now()+90000;if(S.day===todayS())return new Date(n);const d=new Date(S.day+'T09:00:00');return d.getTime()>n?d:new Date(n)}
-function dirLeg(o,d,when){return new Promise(res=>{const tm=setTimeout(()=>{S.gFail=true;res(null)},7000);const res0=res;res=v=>{clearTimeout(tm);res0(v)};const q={origin:o,destination:d,travelMode:'DRIVING'};if(when)q.drivingOptions={departureTime:when,trafficModel:'bestguess'};new google.maps.DirectionsService().route(q,(r,st)=>{if(st!=='OK')S.dirSt=st;res(st==='OK'?r:null)})})}
+async function dirLeg(o,d,when){
+  const tm=new Promise(r=>setTimeout(()=>{S.gFail=true;r(null)},7000));
+  const run=(async()=>{
+    try{
+      if(google.maps.importLibrary){
+        const {Route}=await google.maps.importLibrary('routes');
+        const q={origin:o,destination:d,travelMode:'DRIVE',fields:['durationMillis']};
+        if(when){q.routingPreference='TRAFFIC_AWARE';q.departureTime=when}
+        const x=await Route.computeRoutes(q);
+        const ms=x&&x.routes&&x.routes[0]&&x.routes[0].durationMillis;
+        if(ms){const v=Math.round(ms/1000);return {routes:[{legs:[{duration:{value:v},duration_in_traffic:{value:v}}]}]}}
+      }
+    }catch(e){S.dirSt=String(e&&e.message||e).slice(0,80)}
+    return new Promise(res=>{const q={origin:o,destination:d,travelMode:'DRIVING'};if(when)q.drivingOptions={departureTime:when,trafficModel:'bestguess'};new google.maps.DirectionsService().route(q,(r,st)=>{if(st!=='OK')S.dirSt=st;res(st==='OK'?r:null)})});
+  })();
+  return Promise.race([run,tm])}
 async function osmGeo(a){
   let c={};try{c=JSON.parse(localStorage.getItem('geo1')||'{}')}catch(e){}
   if(c[a])return c[a];
