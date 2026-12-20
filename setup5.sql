@@ -9,3 +9,7 @@
 --  * revoked TRUNCATE/REFERENCES/TRIGGER from anon+authenticated on all public tables; anon has no table access
 --  * profiles.terms_at (when a host agreed to terms), update granted to the user
 --  * policy "admin adds cars for hosts" (insert, is_admin())
+
+-- Step 7 (applied via connector): invoices
+--  tables/columns: invoices, turns.invoice_id, profiles.paused, settings.price_sedan/price_suv/pay_info
+--  functions: create_invoice, invoice_credit, invoice_paid, invoice_returned, invoice_void, invoice_reminders (pg_cron daily 14:00 UTC), booking_pause_check trigger

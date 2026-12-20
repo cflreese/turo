@@ -43,7 +43,7 @@ const S={user:null,profile:null,cars:[],hosts:[],view:'cars',edit:null,mode:'in'
 const $=id=>document.getElementById(id), v=id=>($(id)||{}).value||'';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const say=(m,e)=>{S.msg=e?null:m;S.err=e?m:null;render()};
-const nav=(view)=>{S.view=view;S.edit=null;S.msg=S.err=null;S.cancel=null;S.del=null;if(view==='book')bfInit();render();if(view==='today')loadBoard();if(view==='bookings')loadMyBookings();if(view==='history')loadHistory();if(view==='alerts')openAlerts()};
+const nav=(view)=>{S.view=view;S.edit=null;S.msg=S.err=null;S.cancel=null;S.del=null;if(view==='book')bfInit();render();if(view==='today')loadBoard();if(view==='bookings')loadMyBookings();if(view==='history')loadHistory();if(view==='alerts')openAlerts();if(view==='bills')loadBills()};
 const banner=()=>(S.err?`<div class="msg err">${esc(S.err)}</div>`:'')+(S.msg?`<div class="msg ok">${esc(S.msg)}</div>`:'');
 const head=()=>`<div class="top"><div class="brand"><b>Reese Consulting LLC</b><div class="sub">Turo turnaround service</div></div>${S.user?`<div class="row" style="gap:8px"><button class="btn ghost sm" aria-label="Alerts" onclick="nav('alerts')">&#128276;${unread()?` <b class="bn">${unread()}</b>`:''}</button><button class="btn ghost sm" onclick="signOut()">Sign out</button></div>`:''}</div>`;
 
@@ -532,7 +532,7 @@ function turnCard(t){
 /* ---------- admin: settings ---------- */
 async function saveSettings(){
   const dows=[0,1,2,3,4,5,6].filter(d=>$('dow'+d)&&$('dow'+d).checked);
-  const row={start_min:+v('s_start'),end_min:+v('s_end'),sedan_min:+v('s_sedan')||45,suv_min:+v('s_suv')||60,buffer_min:+v('s_buf')||0,drive_min:+v('s_drive')||15,open_dows:dows,use_learned:$('s_learn')?$('s_learn').checked:true};
+  const row={start_min:+v('s_start'),end_min:+v('s_end'),sedan_min:+v('s_sedan')||45,suv_min:+v('s_suv')||60,buffer_min:+v('s_buf')||0,drive_min:+v('s_drive')||15,price_sedan:+v('s_psed')||20,price_suv:+v('s_psuv')||30,pay_info:v('s_pay'),open_dows:dows,use_learned:$('s_learn')?$('s_learn').checked:true};
   if(row.end_min<=row.start_min+60)return say('Finish time must be later than the start time.',1);
   const r=await sb.from('settings').update(row).eq('id',1);
   if(r.error)return say(r.error.message,1);await sb.rpc('recalc_scheduled');await loadAll();say('Saved. Hosts see the new schedule right away.')
@@ -551,10 +551,44 @@ function settingsView(){
   <div class="card" style="margin:12px 0 0"><b>Learned from your timers</b><div class="sub">Once 3 or more normal turns are logged, the average of your real times replaces the numbers above. Turns with ozone or severe mess aren’t counted, so one bad day doesn’t skew it.</div>
   <div class="kv"><span>Sedan turn</span><span>${s.sedan_learned?s.sedan_learned+' min ('+s.sedan_learned_n+' turns)':'not enough turns yet ('+(s.sedan_learned_n||0)+')'}</span></div><div class="kv"><span>SUV turn</span><span>${s.suv_learned?s.suv_learned+' min ('+s.suv_learned_n+' turns)':'not enough turns yet ('+(s.suv_learned_n||0)+')'}</span></div>
   <label class="chk"><input type="checkbox" id="s_learn" ${s.use_learned===false?'':'checked'}> Use my learned times when I have them</label></div>
+  <div class="two"><div><label>Price: sedan turn ($)</label><input id="s_psed" inputmode="decimal" value="${s.price_sedan}"></div><div><label>Price: SUV turn ($)</label><input id="s_psuv" inputmode="decimal" value="${s.price_suv}"></div></div>
+  <label>How hosts pay you (shown on invoices)</label><textarea id="s_pay" rows="3" placeholder="e.g. Zelle to 940-358-2252, or Venmo @yourname">${esc(s.pay_info||'')}</textarea>
   <label>Days you work</label><div class="row" style="flex-wrap:wrap;gap:12px">${[1,2,3,4,5,6,0].map(d=>`<label style="display:flex;gap:6px;align-items:center;margin:4px 0;color:var(--ink)"><input type="checkbox" id="dow${d}" style="width:auto" ${s.open_dows.includes(d)?'checked':''}>${DOW[d]}</label>`).join('')}</div>
   <button class="btn full" onclick="saveSettings()">Save schedule</button></div>
   <h2>Days off</h2><div class="card">${S.blk.map(b=>`<div class="row" style="margin:4px 0"><div class="grow">${dlab(b.day)}${b.reason?' · '+esc(b.reason):''}</div><button class="btn ghost sm" onclick="rmBlackout('${b.day}')">Reopen</button></div>`).join('')||'<div class="sub">No days off set.</div>'}
   <label>Block a day</label><div class="two"><input id="s_bd" type="date"><input id="s_br" placeholder="e.g. Christmas"></div><button class="btn ghost full" onclick="addBlackout()">Block this day</button></div>`}
+
+/* ---------- invoices and payments ---------- */
+const baseFor=size=>+(size==='SUV'?S.set.price_suv:S.set.price_sedan)||0;
+const turnTotal=t=>baseFor((t.cars||{}).size)+(t.charges||[]).reduce((a,c)=>a+(+c.price||0),0);
+const ageDays=iso=>Math.floor((Date.now()-new Date(iso).getTime())/86400000);
+async function loadBills(quiet){
+  const iv=await sb.from('invoices').select('*, profiles(name,email)').order('id',{ascending:false}).limit(100);S.inv=iv.data||[];
+  const tr=await sb.from('turns').select('id,day,host_id,charges,cars(name,size),profiles:host_id(name,email)').eq('status','done').is('invoice_id',null);S.unb=tr.data||[];
+  if(!quiet)render();
+}
+async function rpc(fn,args,ok){
+  const r=await sb.rpc(fn,args);if(r.error)return say(r.error.message,1);
+  await loadBills(true);say(ok||'Done.')
+}
+function mkInv(h){rpc('create_invoice',{p_host:h,p_credit_label:v('cl_'+h).trim()||null,p_credit:+v('ca_'+h)||0},'Invoice created. The host was alerted.')}
+function addCr(id){rpc('invoice_credit',{p_id:id,p_label:v('crl_'+id).trim(),p_amount:+v('cra_'+id)||0},'Credit added.')}
+const invLines=i=>i.lines.map(l=>`<div class="kv"><span>${esc(l.label)}</span><span class="${l.amount<0?'good':''}">${l.amount<0?'-':''}${money(Math.abs(l.amount))}</span></div>`).join('');
+function invCard(i,adm){
+  const d=ageDays(i.sent_at),od=i.status==='sent'&&d>=3;
+  return `<div class="card"><div class="row"><div class="grow"><h3>Invoice #${i.id}${adm?' · '+esc((i.profiles||{}).name||(i.profiles||{}).email||''):''}</h3><div class="sub">Sent ${fmtT(i.sent_at)}, ${dlab(dstr(new Date(i.sent_at)))}${i.status==='paid'?' · paid '+dlab(dstr(new Date(i.paid_at))):''}</div></div><span class="pill ${od?'late':''}">${i.status==='paid'?'Paid':i.status==='void'?'Cancelled':od?'Overdue '+d+' days':'Unpaid'}</span></div>
+  <div style="margin-top:8px">${invLines(i)}<div class="kv"><b>Total</b><b>${money(i.total)}</b></div></div>
+  ${adm&&i.status==='sent'?`<div class="two" style="margin-top:8px"><input id="crl_${i.id}" placeholder="Credit reason"><input id="cra_${i.id}" inputmode="decimal" placeholder="$ amount"></div><div class="btns" style="margin-top:8px"><button class="btn sm" onclick="rpc('invoice_paid',{p_id:${i.id}},'Marked paid. The host was told.')">Mark paid</button><button class="btn ghost sm" onclick="addCr(${i.id})">Add credit</button><button class="btn ghost sm" onclick="if(confirm('Cancel this invoice and release its turns for re-billing?'))rpc('invoice_void',{p_id:${i.id}},'Cancelled. Its turns are unbilled again.')">Cancel invoice</button></div>`:''}
+  ${adm&&i.status==='paid'?`<div class="btns" style="margin-top:8px"><button class="btn ghost sm" onclick="if(confirm('Mark the payment as returned and add the $30 fee?'))rpc('invoice_returned',{p_id:${i.id}},'Marked returned. $30 fee added.')">Payment returned</button></div>`:''}</div>`}
+function billsView(){
+  const adm=S.profile.role==='admin',inv=S.inv||[],unb=S.unb||[],by={};
+  unb.forEach(t=>(by[t.host_id]=by[t.host_id]||{p:t.profiles,t:[]}).t.push(t));
+  const pay=S.set.pay_info?`<div class="card"><b>How to pay</b><div class="sub" style="color:var(--ink);white-space:pre-wrap">${esc(S.set.pay_info)}</div></div>`:'';
+  if(adm)return head()+tabsA()+banner()+`<h2>Ready to invoice</h2>${Object.keys(by).map(h=>{const g=by[h],tot=g.t.reduce((a,t)=>a+turnTotal(t),0);return `<div class="card"><div class="row"><div class="grow"><h3>${esc((g.p||{}).name||(g.p||{}).email||'Host')}</h3><div class="sub">${g.t.length} finished turn${g.t.length>1?'s':''} not yet billed</div></div><b>${money(tot)}</b></div><div class="two" style="margin-top:8px"><input id="cl_${h}" placeholder="Credit reason (optional)"><input id="ca_${h}" inputmode="decimal" placeholder="$ credit"></div><button class="btn full" style="margin-top:8px" onclick="mkInv('${h}')">Create and send invoice</button></div>`}).join('')||'<div class="card sub">Nothing waiting. Finished turns show up here until you invoice them.</div>'}
+  <h2>Invoices</h2>${inv.map(i=>invCard(i,1)).join('')||'<div class="card sub">No invoices yet.</div>'}
+  <p class="sub">Reminders go to hosts automatically at 3 and 7 days. At 14 days unpaid, that host can’t book new turns until they pay. Payment instructions are set under Schedule.</p>`;
+  const un=unb.reduce((a,t)=>a+turnTotal(t),0);
+  return head()+tabsH()+banner()+`<h2>Invoices</h2>${unb.length?`<div class="card"><b>Coming on your next invoice</b><div class="sub" style="color:var(--ink)">${unb.length} finished turn${unb.length>1?'s':''}, about ${money(un)}.</div></div>`:''}${S.profile.paused?'<div class="card warn"><b class="late">Booking is paused</b><div class="sub" style="color:var(--ink)">An invoice is more than 14 days unpaid. Pay it and booking opens again.</div></div>':''}${pay}${inv.map(i=>invCard(i,0)).join('')||'<div class="card sub">No invoices yet. Chance sends one after finished turns.</div>'}<p class="sub">Questions about a charge? Tell Chance within 10 days of the invoice.</p>`}
 
 /* ---------- views ---------- */
 function authView(){
@@ -600,18 +634,22 @@ function queueLate(late){
 }
 setInterval(loadAlerts,20000);
 function tabs(list){return `<div class="tabs">${list.map(t=>`<button class="btn ${S.view===t[0]?'':'ghost'} sm" onclick="nav('${t[0]}')">${t[1]}</button>`).join('')}</div>`}
+const tabsH=()=>tabs([['cars','My cars'],['bookings','My turns'],['book','Book a turn'],['bills','Invoices'],['acct','Account']]);
+const tabsA=()=>tabs([['today','Today'],...(S.active?[['turn','Turn ●']]:[]),['history','History'],['bills','Billing'],['hosts','Hosts'],['settings','Schedule'],['acct','Account']]);
 function hostView(){
   let b='';
   if(S.view==='alerts')return alertsView();
+  if(S.view==='bills')return billsView();
   if(S.view==='acct')b=acctView();
   else if(S.view==='book')b=bookView();
   else if(S.view==='bookings')b=myBookingsView();
   else if(S.edit)b=carForm(S.edit==='new'?null:S.cars.find(c=>c.id===S.edit));
   else b=`<h2>Your cars</h2>${S.cars.map(c=>carCard(c)).join('')||'<div class="card sub">No cars yet. Add the first one, then book a turn.</div>'}<button class="btn full" onclick="S.edit='new';S.err=S.msg=null;render()">+ Add a car</button>`;
-  return head()+tabs([['cars','My cars'],['bookings','My turns'],['book','Book a turn'],['acct','Account']])+banner()+`<p class="sub" style="margin-top:10px">Signed in as ${esc(S.profile.name||S.profile.email)}</p>`+b}
+  return head()+tabsH()+banner()+`<p class="sub" style="margin-top:10px">Signed in as ${esc(S.profile.name||S.profile.email)}</p>`+b}
 function adminView(){
   const byHost={};S.cars.forEach(c=>(byHost[c.host_id]=byHost[c.host_id]||[]).push(c));
   if(S.view==='alerts')return alertsView();
+  if(S.view==='bills')return billsView();
   let b='';
   if(S.view==='today')b=boardView();
   else if(S.view==='settings')b=settingsView();
@@ -621,7 +659,7 @@ function adminView(){
   else if(S.edit)b=carForm(S.edit==='new'?null:S.cars.find(c=>c.id===S.edit));
   else b=`<h1>Hosts and cars</h1><p class="sub">${S.hosts.length} host${S.hosts.length===1?'':'s'}, ${S.cars.length} car${S.cars.length===1?'':'s'}.</p>
   ${S.hosts.map(h=>`<h2>${esc(h.name||h.email)}</h2><div class="sub" style="margin:-4px 0 6px">${esc(h.email)}${h.phone?' · '+esc(h.phone):''}</div>${(byHost[h.id]||[]).map(c=>carCard(c,1)).join('')||'<div class="card sub">No cars added yet.</div>'}<button class="btn ghost sm" onclick="S.edit='new';S.editHost='${h.id}';render()">+ Add a car for this host</button>`).join('')||'<div class="card sub">No hosts have signed up yet.</div>'}`;
-  return head()+tabs([['today','Today'],...(S.active?[['turn','Turn ●']]:[]),['history','History'],['hosts','Hosts'],['settings','Schedule'],['acct','Account']])+banner()+b}
+  return head()+tabsA()+banner()+b}
 function render(){
   const a=$('app');
   if(S.terms){a.innerHTML=termsView();return}
