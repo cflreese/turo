@@ -58,8 +58,55 @@ const isOpen=s=>S.set.open_dows.includes(pdate(s).getDay())&&!S.blk.some(b=>b.da
 const nextOpenDays=(n)=>{const out=[];let d=todayS(),guard=0;while(out.length<n&&guard++<90){if(isOpen(d))out.push(d);d=addDays(d,1)}return out};
 const dayStartT=d=>d===todayS()?Math.max(S.set.start_min,Math.ceil(nowMin()/5)*5):S.set.start_min;
 
+/* ---------- Google Maps (live drive times and route map) ---------- */
+const MAPS_KEY='AIzaSyCoZdvdwnp-EYLVF8XpYLiB7BtjHbegbx4';
+S.drv=S.drv||{};S.drvTry={};S.routes={};S.mapsErr=null;
+window.gm_authFailure=()=>{S.mapsErr='Google rejected the Maps key.';render()};
+let mapsP=null;
+function loadMaps(){
+  if(window.google&&google.maps&&google.maps.DirectionsService)return Promise.resolve();
+  if(!mapsP)mapsP=new Promise((res,rej)=>{window.__mapsReady=res;const sc=document.createElement('script');sc.src='https://maps.googleapis.com/maps/api/js?key='+MAPS_KEY+'&callback=__mapsReady&loading=async';sc.onerror=()=>rej(new Error('load'));document.head.appendChild(sc)}).then(()=>google.maps.importLibrary?Promise.all([google.maps.importLibrary('routes'),google.maps.importLibrary('maps'),google.maps.importLibrary('geocoding')]):0);
+  return mapsP;
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function dirLeg(o,d){return new Promise(res=>{new google.maps.DirectionsService().route({origin:o,destination:d,travelMode:'DRIVING'},(r,st)=>res(st==='OK'?r:null))})}
+async function fetchDrives(){
+  if(S.profile.role!=='admin'||S.fetchingDrv)return;
+  const addr={};S.board.forEach(b=>{if(b.loc&&b.cars&&b.cars.addr)addr[b.loc]=b.cars.addr});
+  const locs=Object.keys(addr).slice(0,6),todo=[];
+  locs.forEach(a=>locs.forEach(b=>{if(a!==b&&S.drv[a+'>'+b]==null&&!S.drvTry[a+'>'+b])todo.push([a,b])}));
+  if(!todo.length)return;
+  S.fetchingDrv=true;
+  try{
+    await loadMaps();
+    for(const [a,b] of todo){
+      S.drvTry[a+'>'+b]=1;const r=await dirLeg(addr[a],addr[b]);
+      if(r){const secs=r.routes[0].legs[0].duration.value;S.drv[a+'>'+b]=Math.max(3,Math.ceil(secs/60*1.15/5)*5)}
+      await sleep(150);
+    }
+    render();
+  }catch(e){S.mapsErr='Maps did not load.'}
+  S.fetchingDrv=false;
+}
+async function drawMap(){
+  const el=document.getElementById('bmap');if(!el||!S.lastP)return;
+  const ads=[];S.lastP.forEach(p=>{const ad=p.b.cars&&p.b.cars.addr;if(ad&&ads[ads.length-1]!==ad)ads.push(ad)});
+  if(!ads.length){el.style.display='none';return}
+  try{
+    await loadMaps();
+    const map=new google.maps.Map(el,{zoom:11,center:{lat:32.78,lng:-96.8},disableDefaultUI:true,zoomControl:true});
+    const key=ads.join('|');
+    if(ads.length===1){
+      new google.maps.Geocoder().geocode({address:ads[0]},(r,st)=>{if(st==='OK'){map.setCenter(r[0].geometry.location);map.setZoom(14);new google.maps.Marker({map,position:r[0].geometry.location})}});
+      return}
+    let r=S.routes[key];
+    if(!r){r=await new Promise(res=>new google.maps.DirectionsService().route({origin:ads[0],destination:ads[ads.length-1],waypoints:ads.slice(1,-1).slice(0,23).map(a=>({location:a})),travelMode:'DRIVING'},(x,st)=>res(st==='OK'?x:null)));if(r)S.routes[key]=r}
+    if(r){const dr=new google.maps.DirectionsRenderer({map,directions:r,suppressMarkers:false})}
+  }catch(e){el.style.display='none'}
+}
+
 /* ---------- the scheduling engine (same idea as the mockup) ---------- */
-const driveBetween=(a,b)=>a.loc&&a.loc===b.loc?0:S.set.drive_min;
+const driveBetween=(a,b)=>{if(a.loc&&a.loc===b.loc)return 0;const k=a.loc+'>'+b.loc;return S.drv&&S.drv[k]!=null?S.drv[k]:S.set.drive_min};
 function sim(seq,t0){let cur=t0,prev=null;return seq.map(b=>{
   const drive=prev?driveBetween(prev,b):10, tr=prev?drive+S.set.buffer_min:10;
   const ready=cur+tr, st=Math.max(ready,b.earliest||0), en=st+b.mins;
@@ -287,13 +334,14 @@ function boardView(){
   const list=S.board.map(b=>({id:b.id,loc:b.loc,mins:b.mins,earliest:b.earliest,deadline:b.deadline,cars:b.cars,raw:b}));
   let t0=dayStartT(S.day);
   if(S.active&&S.active.day===S.day){const sd=new Date(S.active.started_at);t0=Math.max(t0,Math.ceil(nowMin()/5)*5,sd.getHours()*60+sd.getMinutes()+(S.active.budget_mins||45))}
-  const P=plan(list,t0);
+  const P=plan(list,t0);S.lastP=P;
   const late=P.filter(p=>p.late>0);
   if(late.length&&S.day>=todayS())queueLate(late);
   const strip=`<div class="days">${days.map(d=>`<button class="day ${S.day===d?'on':''} ${isOpen(d)?'':'off'}" onclick="S.day='${d}';S.board=[];render();loadBoard()"><span>${DOW[pdate(d).getDay()]}</span><b>${pdate(d).getDate()}</b><span>${isOpen(d)?'':'closed'}</span></button>`).join('')}</div>`;
   const total=P.reduce((a,p)=>a+p.b.mins,0),drive=P.reduce((a,p,i)=>a+(i?p.drive:0),0);
   let h=strip+`<h1>${dlab(S.day)}</h1><div class="sub">${P.length} stop${P.length===1?'':'s'} · ${Math.round(total/6)/10} hrs of work · about ${drive} min driving${P.length?' · done around '+fmt(P[P.length-1].en):''}</div>`;
   if(late.length)h+=`<div class="card warn"><b class="late">${late.length} car${late.length>1?'s':''} would miss a guest pick-up</b><div class="sub" style="color:var(--ink)">${late.map(p=>esc(p.b.cars.name)+' by '+p.late+' min').join(', ')}. Contact the host.</div></div>`;
+  if(P.length)h+=`<div id="bmap" style="height:220px;border-radius:12px;margin:10px 0;overflow:hidden;background:#161616"></div>`;
   if(P.length){const u=routeUrl(P);if(u)h+=`<div class="btns" style="margin:10px 0"><a class="btn sm" href="${u}" target="_blank" rel="noopener" style="text-decoration:none">Open the whole day in Google Maps</a></div>`}
   if(S.active&&S.active.day===S.day)h+=`<div class="card okc"><div class="row"><span class="dot"></span><div class="grow"><b>Working now: ${esc(S.active.cars.name)}</b><div class="sub">Started ${fmtT(S.active.started_at)}. The stops below start after you finish this one.</div></div><button class="btn sm" onclick="nav('turn')">Open report</button></div></div>`;
   h+=P.map((p,i)=>{const c=p.b.cars,prev=P[i-1],parts=workParts(c);
@@ -306,7 +354,7 @@ function boardView(){
     <div class="kv" style="margin-top:6px"><span>Parked at</span><span style="text-align:right">${esc(c.addr||'No address')}${c.spot?', '+esc(c.spot):''}</span></div>
     ${c.lockbox?`<div class="kv"><span>Lockbox / gate</span><span>${esc(c.lockbox)}</span></div>`:''}${c.instructions?`<div class="kv"><span>Instructions</span><span style="text-align:right">${esc(c.instructions)}</span></div>`:''}
     <div class="row" style="margin-top:10px">${S.day===todayS()&&!S.active?`<button class="btn sm" onclick="startTurn('${p.b.id}')">Start timer</button>`:''}${c.addr?`<a class="btn ghost sm" href="${mapsNav(c.addr)}" target="_blank" rel="noopener" style="text-decoration:none">Navigate</a>`:''}${S.cancel===p.b.id?`<span class="sub grow">Cancel it?</span><button class="btn sm" onclick="cancelBooking('${p.b.id}')">Yes</button><button class="btn ghost sm" onclick="S.cancel=null;render()">No</button>`:`<button class="btn ghost sm" onclick="S.cancel='${p.b.id}';render()">Cancel</button>`}</div></div>`}).join('')||`<div class="card sub">${isOpen(S.day)?'Nothing booked for this day yet.':'Closed this day.'}</div>`;
-  return h+`<p class="sub">Drive times are estimates (${S.set.drive_min} min between different locations, 0 in the same lot). Live Google Maps times come later.</p>`}
+  return h+`<p class="sub">${S.mapsErr?esc(S.mapsErr)+' ':''}Drive times ${Object.keys(S.drv).length?'use live Google Maps estimates (with a safety cushion)':'are estimates ('+S.set.drive_min+' min between different locations, 0 in the same lot)'}, and are 0 in the same lot.</p>`}
 
 
 /* ---------- photos ---------- */
@@ -564,6 +612,7 @@ function adminView(){
 function render(){
   const a=$('app');
   a.innerHTML=(!S.user?authView():S.recovery?authView():!S.profile?head()+banner()+'<p class="sub">Loading…</p>':S.profile.role==='admin'?adminView():hostView())+(S.user&&!S.recovery?timerBar():'');
+  if(S.user&&S.profile&&S.profile.role==='admin'&&S.view==='today'){drawMap();fetchDrives()}
 }
 boot();
 </script></body></html>
