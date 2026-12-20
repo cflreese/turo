@@ -26,3 +26,10 @@
 -- Step 11 (applied via connector): damage-photos private bucket + policies, car_damage.photo_path, day_slots includes accepted shop runs as anonymous fixed blocks
 
 -- Step 12 (applied via connector): richer booking: cars.tasks (+ _due_tasks/due_tasks, compute_mins adds due task minutes), bookings.fuel/heads_up/en_route_at, booking_en_route()
+
+-- Steps 13-17 (applied through Supabase migrations):
+-- step13 evidence photos (turn_photos.kind/flag/car_id/permanent, host+admin delete of permanent photos)
+-- step14 time-based run billing (settings.price_hour/price_run_min, time_charge, request_complete), turns.wait_secs/pause_kind
+-- step15 activity_log (immutable audit trail, triggers on every business table)
+-- step16 close_my_account (profiles.closed_at)
+-- step17 car details + expiry dates, car_changes approval, partners (code join, view-only), host approval gate, host_approve, host_set_paused
