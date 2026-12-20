@@ -45,6 +45,15 @@ a{color:var(--red)}.link{background:none;border:0;color:var(--red);cursor:pointe
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.cmp>div{border:1px solid #2c3550;border-radius:10px;padding:8px;font-size:12px}.cmp b{display:block;font-size:13px}.cmp .g{border-color:#1f6a45;background:#0c2218}.cmp .a{border-color:#8a6a1f;background:#241c0a}.cmp .r{border-color:#8a2b2f;background:#2a1011}
 .plus{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#5b9dff;color:#0b0d12;font-weight:800;font-size:15px;line-height:1;margin-right:6px;vertical-align:middle}.gr .gl .plus{width:14px;height:14px;font-size:12px;margin-right:3px}
 .pdec{border-left:4px solid #3a4560}.pdec.g{border-left-color:#2fa866}.pdec.r{border-left-color:#e5484d}.pdec.v{border-left-color:#a58bff}.pdec.a{border-left-color:#e0a63a}.pdec.pon{background:#10192b;box-shadow:inset 0 0 0 1px #3a5a99}.pd{width:10px;height:10px;border-radius:50%;background:#6f7d99;flex:none}.pd.g{background:#2fa866}.pd.r{background:#e5484d}.pd.a{background:#e0a63a}.pd.v{background:#a58bff}
+.plsum{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:10px 12px;border-radius:12px;border-left:4px solid #2fa866;background:#101a16;margin:6px 0}.plsum.bad{border-left-color:#e5484d;background:#1d1112}.plsum span{font-size:12px;color:#98a2b8}
+.plprob{display:flex;flex-direction:column;gap:6px;margin:6px 0}.plprob button{display:flex;align-items:center;gap:8px;text-align:left;background:#1d1112;border:1px solid #6a2427;color:#ffb3b3;border-radius:10px;padding:8px 10px;font-size:13px}.plprob button i{width:8px;height:8px;border-radius:50%;background:#e5484d}.plprob button span{margin-left:auto;font-weight:700;color:#fff}
+.plsec{font-size:11px;letter-spacing:.08em;color:#98a2b8;margin:12px 0 4px;text-transform:uppercase}.plchips{display:flex;flex-wrap:wrap;gap:6px}.plchip{display:flex;align-items:center;gap:6px;background:#121826;border:1px solid #2c3550;color:var(--ink);border-radius:999px;padding:7px 12px;font-size:13px}.plchip small{color:#98a2b8;font-size:11px}.plchip.on{border-color:#5b9dff;background:#10203a}
+.plgrid{position:relative;margin:10px 0 4px;border-left:1px solid #262d3d;background:linear-gradient(#0e1118,#0e1118)}.plh{position:absolute;left:0;right:0;border-top:1px solid #1e2433}.plh span{position:absolute;left:-1px;top:-8px;font-size:10px;color:#6f7d99;background:#0b0d12;padding:0 4px 0 0;transform:translateX(-100%)}.plnow{position:absolute;left:0;right:0;border-top:2px solid #5b9dff;z-index:3}
+.plb{position:absolute;left:8px;right:44px;border-radius:10px;border:1px solid transparent;color:#fff;text-align:left;padding:5px 9px;overflow:hidden;z-index:2;display:flex;flex-direction:column;justify-content:center;gap:1px}.plb b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plb small{font-size:11px;opacity:.9}.plb.g{background:#173d2a;border-color:#2fa866}.plb.a{background:#4a3911;border-color:#e0a63a}.plb.r{background:#4a1a1c;border-color:#e5484d}.plb.n{background:#10203a;border:2px dashed #5b9dff}.plb.sel{outline:3px solid #fff;outline-offset:1px}.plb.pin{box-shadow:inset 4px 0 0 #a58bff}
+.pldr{position:absolute;left:16px;width:0;border-left:2px dotted #4a5470;z-index:1}.pldr span{position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:10px;color:#8791a7;white-space:nowrap}
+.plf{position:absolute;right:2px;width:40px;font-size:10px;display:flex;align-items:center;gap:2px;z-index:2}.plf i{font-style:normal}.plf.g{color:#2fa866}.plf.a{color:#e0a63a}.plf.r{color:#ff6b6f}.plf.n{color:#5b9dff}.plf small{font-size:9px;color:#98a2b8}
+.plkey{font-size:10px;color:#8791a7;margin:6px 0}.plkey .k{display:inline-block;width:9px;height:9px;border-radius:3px;margin:0 3px 0 6px}.plkey .k.g{background:#2fa866}.plkey .k.a{background:#e0a63a}.plkey .k.r{background:#e5484d}.plkey .k.n{border:1px dashed #5b9dff}
+.pled{border:1px solid #5b9dff}.plstep{display:flex;align-items:center;gap:10px;margin-top:10px}.plstep>div{flex:1;text-align:center}.plstep b{display:block;font-size:22px}.plstep small{font-size:11px;color:#98a2b8}.plstep .btn{min-width:72px}
 /* COLOR SYSTEM. One meaning per color:
    blue = schedule and information, green = on track / done / money in,
    amber = attention / pushed / in progress, red = brand, late or problem,
@@ -928,6 +937,75 @@ function puzzleView(day,P0){
   const acc=inc.some(k=>k[0]==='r')?`<button class="btn full" onclick="pzAccept()">Accept the ${inc.filter(k=>k[0]==='r').length} picked request${inc.filter(k=>k[0]==='r').length>1?'s':''}</button>`:'';
   const html=`<h2>Try combinations</h2><div class="card sub" style="padding:8px 12px">Tap + Add on anything. The chart and conflicts below update with all of your picks together.</div>${rows}${sum}${cl}${bc}${inc.length?`<div class="btns" style="margin:8px 0"><button class="btn ghost sm" onclick="pzSet([])">Clear picks</button></div>`:''}${acc}`;
   return {html,P:inc.length?Z.cur.P:null,ids:inc.map(idOf),base:Z.base.P}}
+
+/* ---------- planner v2: clean editable timeline ---------- */
+try{S.pin=JSON.parse(localStorage.getItem('pins1')||'{}')}catch(e){S.pin={}}
+const pinSave=()=>{try{localStorage.setItem('pins1',JSON.stringify(S.pin))}catch(e){}};
+function plCalc(day){
+  const C=candList(day),inc=((S.inc&&S.inc[day])||[]).filter(k=>C.some(c=>c.key===k));
+  const list=plannerList();const base=list.map(x=>({...x}));
+  C.forEach(c=>{if(!inc.includes(c.key))return;if(c.type==='early'){const b=list.find(x=>x.id===c.id);if(b)b.earliest=Math.min(b.earliest||0,nowMin())}else{const it=reqItem(c.r);it.isCand=c.key;list.push(it)}});
+  const pins=(S.pin&&S.pin[day])||{};list.forEach(x=>{if(pins[x.id]!=null){x.earliest=pins[x.id];x.pinned=true;if(x.deadline&&x.deadline<x.earliest+x.mins){/* keep deadline, will show late */}}});
+  let t0=dayStartT(day);
+  if(S.active&&S.active.day===day){const sd=new Date(S.active.started_at);t0=Math.max(t0,Math.ceil(nowMin()/5)*5,sd.getHours()*60+sd.getMinutes()+(S.active.budget_mins||45))}
+  S.useHere=!!(S.hereD&&day===todayS()&&!S.active);
+  const P=plan(list,t0);const P0=plan(base,t0);S.useHere=false;
+  return {C,inc,P,P0,t0,list}}
+const shortN=b=>((b.cars&&b.cars.name)||'Stop').replace(/^Shop run: /,'Shop · ').trim().split(/\s+/).slice(-1)[0];
+function plSel(id){S.sel=S.sel===id?null:id;render();setTimeout(()=>{const e=$('pl_ed');if(e)e.scrollIntoView({block:'nearest',behavior:'smooth'})},120)}
+function plPin(id,d){const day=S.day;S.pin[day]=S.pin[day]||{};const p=(S.lastP||[]).find(x=>x.b.id===id);const cur=S.pin[day][id]!=null?S.pin[day][id]:Math.round(p?p.st:480);S.pin[day][id]=Math.max(0,Math.min(1380,Math.round((cur+d)/5)*5));pinSave();render()}
+function plPinClear(id){if(S.pin[S.day])delete S.pin[S.day][id];pinSave();render()}
+function plFirst(id){S.firstId=S.firstId===id?null:id;render()}
+function plReset(){S.pin[S.day]={};pinSave();S.firstId=null;S.order=null;S.inc=S.inc||{};S.inc[S.day]=[];S.sel=null;render()}
+async function plAccept(rid,yes){await rpc2('request_decide',{p_id:rid,p_accept:yes,p_note:null},yes?'Accepted. The host was told.':'Declined. The host was told.');S.sel=null;render()}
+function plannerView2(){
+  const day=S.day,today=todayS(),days=[];for(let i=0;i<7;i++)days.push(addDays(today,i));
+  const strip=`<div class="days">${days.map(d=>`<button class="day ${S.day===d?'on':''} ${isOpen(d)?'':'off'}" onclick="S.day='${d}';S.board=[];S.sel=null;S.sp=null;S.order=null;render();loadBoard()"><span>${DOW[pdate(d).getDay()]}</span><b>${pdate(d).getDate()}</b><span>${isOpen(d)?'':'closed'}</span></button>`).join('')}</div>`;
+  const X=plCalc(day),P=X.P;S.lastP=P;
+  const pins=(S.pin&&S.pin[day])||{};
+  const old={};X.P0.forEach(p=>old[p.b.id]=p);
+  const late=P.filter(p=>p.late>0),nm=p=>esc(shortN(p.b));
+  const miss=P.filter(p=>{const r=p.b.raw||(p.b.cand||{});const t=r.ret_day?claimT(r.ret_day,r.ret_min,22):null;return t&&(t.day<day||(t.day===day&&p.en>t.min))}).length;
+  const sum=P.length?`<div class="plsum ${late.length||miss?'bad':'ok'}"><b>${P.length} stop${P.length>1?'s':''} · done ${fmt(P[P.length-1].en)}</b><span>${P.reduce((a,p)=>a+(p.drive||0),0)} min driving</span>${late.length?`<span class="late">${late.length} late</span>`:'<span>on time</span>'}${miss?`<span class="late">${miss} past 22 hrs</span>`:''}</div>`:'';
+  // problems
+  const prob=late.length?`<div class="plprob">${late.map(p=>`<button onclick="plSel('${p.b.id}')"><i></i>${nm(p)} ${Math.round(p.late)} min late<span>Fix</span></button>`).join('')}</div>`:'';
+  // pending chips
+  const Z=X.C.length?puzzle(day,X.C,X.inc):null;
+  const chips=X.C.length?`<div class="plsec">Waiting on you</div><div class="plchips">${X.C.map(c=>{const z=Z.solo[c.key],on=X.inc.includes(c.key),dot=z.self?'r':z.nl.length?'a':'g';return `<button class="plchip ${on?'on':''}" onclick="pzToggle('${c.key}')"><span class="pd ${dot}"></span>${on?'\u2713 ':'+ '}${esc(c.type==='early'?shortN({cars:{name:c.name}})+' early':(KIND[c.r.kind]||'')+' · '+shortN({cars:{name:(c.r.cars||{}).name||''}}))}<small>${c.type==='early'?'arrived '+fmtT(S.board.find(b=>b.id===c.id).dropped_at):fmt(c.r.time_min)}</small></button>`}).join('')}</div>`:'';
+  // grid
+  let grid='<div class="card sub">No stops on this day.</div>';
+  if(P.length){
+    const PX=1.25,nowT=day===today?nowMin():null,minSt=Math.min(...P.map(p=>p.st-(p.drive||0)),nowT!=null?nowT:1e9),maxEn=Math.max(...P.map(p=>Math.max(p.en,p.b.deadline||0)));
+    const lo=Math.floor((minSt-20)/60)*60,hi=Math.ceil((maxEn+20)/60)*60,H=(hi-lo)*PX,y=m=>(m-lo)*PX;
+    let h=`<div class="plgrid" style="height:${H}px">`;
+    for(let m=lo;m<=hi;m+=60)h+=`<div class="plh" style="top:${y(m)}px"><span>${fmt(m).replace(':00','').replace(' ','')}</span></div>`;
+    if(nowT!=null&&nowT>=lo&&nowT<=hi)h+=`<div class="plnow" style="top:${y(nowT)}px"></div>`;
+    P.forEach((p,i)=>{
+      const cand=p.b.isCand||(p.b.cand&&p.b.id.startsWith('cand')),o=old[p.b.id],moved=o?Math.round(p.st-o.st):0;
+      const cls=p.late>0?'r':cand?'n':moved>=10?'a':'g';
+      const pv=i?P[i-1]:null;if(pv){const gap=p.st-pv.en;if(gap>=14&&(p.drive||0)>0)h+=`<div class="pldr" style="top:${y(pv.en)}px;height:${Math.min(gap,p.drive||gap)*PX}px"><span>${p.drive} min drive</span></div>`}
+      else if(p.fromHere&&p.drive>0)h+=`<div class="pldr" style="top:${y(p.st-p.drive)}px;height:${p.drive*PX}px"><span>${p.drive} min from you</span></div>`;
+      const hgt=Math.max(38,p.b.mins*PX-2),car=(p.b.cars||{}),host=((car.profiles||{}).name||'').split(' ')[0];
+      h+=`<button class="plb ${cls} ${S.sel===p.b.id?'sel':''} ${pins[p.b.id]!=null?'pin':''}" style="top:${y(p.st)}px;height:${hgt}px" onclick="plSel('${p.b.id}')"><b>${cand?'<span class="plus">+</span>':''}${esc(shortN(p.b))}${host?' · '+esc(host):''}</b><small>${fmt(p.st).replace(' ','')}\u2013${fmt(p.en).replace(' ','')}${p.late>0?' · '+Math.round(p.late)+' late':''}${pins[p.b.id]!=null?' · set by you':''}</small></button>`;
+      if(p.b.deadline&&p.b.deadline>=lo&&p.b.deadline<=hi)h+=`<div class="plf ${cls}" style="top:${y(p.b.deadline)-6}px" title="due"><i>\u2691</i><small>${fmt(p.b.deadline).replace(':00','').replace(' ','')}</small></div>`});
+    h+='</div><div class="plkey"><span class="k g"></span>fits <span class="k a"></span>pushed <span class="k r"></span>late <span class="k n"></span>+ not booked yet \u2691 must be done by</div>';
+    grid=h}
+  // editor
+  let ed='';
+  const sp=P.find(p=>p.b.id===S.sel);
+  if(sp){
+    const b=sp.b,car=b.cars||{},raw=b.raw||{},cd=b.cand,isC=!!b.isCand||(cd&&String(b.id).startsWith('cand')),pinned=pins[b.id]!=null;
+    const t=(raw.ret_day||(cd||{}).ret_day)?claimT(raw.ret_day||cd.ret_day,raw.ret_min!=null?raw.ret_min:cd.ret_min,22):null;
+    const win=isC?`Host asked for ${fmt(b.earliest)} · pick-up ${fmt(b.deadline)}`:`Ready ${fmt(raw.earliest)} · guest pick-up ${fmt(raw.deadline)}`;
+    ed=`<div class="card pled" id="pl_ed"><div class="row"><b class="grow">${isC?'<span class="plus">+</span>':''}${esc(car.name||'Stop')}${(car.profiles||{}).name?' · '+esc(car.profiles.name):''}</b><button class="btn ghost sm" onclick="S.sel=null;render()">Close</button></div>
+    <div class="sub">${win}${t?' · 22-hour target '+(t.day===day?fmt(t.min):dlab(t.day)+' '+fmt(t.min)):''}</div>
+    <div class="sub" style="color:${sp.late>0?'#ff8a8a':'#7ddc8a'}">${sp.late>0?'Would finish '+fmt(sp.en)+', '+Math.round(sp.late)+' min too late':'Planned '+fmt(sp.st)+' to '+fmt(sp.en)+' · on time'}</div>
+    <div class="plstep"><button class="btn ghost" onclick="plPin('${b.id}',-15)">\u2212 15</button><div><small>${pinned?'You set the start':'Start (tap \u2212/+ to change)'}</small><b>${fmt(Math.round(pinned?pins[b.id]:sp.st))}</b></div><button class="btn ghost" onclick="plPin('${b.id}',15)">+ 15</button></div>
+    <div class="btns" style="margin-top:8px;flex-wrap:wrap">${pinned?`<button class="btn ghost sm" onclick="plPinClear('${b.id}')">Undo my time</button>`:''}${!isC?`<button class="btn ghost sm" onclick="plFirst('${b.id}')">${S.firstId===b.id?'Undo: do first':'Do this one first'}</button>`:''}${!isC&&day===today&&!S.active?`<button class="btn sm" onclick="startAsk('${b.id}')">Start now</button>`:''}${!isC?`<button class="btn ghost sm" onclick="S.offer='${b.id}';render()">Offer another time</button>`:''}${isC&&cd?`<button class="btn sm" onclick="plAccept(${cd.id},true)">Accept request</button><button class="btn ghost sm" onclick="plAccept(${cd.id},false)">Decline</button>`:''}${isC&&b.isCand?`<button class="btn ghost sm" onclick="pzToggle('${b.isCand}');S.sel=null">Remove from plan</button>`:''}</div></div>`}
+  const anyEdits=Object.keys(pins).length||S.firstId||X.inc.length;
+  const bot=`<div class="btns" style="margin:10px 0">${anyEdits?`<button class="btn ghost sm" onclick="plReset()">Reset my changes</button>`:''}${X.inc.some(k=>k[0]==='r')?`<button class="btn sm" onclick="pzAccept()">Accept the ${X.inc.filter(k=>k[0]==='r').length} added request${X.inc.filter(k=>k[0]==='r').length>1?'s':''}</button>`:''}</div>`;
+  const loc=S.here?'':`<button class="link" style="margin:6px 0" onclick="hereOn()">\ud83d\udccd Use my location for drive times</button>`;
+  return `${strip}${sum}${prob}${chips}${S.offer?offerForm():''}${S.sp?spCard():''}${grid}${ed}${bot}${loc}`}
 function startAsk(bid){
   if(S.active)return say('Finish the turn you already have running first.',1);
   const i=(S.lastP||[]).findIndex(p=>p.b.id===bid),p=(S.lastP||[])[i];
@@ -1498,7 +1576,7 @@ function adminView(){
   if(S.view==='messages')return messagesView();
   let b='';
   if(S.view==='today')b=boardView();
-  else if(S.view==='planner')b=plannerView();
+  else if(S.view==='planner')b=plannerView2();
   else if(S.view==='settings')b=settingsView();
   else if(S.view==='turn')b=turnView();
   else if(S.view==='history')b=histView();
