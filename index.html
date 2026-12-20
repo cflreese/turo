@@ -44,7 +44,7 @@ a{color:var(--red)}.link{background:none;border:0;color:var(--red);cursor:pointe
 .opts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.opt{border-radius:10px;border:1px solid #2c3550;background:#121826;color:var(--ink);padding:7px 4px;font-size:12px;text-align:center;cursor:pointer}.opt small{display:block;font-size:10px;color:#98a2b8}.opt.g{border-color:#1f6a45;background:#0c2218}.opt.a{border-color:#8a6a1f;background:#241c0a}.opt.r{border-color:#8a2b2f;background:#2a1011;opacity:.8}.opt.sel{outline:2px solid #5b9dff}
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.cmp>div{border:1px solid #2c3550;border-radius:10px;padding:8px;font-size:12px}.cmp b{display:block;font-size:13px}.cmp .g{border-color:#1f6a45;background:#0c2218}.cmp .a{border-color:#8a6a1f;background:#241c0a}.cmp .r{border-color:#8a2b2f;background:#2a1011}
 .plus{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#5b9dff;color:#0b0d12;font-weight:800;font-size:15px;line-height:1;margin-right:6px;vertical-align:middle}.gr .gl .plus{width:14px;height:14px;font-size:12px;margin-right:3px}
-.pdec{border-left:4px solid #3a4560}.pdec.g{border-left-color:#2fa866}.pdec.r{border-left-color:#e5484d}.pdec.v{border-left-color:#a58bff}.pdec.a{border-left-color:#e0a63a}.pdec.pon{background:#10192b;box-shadow:inset 0 0 0 1px #3a5a99}.pd{width:10px;height:10px;border-radius:50%;background:#6f7d99;flex:none}.pd.g{background:#2fa866}.pd.r{background:#e5484d}.pd.v{background:#a58bff}
+.pdec{border-left:4px solid #3a4560}.pdec.g{border-left-color:#2fa866}.pdec.r{border-left-color:#e5484d}.pdec.v{border-left-color:#a58bff}.pdec.a{border-left-color:#e0a63a}.pdec.pon{background:#10192b;box-shadow:inset 0 0 0 1px #3a5a99}.pd{width:10px;height:10px;border-radius:50%;background:#6f7d99;flex:none}.pd.g{background:#2fa866}.pd.r{background:#e5484d}.pd.a{background:#e0a63a}.pd.v{background:#a58bff}
 /* COLOR SYSTEM. One meaning per color:
    blue = schedule and information, green = on track / done / money in,
    amber = attention / pushed / in progress, red = brand, late or problem,
@@ -874,7 +874,7 @@ function pzSet(ks){S.inc=S.inc||{};S.inc[S.day]=ks;render()}
 async function pzAccept(){
   const C=candList(S.day),inc=(S.inc&&S.inc[S.day])||[],rs=C.filter(c=>c.type==='req'&&inc.includes(c.key));
   if(!rs.length)return say('Pick at least one request first.',1);
-  if(!confirm('Accept '+rs.length+' request'+(rs.length>1?'s':'')+'? The host'+(rs.length>1?'s are':' is')+' told right away.'))return;
+  const nl=puzzleEval(S.day,inc,C),bl=puzzleEval(S.day,[],C),bad=[...nl.late].filter(id=>!bl.late.has(id)).length;if(!confirm('Accept '+rs.length+' request'+(rs.length>1?'s':'')+'? The host'+(rs.length>1?'s are':' is')+' told right away.'+(bad?'\n\nThis leaves '+bad+' stop'+(bad>1?'s':'')+' running late.':'')))return;
   for(const c of rs){const r=await sb.rpc('request_decide',{p_id:c.r.id,p_accept:true,p_note:null});if(r.error)return say(r.error.message,1)}
   S.inc[S.day]=[];await loadReqs(true);await loadBoard(true);say('Accepted '+rs.length+'.')}
 function puzzleView(day,P0){
@@ -882,8 +882,8 @@ function puzzleView(day,P0){
   const inc=((S.inc&&S.inc[day])||[]).filter(k=>C.some(c=>c.key===k));
   const Z=puzzle(day,C,inc),idOf=k=>C.find(c=>c.key===k).id;
   const dotOf=c=>{const z=Z.solo[c.key];return z.self?'r':z.nl.length?'a':'g'};
-  const txtOf=c=>{const z=Z.solo[c.key];return z.self?'Too late on its own':z.nl.length?'Alone, it makes '+z.nl.map(Z.nameOf).join(', ')+' late':'Fits by itself'};
-  const rows=C.map(c=>{const on=inc.includes(c.key),why=on&&Z.cur.late.has(c.id)?`<div class="why">This one would be late. ${(Z.cur.P.find(p=>p.b.id===c.id)||{}).late?'':''}</div>`:'';
+  const txtOf=c=>{const z=Z.solo[c.key];const fx=[...Z.base.late].filter(id=>!z.e.late.has(id));return (z.self?'Too late on its own':z.nl.length?'Alone, it makes '+z.nl.map(Z.nameOf).join(', ')+' late':'Fits by itself')+(fx.length?' · fixes '+fx.map(Z.nameOf).join(', ')+' being late':'')};
+  const rows=C.map(c=>{const on=inc.includes(c.key),why=on&&Z.cur.late.has(c.id)?`<div class="why">With your other picks, this one would be ${Math.round((Z.cur.P.find(p=>p.b.id===c.id)||{}).late||0)} min late.</div>`:'';
     return `<div class="card pdec ${dotOf(c)}${on?' pon':''}"><div class="row"><div class="grow"><b>${esc(c.name)}</b><div class="sub">${esc(c.sub)}</div><div class="sub" style="margin-top:2px"><span class="pd ${dotOf(c)}" style="display:inline-block;margin-right:5px"></span>${txtOf(c)}</div></div><button class="btn ${on?'':'ghost'} sm" onclick="pzToggle('${c.key}')">${on?'\u2713 In':'+ Add'}</button></div>${why}</div>`}).join('');
   const lateIds=[...Z.cur.late];
   let sum='';
