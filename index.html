@@ -154,7 +154,7 @@ async function drawMap(){
 }
 
 /* ---------- the scheduling engine (same idea as the mockup) ---------- */
-const driveBetween=(a,b)=>{if(a.loc&&a.loc===b.loc)return 0;const k=a.loc+'>'+b.loc;return S.drv&&S.drv[k]!=null?S.drv[k]:S.set.drive_min};
+const driveBetween=(a,b)=>{if(a.loc&&a.loc===b.loc)return 0;const k=a.loc+'>'+b.loc;return S.drv&&S.drv[k]!=null?S.drv[k]:(S.drvO&&S.drvO[k]!=null?S.drvO[k]:S.set.drive_min)};
 function sim(seq,t0){let cur=t0,prev=null;return seq.map(b=>{
   const drive=prev?driveBetween(prev,b):10, tr=prev?drive+S.set.buffer_min:10;
   const ready=cur+tr, st=Math.max(ready,b.earliest||0), en=st+b.mins;
@@ -933,6 +933,19 @@ function messagesView(){
 async function loadOffers(quiet){const r=await sb.from('offers').select('*, bookings(cars(name))').eq('status','new').order('id',{ascending:false});S.offers=r.data||[];if(!quiet)render()}
 async function offerAns(id,yes){const r=await sb.rpc('offer_answer',{p_id:id,p_accept:yes});if(r.error)return say(r.error.message,1);if(r.data&&r.data!=='ok'){await loadMyBookings(true);await loadOffers(true);return say(r.data,1)}await loadMyBookings(true);await loadOffers(true);say(yes?'Done. Your booking moved to the new time.':'Declined. Chance was told.')}
 function offerCards(){return (S.offers||[]).map(o=>`<div class="card warn"><b>Chance offered another time</b><div class="sub" style="color:var(--ink)">${esc(((o.bookings||{}).cars||{}).name||'Your car')}: ${dlab(o.day)}, ready ${fmt(o.earliest)}, pick-up ${fmt(o.deadline)}${o.note?'. '+esc(o.note):''}</div><div class="btns" style="margin-top:8px"><button class="btn sm" onclick="offerAns(${o.id},true)">Accept</button><button class="btn ghost sm" onclick="offerAns(${o.id},false)">Decline</button></div></div>`).join('')}
+S.drvO=S.drvO||{};
+async function offerDrives(day,list){
+  const seen={},L=[];list.forEach(x=>{if(x.loc&&x.addr&&!seen[x.loc]){seen[x.loc]=1;L.push(x)}});
+  const L6=L.slice(0,6);let google=false;
+  try{await loadMaps()}catch(e){S.gFail=true}
+  const dep=(()=>{const n=Date.now()+90000;if(day===todayS())return new Date(n);const t=new Date(day+'T09:00:00');return t.getTime()>n?t:new Date(n)})();
+  for(const a of L6)for(const b of L6){if(a.loc===b.loc)continue;const k=a.loc+'>'+b.loc;
+    if(S.drvO[day+'|'+k]!=null){S.drvO[k]=S.drvO[day+'|'+k];continue}
+    let m=null;
+    if(!S.mapsErr&&!S.gFail){const r=await dirLeg(a.addr,b.addr,dep);if(r){const Lg=r.routes[0].legs[0],sec=(Lg.duration_in_traffic||Lg.duration).value;m=Math.max(3,Math.ceil(sec/60*1.15/5)*5);google=true}}
+    if(m==null){m=await osmDrive(a.addr,b.addr)}
+    if(m!=null){S.drvO[k]=m;S.drvO[day+'|'+k]=m}}
+  return google?'google':(Object.keys(S.drvO).length?'osm':'flat')}
 function dayLine(P1,P0,newId,meta,head,day){
   if(!P1||!P1.length)return '';
   const old={};(P0||[]).forEach(p=>old[p.b.id]=p);const a=S.set.start_min,z=S.set.end_min,span=Math.max(60,z-a);
@@ -964,7 +977,10 @@ async function offerFit(){
   const bk=q.data;
   if(d<e+bk.mins){box.innerHTML='<b style="color:#ff8a8a">That window is too short.</b> This car needs '+bk.mins+' minutes of work, so “Done by” must be at least '+bk.mins+' minutes after you start.';$('of_send').disabled=true;return 'red'}
   await loadBusy(day);const slots=(await getSlotsX(day)).filter(x=>x.id!==bid);
-  const nq=await sb.from('bookings').select('id,cars(name,addr,profiles(name))').eq('day',day).eq('status','scheduled');const meta={};(nq.data||[]).forEach(x=>{const c=x.cars||{};meta[x.id]={car:c.name,addr:c.addr,host:(c.profiles||{}).name}});
+  const nq=await sb.from('bookings').select('id,loc,cars(name,addr,profiles(name))').eq('day',day).eq('status','scheduled');const meta={};(nq.data||[]).forEach(x=>{const c=x.cars||{};meta[x.id]={car:c.name,addr:c.addr,host:(c.profiles||{}).name}});
+  box.innerHTML='<span class="sub">Checking drive times…</span>';
+  const dsrc=await offerDrives(day,[{loc:bk.loc,addr:(bk.cars||{}).addr}].concat((nq.data||[]).map(x=>({loc:x.loc,addr:(x.cars||{}).addr}))));
+  if(S.offKey!==key)return null;
   const t0=dayStartT(day),nb={id:'new',loc:bk.loc,mins:bk.mins,earliest:e,deadline:d};
   const f=fitCheck(slots,nb,t0);
   if(S.offKey!==key)return null;
@@ -975,7 +991,7 @@ async function offerFit(){
   if(f.level==='green'){col='#7ddc8a';head='<b style="color:'+col+'">This fits.</b> Nothing else moves.'}
   else if(f.level==='amber'){col='#ffcc66';head='<b style="color:'+col+'">This fits, but it pushes other stops later.</b> Everyone is still done before their pick-up.'}
   else{col='#ff8a8a';head='<b style="color:'+col+'">That would double-book you.</b> '+lateN+' car'+(lateN>1?'s':'')+' would miss the pick-up. Pick another time or day.'}
-  box.innerHTML=dayLine(f.P1,P0,'new',meta,head+' <span class="sub">'+dlab(day)+', with this car added:</span>',day);$('of_send').disabled=f.level==='red';return f.level}
+  box.innerHTML=dayLine(f.P1,P0,'new',meta,head+' <span class="sub">'+dlab(day)+', with this car added. Drive times: '+(dsrc==='google'?'Google with traffic':dsrc==='osm'?'road routing, no traffic':'estimates')+'.</span>',day);$('of_send').disabled=f.level==='red';return f.level}
 async function quickOffer(bid,day,e,d){const r=await sb.rpc('offer_make',{p_booking:bid,p_day:day,p_earliest:e,p_deadline:d,p_note:'Chance is running behind and can’t make your original time. This is the soonest he can do it.'});if(r.error)return say(r.error.message,1);say('Offer sent. The host sees it in My turns and gets an alert.')}
 async function sendOffer(bid){const lv=await offerFit();if(lv==='red')return say('That time would double-book you. Pick another time or day.',1);const r=await sb.rpc('offer_make',{p_booking:bid,p_day:v('of_day'),p_earliest:+v('of_e'),p_deadline:+v('of_d'),p_note:v('of_n').trim()||null});if(r.error)return say(r.error.message,1);S.offer=null;say('Offer sent. The host will see it in My turns.')}
 
