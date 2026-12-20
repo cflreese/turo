@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reese Consulting LLC</title>
+<style>
+:root{--bg:#0b0b0c;--card:#17171a;--line:#2a2a2f;--ink:#f3f3f4;--mute:#9a9aa3;--red:#d92b2b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:16px 16px 80px}
+h1{font-size:26px;margin:8px 0 2px}h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:22px 0 8px}h3{margin:0;font-size:17px}
+.sub{color:var(--mute);font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.top{display:flex;justify-content:space-between;align-items:center;padding:6px 0 10px;border-bottom:2px solid var(--red)}
+.brand b{color:var(--red)}label{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
+input,select,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0f0f11;color:var(--ink);font:inherit}
+input::placeholder,textarea::placeholder{color:#5d5d66}
+.btn{display:inline-block;border:0;border-radius:10px;padding:12px 16px;font:600 15px inherit;background:var(--red);color:#fff;cursor:pointer}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}.btn.sm{padding:8px 12px;font-size:14px}.btn.full{width:100%;margin-top:14px}
+.row{display:flex;gap:10px;align-items:center}.grow{flex:1}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pill{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 9px;color:var(--mute)}
+.msg{padding:10px 12px;border-radius:10px;margin:10px 0;font-size:14px}.msg.err{background:#3a1515;border:1px solid #7a2222}.msg.ok{background:#14301c;border:1px solid #1f6a35}
+a{color:var(--red)}.link{background:none;border:0;color:var(--red);cursor:pointer;font:inherit;padding:0}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:3px 0}.kv span:first-child{color:var(--mute)}
+</style></head><body><div class="wrap" id="app"><p class="sub">Loading…</p></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL='https://bkficbkyimpildowyndk.supabase.co';
+const SUPABASE_KEY='sb_publishable_B-AW8UsygTbvQ_tgbHl9hw_-dJgQcgH';
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const S={user:null,profile:null,cars:[],hosts:[],view:'cars',edit:null,mode:'in',msg:null,err:null,recovery:false,del:null,busy:false};
+const $=id=>document.getElementById(id), v=id=>($(id)||{}).value||'';
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const say=(m,e)=>{S.msg=e?null:m;S.err=e?m:null;render()};
+const banner=()=>(S.err?`<div class="msg err">${esc(S.err)}</div>`:'')+(S.msg?`<div class="msg ok">${esc(S.msg)}</div>`:'');
+const head=()=>`<div class="top"><div class="brand"><b>Reese Consulting LLC</b><div class="sub">Turo turnaround service</div></div>${S.user?`<button class="btn ghost sm" onclick="signOut()">Sign out</button>`:''}</div>`;
+
+async function boot(){
+  sb.auth.onAuthStateChange(async(ev,session)=>{
+    if(ev==='PASSWORD_RECOVERY')S.recovery=true;
+    S.user=session?session.user:null;
+    if(S.user)await loadAll();else{S.profile=null;S.cars=[];S.hosts=[]}
+    render();
+  });
+  const {data}=await sb.auth.getSession();
+  S.user=data.session?data.session.user:null;
+  if(S.user)await loadAll();
+  render();
+}
+async function loadAll(){
+  const p=await sb.from('profiles').select('*').eq('id',S.user.id).single();
+  if(p.error){S.err='Could not load your profile: '+p.error.message;return}
+  S.profile=p.data;
+  const c=await sb.from('cars').select('*').order('created_at');
+  if(c.error)S.err='Could not load cars: '+c.error.message;else S.cars=c.data;
+  if(S.profile.role==='admin'){
+    const h=await sb.from('profiles').select('*').neq('role','admin').order('created_at');
+    S.hosts=h.error?[]:h.data;
+  }
+}
+async function signIn(){
+  S.busy=true;const r=await sb.auth.signInWithPassword({email:v('em').trim(),password:v('pw')});S.busy=false;
+  if(r.error)say(r.error.message,1)
+}
+async function signUp(){
+  const name=v('nm').trim();if(!name)return say('Please enter your name.',1);
+  if(v('pw').length<8)return say('Use a password with at least 8 characters.',1);
+  const r=await sb.auth.signUp({email:v('em').trim(),password:v('pw'),options:{data:{name},emailRedirectTo:location.href.split('#')[0]}});
+  if(r.error)return say(r.error.message,1);
+  if(!r.data.session){S.mode='in';say('Account created. Check your email and tap the confirmation link, then sign in here.')}
+}
+async function forgot(){
+  const e=v('em').trim();if(!e)return say('Type your email above first, then tap “Forgot password”.',1);
+  const r=await sb.auth.resetPasswordForEmail(e,{redirectTo:location.href.split('#')[0]});
+  r.error?say(r.error.message,1):say('If that email has an account, a reset link is on its way.')
+}
+async function newPw(){
+  if(v('pw').length<8)return say('Use at least 8 characters.',1);
+  const r=await sb.auth.updateUser({password:v('pw')});
+  if(r.error)return say(r.error.message,1);S.recovery=false;say('Password changed.')
+}
+async function signOut(){await sb.auth.signOut();S.view='cars';S.edit=null}
+async function saveAccount(){
+  const r=await sb.from('profiles').update({name:v('nm').trim(),phone:v('ph').trim()}).eq('id',S.user.id);
+  if(r.error)return say(r.error.message,1);await loadAll();say('Saved.')
+}
+const FIELDS=[['name','Car (year, make, model)','e.g. 2021 Toyota Camry'],['plate','License plate','e.g. ABC 1234'],['addr','Where it is parked (address)','e.g. 410 Elm St, Dallas TX'],['spot','Spot / level','e.g. Level 2, spot 31'],['lockbox','Lockbox / gate code','e.g. Behind front tire, code 0000'],['gps','GPS tracker spot','e.g. Under rear seat']];
+async function saveCar(){
+  const row={size:v('c_size'),eyes:v('c_eyes'),instructions:v('c_instructions').trim()};
+  FIELDS.forEach(f=>row[f[0]]=v('c_'+f[0]).trim());
+  if(!row.name)return say('Give the car a name, like “2021 Toyota Camry”.',1);
+  const id=S.edit;let r;
+  if(id==='new'){row.host_id=S.user.id;r=await sb.from('cars').insert(row)}
+  else{row.updated_at=new Date().toISOString();r=await sb.from('cars').update(row).eq('id',id)}
+  if(r.error)return say(r.error.message,1);
+  S.edit=null;await loadAll();say('Car saved.')
+}
+async function delCar(id){
+  const r=await sb.from('cars').delete().eq('id',id);
+  if(r.error)return say(r.error.message,1);S.del=null;await loadAll();say('Car removed.')
+}
+const EYES={off:'Off',once:'Next turn only',every:'Every turn'};
+function carForm(c){c=c||{size:'Sedan',eyes:'off'};
+  return `<div class="card"><h3>${c.id?'Edit car':'Add a car'}</h3>
+  ${FIELDS.map(f=>`<label>${f[1]}</label><input id="c_${f[0]}" value="${esc(c[f[0]])}" placeholder="${f[2]}">`).join('')}
+  <div class="two"><div><label>Size</label><select id="c_size"><option ${c.size==='Sedan'?'selected':''}>Sedan</option><option ${c.size==='SUV'?'selected':''}>SUV</option></select><div class="sub">Sedan or compact $20. SUV, truck or 3-row $30.</div></div>
+  <div><label>Eyes &amp; Ears check (+$5)</label><select id="c_eyes">${Object.keys(EYES).map(k=>`<option value="${k}" ${c.eyes===k?'selected':''}>${EYES[k]}</option>`).join('')}</select></div></div>
+  <label>Special instructions</label><textarea id="c_instructions" rows="3" placeholder="e.g. Park nose-in. Leave the sunshade up.">${esc(c.instructions)}</textarea>
+  <div class="row" style="margin-top:14px"><button class="btn grow" onclick="saveCar()">Save car</button><button class="btn ghost" onclick="S.edit=null;render()">Cancel</button></div></div>`}
+function carCard(c,adm){
+  return `<div class="card"><div class="row"><div class="grow"><h3>${esc(c.name)}</h3><div class="sub">${esc(c.plate||'No plate yet')} · ${esc(c.size)}</div></div><span class="pill">Eyes &amp; Ears: ${EYES[c.eyes]}</span></div>
+  <div style="margin-top:8px">${[['Parked at',c.addr],['Spot',c.spot],['Lockbox / gate',c.lockbox],['GPS tracker',c.gps],['Instructions',c.instructions]].filter(x=>x[1]).map(x=>`<div class="kv"><span>${x[0]}</span><span style="text-align:right">${esc(x[1])}</span></div>`).join('')}</div>
+  ${adm?'':(S.del===c.id?`<div class="row" style="margin-top:10px"><span class="sub grow">Remove this car?</span><button class="btn sm" onclick="delCar('${c.id}')">Yes, remove</button><button class="btn ghost sm" onclick="S.del=null;render()">No</button></div>`:`<div class="row" style="margin-top:10px"><button class="btn ghost sm" onclick="S.edit='${c.id}';render()">Edit</button><button class="btn ghost sm" onclick="S.del='${c.id}';render()">Remove</button></div>`)}</div>`}
+function authView(){
+  if(S.recovery)return head()+banner()+`<h1>Choose a new password</h1><label>New password</label><input id="pw" type="password" placeholder="At least 8 characters"><button class="btn full" onclick="newPw()">Save password</button>`;
+  const up=S.mode==='up';
+  return head()+`<h1>${up?'Create your account':'Sign in'}</h1><p class="sub">Flat-rate Turo turnarounds. $20 sedans and compacts, $30 SUVs and trucks.</p>${banner()}
+  ${up?`<label>Your name or company</label><input id="nm" placeholder="e.g. Marcus Webb, or Lone Star Rentals">`:''}
+  <label>Email</label><input id="em" type="email" autocomplete="email" placeholder="you@example.com">
+  <label>Password</label><input id="pw" type="password" autocomplete="${up?'new-password':'current-password'}" placeholder="${up?'At least 8 characters':'Your password'}">
+  <button class="btn full" onclick="${up?'signUp()':'signIn()'}">${up?'Create account':'Sign in'}</button>
+  <p class="sub" style="text-align:center;margin-top:14px">${up?'Already have an account? <button class="link" onclick="S.mode=\'in\';S.err=S.msg=null;render()">Sign in</button>':'New here? <button class="link" onclick="S.mode=\'up\';S.err=S.msg=null;render()">Create an account</button> · <button class="link" onclick="forgot()">Forgot password</button>'}</p>`}
+function hostView(){
+  const tabs=`<div class="row" style="margin:12px 0 0"><button class="btn ${S.view==='cars'?'':'ghost'} sm" onclick="S.view='cars';S.edit=null;S.err=S.msg=null;render()">My cars</button><button class="btn ${S.view==='acct'?'':'ghost'} sm" onclick="S.view='acct';S.err=S.msg=null;render()">Account</button></div>`;
+  let b='';
+  if(S.view==='acct')b=`<h2>Your account</h2><div class="card"><div class="kv"><span>Email</span><span>${esc(S.profile.email)}</span></div><label>Name or company</label><input id="nm" value="${esc(S.profile.name)}" placeholder="e.g. Marcus Webb"><label>Phone</label><input id="ph" value="${esc(S.profile.phone)}" placeholder="e.g. 214-555-0142"><button class="btn full" onclick="saveAccount()">Save</button></div>`;
+  else if(S.edit)b=carForm(S.edit==='new'?null:S.cars.find(c=>c.id===S.edit));
+  else b=`<h2>Your cars</h2>${S.cars.map(c=>carCard(c)).join('')||'<div class="card sub">No cars yet. Add the first one and Chance will see it.</div>'}<button class="btn full" onclick="S.edit='new';S.err=S.msg=null;render()">+ Add a car</button>`;
+  return head()+tabs+banner()+`<p class="sub" style="margin-top:10px">Signed in as ${esc(S.profile.name||S.profile.email)}</p>`+b}
+function adminView(){
+  const byHost={};S.cars.forEach(c=>(byHost[c.host_id]=byHost[c.host_id]||[]).push(c));
+  return head()+banner()+`<h1>Hosts and cars</h1><p class="sub">Signed in as Chance (admin). ${S.hosts.length} host${S.hosts.length===1?'':'s'}, ${S.cars.length} car${S.cars.length===1?'':'s'}.</p>
+  ${S.hosts.map(h=>`<h2>${esc(h.name||h.email)}</h2><div class="sub" style="margin:-4px 0 6px">${esc(h.email)}${h.phone?' · '+esc(h.phone):''}</div>${(byHost[h.id]||[]).map(c=>carCard(c,1)).join('')||'<div class="card sub">No cars added yet.</div>'}`).join('')||'<div class="card sub">No hosts have signed up yet.</div>'}`}
+function render(){
+  const a=$('app');
+  a.innerHTML=!S.user?authView():!S.profile?head()+banner()+'<p class="sub">Loading…</p>':S.profile.role==='admin'?adminView():hostView();
+}
+boot();
+</script></body></html>
