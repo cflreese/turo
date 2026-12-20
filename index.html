@@ -174,9 +174,9 @@ async function drawMap(){
 /* ---------- the scheduling engine (same idea as the mockup) ---------- */
 const driveBetween=(a,b)=>{if(a.loc&&a.loc===b.loc)return 0;const k=a.loc+'>'+b.loc;return S.drv&&S.drv[k]!=null?S.drv[k]:(S.drvO&&S.drvO[k]!=null?S.drvO[k]:S.set.drive_min)};
 function sim(seq,t0){let cur=t0,prev=null;return seq.map(b=>{
-  const drive=prev?driveBetween(prev,b):10, tr=prev?drive+S.set.buffer_min:10;
+  const hd=(!prev&&S.useHere&&S.hereD)?S.hereD[b.id]:null,drive=prev?driveBetween(prev,b):(hd!=null?hd:10), tr=prev?drive+S.set.buffer_min:(hd!=null?hd:10);
   const ready=cur+tr, st=Math.max(ready,b.earliest||0), en=st+b.mins;
-  const r={b,st,en,drive,wait:st-ready,late:b.deadline&&en>b.deadline?en-b.deadline:0,over:Math.max(0,en-S.set.end_min),spare:b.deadline?b.deadline-en:null};
+  const r={b,fromHere:hd!=null,st,en,drive,wait:st-ready,late:b.deadline&&en>b.deadline?en-b.deadline:0,over:Math.max(0,en-S.set.end_min),spare:b.deadline?b.deadline-en:null};
   cur=en;prev=b;return r})}
 const cost=r=>r.reduce((a,x)=>a+x.late*1000+x.over*500+x.wait+x.drive,0);
 function perms(a){if(a.length<=1)return [a];const o=[];a.forEach((x,i)=>perms(a.slice(0,i).concat(a.slice(i+1))).forEach(p=>o.push([x].concat(p))));return o}
@@ -596,7 +596,7 @@ function boardView(){
   (S.reqs||[]).filter(r=>r.kind==='shop'&&r.status==='accepted'&&r.day===S.day).forEach(r=>{const m=2*S.set.drive_min+30,e=r.time_min-S.set.drive_min;list.push({id:'req'+r.id,loc:(r.cars||{}).loc,mins:m,earliest:e,deadline:e+m,cars:{name:'Shop run: '+r.service+' · '+((r.cars||{}).name||''),addr:(r.cars||{}).addr,size:'Sedan',profiles:r.profiles},shop:r})});
   let t0=dayStartT(S.day);
   if(S.active&&S.active.day===S.day){const sd=new Date(S.active.started_at);t0=Math.max(t0,Math.ceil(nowMin()/5)*5,sd.getHours()*60+sd.getMinutes()+(S.active.budget_mins||45))}
-  const P=plan(list,t0);S.lastP=P;
+  S.useHere=!!(S.hereD&&S.day===todayS()&&!S.active);const P=plan(list,t0);S.useHere=false;S.lastP=P;
   const late=P.filter(p=>p.late>0);
   if(late.length&&S.day>=todayS())queueLate(late);
   const offerBox=S.offer?offerForm():'';
@@ -607,6 +607,7 @@ function boardView(){
     if(Object.keys(bring).length||hostSup.length||ee.length)h+=`<div class="card"><b>What to bring today</b>${Object.keys(bring).map(k=>`<div class="kv"><span>• ${esc(k)}</span><span style="text-align:right">${bring[k].map(esc).join(', ')}</span></div>`).join('')}${ee.length?`<div class="kv"><span>• Tire gauge, wiper and washer check</span><span style="text-align:right">${ee.map(p=>esc(p.b.cars.name)).join(', ')}</span></div>`:''}${hostSup.length?`<div class="sub" style="margin-top:4px">Host leaves in the car: ${hostSup.map(esc).join(', ')}</div>`:''}</div>`}
   if(late.length)h+=`<div class="card warn"><b class="late">${late.length} car${late.length>1?'s':''} would miss a guest pick-up</b><div class="sub" style="color:var(--ink)">${late.map(p=>esc(p.b.cars.name)+' by '+p.late+' min').join(', ')}. Contact the host.</div>${dayLine(S.lastP,null,null,(()=>{const m={};S.lastP.forEach(p=>{const c=p.b.cars||{};m[p.b.id]={car:c.name,addr:c.addr,host:(c.profiles||{}).name}});return m})(),'<span class="sub">Your day as it would run right now:</span>',S.day)}<div class="btns" style="margin-top:8px">${late.filter(p=>!p.b.shop&&(p.b.cars.profiles||{}).email).map(p=>`<a class="btn sm" href="${lateMail(p)}" style="text-decoration:none">Email ${esc(((p.b.cars.profiles||{}).name||'host').split(' ')[0])} about ${esc(p.b.cars.name)}</a>`).join('')}</div>${late.filter(p=>!p.b.shop).map(p=>{const nd=nextOpenDays(2).find(d=>d>S.day);if(!nd)return '';const e=S.set.start_min,dl=Math.min(S.set.end_min,Math.max(p.b.deadline||0,e+(p.b.mins||45)+60));return `<div class="kv" style="margin-top:6px"><span>Suggested fix: move ${esc(p.b.cars.name)} to ${dlab(nd)}, ready ${fmt(e)}, pick-up ${fmt(dl)}</span><button class="btn ghost sm" onclick="quickOffer('${p.b.id}','${nd}',${e},${dl})">Offer it</button></div>`}).join('')}</div>`;
   {const dr=(S.reqs||[]).filter(r=>r.status==='accepted'&&r.day===S.day&&r.kind!=='special'&&r.kind!=='shop');if(dr.length)h+=`<div class="card warn"><b>Also on ${dlab(S.day)} (not in the route above)</b>${dr.map(r=>`<div class="kv"><span>${KIND[r.kind]}: ${esc((r.cars||{}).name||'')}</span><span style="text-align:right">${r.time_min!=null?fmt(r.time_min):''} ${esc(r.shop_name||'')}</span></div>`).join('')}<div class="sub">Block that time in your head when you read the stops below.</div></div>`}
+  h+=hereCard();
   if(S.sp)h+=spCard();
   {const rd=P.filter(p=>!p.b.shop&&(p.b.raw||{}).dropped_at);if(rd.length&&S.day===todayS()&&!S.active)h+=`<div class="card okc"><b>Dropped off and ready</b><div class="sub">Start any of these early if you like.</div>${rd.map(p=>{const r=p.b.raw||{},c=p.b.cars||{};return `<div class="row" style="margin-top:8px"><div class="grow"><b>${esc(c.name)}</b><div class="sub">${esc(((c.profiles||{}).name)||'')} · dropped off ${fmtT(r.dropped_at)} · needs done by ${fmt(p.b.deadline)}</div></div><button class="btn sm" onclick="startAsk('${p.b.id}')">Start</button></div>`}).join('')}</div>`}
   if(P.length)h+=`<div id="bmap" style="height:220px;border-radius:12px;margin:10px 0;overflow:hidden;background:#161616"></div>`;
@@ -752,6 +753,30 @@ function repToggle(){repSave();render()}
 function addEx(){repSave();S.rep.ex=(S.rep.ex||[]).concat([{label:'',price:''}]);render()}
 function rmEx(i){repSave();S.rep.ex.splice(i,1);repSave();render()}
 function markAll(){repSave();const R=S.rep;R.tasks=R.tasks||{};STD.forEach((f,i)=>R.tasks[i]=true);R.ctasks=R.ctasks||{};R.tk=R.tk||{};(S.dueAct||[]).forEach(t=>{R.ctasks[t.id]=true;R.tk[t.id]={res:'done'}});const c=(S.active&&S.active.cars)||{};if(c.eyes&&c.eyes!=='off')R.eyes=true;try{localStorage.setItem('draft_'+S.active.id,JSON.stringify(R))}catch(e){}render()}
+function hereGet(){return new Promise(res=>{if(!navigator.geolocation)return res(null);navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude,t:Date.now()}),()=>res(null),{enableHighAccuracy:false,timeout:9000,maximumAge:120000})})}
+async function hereOn(){S.hereBusy=true;S.hereMsg='Finding where you are…';render();
+  const h=await hereGet();if(!h){S.hereBusy=false;S.hereMsg='Could not get your location. Allow location for this site in your phone settings, then try again.';return render()}
+  S.here=h;await hereCalc(true)}
+async function hereCalc(force){
+  if(!S.here||S.profile.role!=='admin'||S.hereCalc)return;
+  if(!force&&S.hereD&&Date.now()-S.hereAt<240000)return;
+  S.hereCalc=true;S.hereBusy=true;
+  try{
+    if(Date.now()-S.here.t>240000){const h=await hereGet();if(h)S.here=h}
+    await loadMaps();const D={};
+    const day=S.day;const when=new Date(Date.now()+60000);
+    for(const b of S.board){const ad=b.cars&&b.cars.addr;if(!ad)continue;
+      let m=null;const r=await dirLeg({lat:S.here.lat,lng:S.here.lng},ad,when);
+      const sec=r&&r.routes&&r.routes[0]&&r.routes[0].legs&&r.routes[0].legs[0]&&r.routes[0].legs[0].duration_in_traffic&&r.routes[0].legs[0].duration_in_traffic.value;
+      if(sec)m=Math.max(3,Math.ceil(sec/60));
+      if(m!=null)D[b.id]=m}
+    S.hereD=D;S.hereAt=Date.now();S.hereMsg=Object.keys(D).length?'':'Google could not work out drive times from your location.'
+  }catch(e){S.hereMsg='Could not work out drive times from your location.'}
+  S.hereAt=Date.now();S.hereCalc=false;S.hereBusy=false;render()}
+function hereCard(){
+  if(S.day!==todayS())return '';
+  if(!S.here)return `<div class="card"><div class="row"><div class="grow"><b>Where are you right now?</b><div class="sub">Share your location and the first drive is timed from where you are, with live Google traffic.</div>${S.hereMsg?`<div class="sub late" style="margin-top:4px">${esc(S.hereMsg)}</div>`:''}</div><button class="btn sm" ${S.hereBusy?'disabled':''} onclick="hereOn()">${S.hereBusy?'…':'Use my location'}</button></div></div>`;
+  return `<div class="card sub" style="padding:8px 12px"><div class="row"><span class="grow">Drive times start from <b style="color:var(--ink)">where you are now</b>${S.hereAt?' (checked '+fmtT(new Date(S.hereAt).toISOString())+')':''}.${S.hereMsg?' <span class="late">'+esc(S.hereMsg)+'</span>':''}</span><button class="btn ghost sm" onclick="hereCalc(true)" ${S.hereBusy?'disabled':''}>${S.hereBusy?'Updating…':'Refresh'}</button><button class="btn ghost sm" onclick="S.here=null;S.hereD=null;render()">Off</button></div></div>`}
 function startAsk(bid){
   if(S.active)return say('Finish the turn you already have running first.',1);
   const i=(S.lastP||[]).findIndex(p=>p.b.id===bid),p=(S.lastP||[])[i];
@@ -769,9 +794,9 @@ async function spFit(){
     (S.reqs||[]).filter(r=>r.kind==='shop'&&r.status==='accepted'&&r.day===day).forEach(r=>{const m=2*S.set.drive_min+30,e=r.time_min-S.set.drive_min;base.push({id:'req'+r.id,loc:(r.cars||{}).loc,mins:m,earliest:e,deadline:e+m})});
     const meta={};S.board.forEach(x=>{const c=x.cars||{};meta[x.id]={car:c.name,addr:c.addr,host:(c.profiles||{}).name}});
     (S.reqs||[]).forEach(r=>{meta['req'+r.id]={car:'Shop run'}});
-    const keep=S.firstId;S.firstId=null;const P0=plan(base,t0);
+    const keep=S.firstId;S.useHere=!!(S.hereD&&day===todayS());S.firstId=null;const P0=plan(base,t0);
     const mod=base.map(x=>x.id===bid?{...x,earliest:Math.min(x.earliest||0,nm)}:x);
-    S.firstId=bid;const P1=plan(mod,t0);S.firstId=keep;
+    S.firstId=bid;const P1=plan(mod,t0);S.firstId=keep;S.useHere=false;
     const mine=P1.find(p=>p.b.id===bid),late0=new Set(P0.filter(p=>p.late>0).map(p=>p.b.id));
     const newLate=P1.filter(p=>p.late>0&&!late0.has(p.b.id)),pushed=P1.filter(p=>{const o=P0.find(x=>x.b.id===p.b.id);return p.b.id!==bid&&o&&p.st-o.st>=10});
     const lvl=newLate.length||mine.late>0?'red':pushed.length?'amber':'green';
@@ -1072,7 +1097,7 @@ function dayLine(P1,P0,newId,meta,head,day){
   const nowT=(day&&day===todayS())?nowMin():null;
   const gcol={g:'#2fa866',a:'#e0a63a',r:'#e5484d',n:'#5b9dff'};
   const bar='<div class="gt"><div style="position:absolute;left:66px;right:0;top:0;bottom:0">'+hrs.filter(m=>tk(m)<88).map(m=>`<div class="gh" style="left:${tk(m)}%"><span>${fmt(m)}</span></div>`).join('')+(nowT!=null&&nowT>=a&&nowT<=z?`<div class="gn" style="left:${tk(nowT)}%"></div>`:'')+'</div>'+info.map((x,ix)=>{const p=x.p,pv=ix?info[ix-1].p:null,l=tk(p.st),w=Math.max(1.5,p.b.mins/span*100),nm=((x.m.car||'Shop run').trim().split(/\s+/).pop()),dl=p.b.deadline?tk(p.b.deadline):null;
-    const dr=(pv&&p.drive>0)?`<div class="gd" style="left:${tk(Math.max(a,p.st-p.drive))}%;width:${Math.min(l,p.drive/span*100)}%"></div>`:'';
+    const dr=((pv||p.fromHere)&&p.drive>0)?`<div class="gd" style="left:${tk(Math.max(a,p.st-p.drive))}%;width:${Math.min(l,p.drive/span*100)}%"></div>`:'';
     return `<div class="gr"><div class="gl">${esc(nm)}</div><div class="gk">${dr}<div class="gb" style="left:${l}%;width:${w}%;background:${gcol[x.cls]}"></div><div style="position:absolute;top:5px;font-size:10px;color:#ddd;white-space:nowrap;${l+w>62?'right:'+(100-l+1)+'%':'left:'+(l+w+1)+'%'}">${fmt(p.st).replace(':00','').replace(' ','')}–${fmt(p.en).replace(':00','').replace(' ','')}${p.late>0?' · '+Math.round(p.late)+' late':''}</div>${dl!=null?`<div class="gf" style="left:${dl}%"></div>`:''}</div></div>`}).join('')+'</div><div class="gleg">Colored bar = the work. Dotted gray = drive from the stop before. White flag = the time it must be done by. Blue line = now.</div>';
   const rows=info.map(x=>{const {p,m,o,isNew,moved,cls}=x,host=m.host||'Host',who=esc(m.car||'Shop run')+(m.host?' · '+esc(host):'');
     const tag=isNew?'THIS CAR':p.late>0?Math.round(p.late)+' MIN LATE':moved>=10?'+'+moved+' MIN':'ON TIME';
@@ -1080,7 +1105,7 @@ function dayLine(P1,P0,newId,meta,head,day){
     if(p.late>0)why=(isNew?'This car':esc(host.split(' ')[0])+'’s car')+' would be finished at <b>'+fmt(p.en)+'</b>, but needs to be done by <b>'+fmt(p.b.deadline)+'</b>. That is '+Math.round(p.late)+' min too late.'+(!isNew&&o&&moved>0?' It was on time at '+fmt(o.st)+' before the new stop.':'');
     else if(isNew)why='You would do this one from '+fmt(p.st)+' to '+fmt(p.en)+', well before '+fmt(p.b.deadline)+'.';
     else if(moved>=10)why='Was '+fmt(o.st)+', now '+fmt(p.st)+' because of the new stop. Still done by '+fmt(p.en)+', before its '+fmt(p.b.deadline)+' deadline.';
-    return `<div class="tlr ${cls}"><div class="tlt">${fmt(p.st)}<small>to ${fmt(p.en)}</small></div><div class="tlb"><div class="tlh"><b>${who}</b><span class="tag">${tag}</span></div><div class="sub">${m.addr?esc(m.addr):''}${m.addr&&p.drive!==undefined?' · ':''}${p.drive===0?'same lot as the stop before':p.drive?p.drive+' min drive from the stop before':''}</div><div class="sub">Needs done by <b style="color:var(--ink)">${p.b.deadline?fmt(p.b.deadline):'any time'}</b> · ${p.b.mins} min of work</div>${why?`<div class="why">${why}</div>`:''}</div></div>`}).join('');
+    return `<div class="tlr ${cls}"><div class="tlt">${fmt(p.st)}<small>to ${fmt(p.en)}</small></div><div class="tlb"><div class="tlh"><b>${who}</b><span class="tag">${tag}</span></div><div class="sub">${m.addr?esc(m.addr):''}${m.addr&&p.drive!==undefined&&p.drive!==null?' · ':''}${p.fromHere?p.drive+' min drive from where you are now (live Google traffic)':p.drive===0?'same lot as the stop before':p.drive?p.drive+' min drive from the stop before':''}</div><div class="sub">Needs done by <b style="color:var(--ink)">${p.b.deadline?fmt(p.b.deadline):'any time'}</b> · ${p.b.mins} min of work</div>${why?`<div class="why">${why}</div>`:''}</div></div>`}).join('');
   return (head?'<div style="margin-top:8px">'+head+'</div>':'')+bar+rows}
 function offerForm(){
   const bid=S.offer;setTimeout(offerFit,60);return `<div class="card"><h3>Offer another time</h3><div class="two"><div><label>Day</label><select id="of_day" onchange="offerFit()">${nextOpenDays(10).map(d=>`<option value="${d}">${dlab(d)}</option>`).join('')}</select></div><div><label>You start from</label><select id="of_e" onchange="offerFit()">${timeOpts(480,360,1200)}</select></div></div><label>Done by (the host only sees this)</label><select id="of_d" onchange="offerFit()">${timeOpts(1020,420,1380)}</select><div id="of_fit" class="sub" style="margin:8px 0">Checking your schedule…</div><label>Note to host</label><input id="of_n" placeholder="e.g. The 25th is full, how about the 26th?"><div class="btns" style="margin-top:8px"><button class="btn sm" id="of_send" onclick="sendOffer('${bid}')">Send offer</button><button class="btn ghost sm" onclick="S.offer=null;render()">Cancel</button></div></div>`}
@@ -1323,7 +1348,7 @@ function render(){
   const a=$('app');
   if(S.terms){a.innerHTML=termsView();return}
   a.innerHTML=(!S.user?authView():S.recovery?authView():!S.profile?head()+banner()+'<p class="sub">Loading…</p>':S.profile.role==='admin'?adminView():hostView())+(S.user&&!S.recovery?timerBar():'');
-  if(S.user&&S.profile&&S.profile.role==='admin'&&S.view==='today'){drawMap();fetchDrives()}
+  if(S.user&&S.profile&&S.profile.role==='admin'&&S.view==='today'){drawMap();fetchDrives();if(S.here)hereCalc(false)}
 }
 if(location.hash==='#terms')S.terms=true;
 boot();
