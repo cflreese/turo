@@ -1,0 +1,5 @@
+-- Step 5: in-app alerts (already applied through the Supabase connector as "step5_notifications").
+-- Table public.notifications (RLS: users see/mark-read their own; admin can insert).
+-- Triggers: new/changed/cancelled booking -> alert to admins; turn started/finished/on hold -> alert to the host.
+-- The "can't be ready before pick-up" alert is inserted by the admin's browser with a dedupe_key.
+-- See the Supabase migration history for the exact SQL.

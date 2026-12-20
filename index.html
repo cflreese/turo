@@ -23,6 +23,7 @@ a{color:var(--red)}.link{background:none;border:0;color:var(--red);cursor:pointe
 .tabs{display:flex;gap:8px;margin:12px 0 0;flex-wrap:wrap}.days{display:flex;gap:6px;overflow-x:auto;padding:10px 0}.day{flex:0 0 auto;min-width:52px;text-align:center;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:6px 4px;cursor:pointer;font:inherit}.day.on{background:var(--red);border-color:var(--red)}.day.off{opacity:.4}.day b{display:block;font-size:17px}.day span{font-size:11px;color:inherit;opacity:.8}
 .late{color:#ff6b6b;font-weight:600}.good{color:#5ad17a}.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.chip{border:1px solid var(--red);color:var(--ink);background:transparent;border-radius:99px;padding:7px 12px;cursor:pointer;font:inherit;font-size:14px}
 .num{width:28px;height:28px;border-radius:50%;background:var(--red);display:inline-flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.bn{background:var(--red);color:#fff;border-radius:9px;padding:0 6px;font-size:12px}.al{border-left:3px solid var(--red)}.al.rd{border-left-color:var(--line);opacity:.65}
 .tbar{position:fixed;left:0;right:0;bottom:0;background:#1d0e0e;border-top:2px solid var(--red);padding:10px 16px;display:flex;gap:10px;align-items:center;z-index:9}.tbar .grow{min-width:0}.tmv{font:700 22px ui-monospace,Menlo,monospace}.dot{width:10px;height:10px;border-radius:50%;background:var(--red);animation:pl 1.2s infinite}@keyframes pl{50%{opacity:.25}}
 .thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.thumbs .th{position:relative}.thumbs img{width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:pointer}.thumbs .x{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--red);color:#fff;cursor:pointer;line-height:22px;padding:0}
 .chk{display:flex;gap:10px;align-items:flex-start;margin:8px 0;color:var(--ink);font-size:15px}.chk input{width:auto;margin-top:3px}
@@ -39,9 +40,9 @@ const S={user:null,profile:null,cars:[],hosts:[],view:'cars',edit:null,mode:'in'
 const $=id=>document.getElementById(id), v=id=>($(id)||{}).value||'';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const say=(m,e)=>{S.msg=e?null:m;S.err=e?m:null;render()};
-const nav=(view)=>{S.view=view;S.edit=null;S.msg=S.err=null;S.cancel=null;S.del=null;if(view==='book')bfInit();render();if(view==='today')loadBoard();if(view==='bookings')loadMyBookings();if(view==='history')loadHistory()};
+const nav=(view)=>{S.view=view;S.edit=null;S.msg=S.err=null;S.cancel=null;S.del=null;if(view==='book')bfInit();render();if(view==='today')loadBoard();if(view==='bookings')loadMyBookings();if(view==='history')loadHistory();if(view==='alerts')openAlerts()};
 const banner=()=>(S.err?`<div class="msg err">${esc(S.err)}</div>`:'')+(S.msg?`<div class="msg ok">${esc(S.msg)}</div>`:'');
-const head=()=>`<div class="top"><div class="brand"><b>Reese Consulting LLC</b><div class="sub">Turo turnaround service</div></div>${S.user?`<button class="btn ghost sm" onclick="signOut()">Sign out</button>`:''}</div>`;
+const head=()=>`<div class="top"><div class="brand"><b>Reese Consulting LLC</b><div class="sub">Turo turnaround service</div></div>${S.user?`<div class="row" style="gap:8px"><button class="btn ghost sm" aria-label="Alerts" onclick="nav('alerts')">&#128276;${unread()?` <b class="bn">${unread()}</b>`:''}</button><button class="btn ghost sm" onclick="signOut()">Sign out</button></div>`:''}</div>`;
 
 /* ---------- dates and times ---------- */
 const pad=n=>String(n).padStart(2,'0');
@@ -107,10 +108,10 @@ async function loadAll(){
     S.hosts=h.error?[]:h.data;
     if(!S.day)S.day=nextOpenDays(1)[0]||todayS();
     if(!S.view||S.view==='cars')S.view='today';
-    await loadBoard(true);await loadActive();purgeOld();
+    await loadBoard(true);await loadActive();purgeOld();loadAlerts();
   }else{
     if(!S.view||S.view==='today')S.view='cars';
-    await loadMyBookings(true);
+    await loadMyBookings(true);loadAlerts();
   }
 }
 async function loadActive(){
@@ -162,7 +163,7 @@ async function newPw(){
   const r=await sb.auth.updateUser({password:v('pw')});
   if(r.error)return say(r.error.message,1);S.recovery=false;say('Password changed.')
 }
-async function signOut(){await sb.auth.signOut();S.view=null;S.edit=null;S.msg=S.err=null}
+async function signOut(){await sb.auth.signOut();S.alerts=[];S.view=null;S.edit=null;S.msg=S.err=null}
 async function saveAccount(){
   const r=await sb.from('profiles').update({name:v('nm').trim(),phone:v('ph').trim()}).eq('id',S.user.id);
   if(r.error)return say(r.error.message,1);await loadAll();say('Saved.')
@@ -288,6 +289,7 @@ function boardView(){
   if(S.active&&S.active.day===S.day){const sd=new Date(S.active.started_at);t0=Math.max(t0,Math.ceil(nowMin()/5)*5,sd.getHours()*60+sd.getMinutes()+(S.active.budget_mins||45))}
   const P=plan(list,t0);
   const late=P.filter(p=>p.late>0);
+  if(late.length&&S.day>=todayS())queueLate(late);
   const strip=`<div class="days">${days.map(d=>`<button class="day ${S.day===d?'on':''} ${isOpen(d)?'':'off'}" onclick="S.day='${d}';S.board=[];render();loadBoard()"><span>${DOW[pdate(d).getDay()]}</span><b>${pdate(d).getDate()}</b><span>${isOpen(d)?'':'closed'}</span></button>`).join('')}</div>`;
   const total=P.reduce((a,p)=>a+p.b.mins,0),drive=P.reduce((a,p,i)=>a+(i?p.drive:0),0);
   let h=strip+`<h1>${dlab(S.day)}</h1><div class="sub">${P.length} stop${P.length===1?'':'s'} · ${Math.round(total/6)/10} hrs of work · about ${drive} min driving${P.length?' · done around '+fmt(P[P.length-1].en):''}</div>`;
@@ -509,9 +511,38 @@ function acctView(){
   return `<h2>Your account</h2><div class="card"><div class="kv"><span>Email</span><span>${esc(S.profile.email)}</span></div><label>Name or company</label><input id="nm" value="${esc(S.profile.name)}" placeholder="e.g. Marcus Webb"><label>Phone</label><input id="ph" value="${esc(S.profile.phone)}" placeholder="e.g. 214-555-0142"><button class="btn full" onclick="saveAccount()">Save</button></div>
   <h2>Change email</h2><div class="card"><label>New email</label><input id="ne" type="email" placeholder="new@example.com"><div class="sub" style="margin-top:6px">We send a confirmation link to the new address. It changes once you tap it.</div><button class="btn ghost full" onclick="changeEmail()">Send confirmation</button></div>
   <h2>Change password</h2><div class="card"><label>New password</label><input id="np" type="password" placeholder="At least 8 characters"><button class="btn ghost full" onclick="changePw()">Change password</button></div>`}
+/* ---------- in-app alerts ---------- */
+const unread=()=>(S.alerts||[]).filter(a=>!a.read).length;
+async function loadAlerts(){
+  if(!S.user)return;
+  const r=await sb.from('notifications').select('*').order('created_at',{ascending:false}).limit(60);
+  if(r.error)return;
+  const before=unread(),old={};(S.alerts||[]).forEach(a=>old[a.id]=a.wasNew);S.alerts=(r.data||[]).map(a=>({...a,wasNew:old[a.id]}));
+  if(unread()!==before&&S.view!=='alerts'&&!document.querySelector('input:focus,textarea:focus,select:focus'))render();
+}
+async function openAlerts(){
+  await loadAlerts();(S.alerts||[]).forEach(a=>a.wasNew=!a.read);render();
+  const ids=(S.alerts||[]).filter(a=>!a.read).map(a=>a.id);
+  if(ids.length){await sb.from('notifications').update({read:true}).in('id',ids);(S.alerts||[]).forEach(a=>a.read=true);render()}
+}
+function alertsView(){
+  const isA=S.profile.role==='admin',list=S.alerts||[];
+  const when=t=>{const d=new Date(t);return dlab(dstr(d))+' · '+fmtT(t)};
+  return head()+banner()+`<h2>Alerts</h2>${list.map(a=>`<div class="card al ${a.wasNew?'':'rd'}"><div class="row"><div class="grow"><b>${esc(a.title)}</b><div class="sub" style="color:var(--ink)">${esc(a.body||'')}</div><div class="sub">${when(a.created_at)}</div></div>${a.view?`<button class="btn ghost sm" onclick="nav('${a.view}')">Open</button>`:''}</div></div>`).join('')||'<div class="card sub">No alerts yet. New bookings, changes and finished turns show up here.</div>'}<button class="btn ghost full" onclick="nav('${isA?'today':'cars'}')">Back</button>`;
+}
+S.sentLate=S.sentLate||{};
+function queueLate(late){
+  for(const p of late){
+    const r=p.b.raw||{},key='late:'+r.id+':'+r.day+':'+r.deadline;
+    if(!r.host_id||S.sentLate[key])continue;S.sentLate[key]=1;
+    sb.from('notifications').insert({user_id:r.host_id,title:'Heads up on your '+((r.cars||{}).name||'car'),body:'Chance can’t get it ready before the '+fmt(r.deadline)+' guest pick-up on '+dlab(r.day)+'. He will reach out to you directly.',view:'bookings',dedupe_key:key}).then(()=>{})
+  }
+}
+setInterval(loadAlerts,20000);
 function tabs(list){return `<div class="tabs">${list.map(t=>`<button class="btn ${S.view===t[0]?'':'ghost'} sm" onclick="nav('${t[0]}')">${t[1]}</button>`).join('')}</div>`}
 function hostView(){
   let b='';
+  if(S.view==='alerts')return alertsView();
   if(S.view==='acct')b=acctView();
   else if(S.view==='book')b=bookView();
   else if(S.view==='bookings')b=myBookingsView();
@@ -520,6 +551,7 @@ function hostView(){
   return head()+tabs([['cars','My cars'],['bookings','My turns'],['book','Book a turn'],['acct','Account']])+banner()+`<p class="sub" style="margin-top:10px">Signed in as ${esc(S.profile.name||S.profile.email)}</p>`+b}
 function adminView(){
   const byHost={};S.cars.forEach(c=>(byHost[c.host_id]=byHost[c.host_id]||[]).push(c));
+  if(S.view==='alerts')return alertsView();
   let b='';
   if(S.view==='today')b=boardView();
   else if(S.view==='settings')b=settingsView();
