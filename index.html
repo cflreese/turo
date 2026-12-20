@@ -70,7 +70,7 @@ async function loadBusy(d){try{const r=await sb.rpc('day_busy',{d});S.busy=S.bus
 /* ---------- Google Maps (live drive times and route map) ---------- */
 const MAPS_KEY='AIzaSyCoZdvdwnp-EYLVF8XpYLiB7BtjHbegbx4';
 S.drv=S.drv||{};S.drvTry={};S.routes={};S.mapsErr=null;
-window.gm_authFailure=()=>{S.mapsErr='Google rejected the Maps key.';render()};
+window.gm_authFailure=()=>{S.mapsErr='Google rejected the Maps key.';S.drvTry={};render();fetchDrives&&fetchDrives()};
 let mapsP=null;
 function loadMaps(){
   if(window.google&&google.maps&&google.maps.DirectionsService)return Promise.resolve();
@@ -80,6 +80,17 @@ function loadMaps(){
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function depTime(){const n=Date.now()+90000;if(S.day===todayS())return new Date(n);const d=new Date(S.day+'T09:00:00');return d.getTime()>n?d:new Date(n)}
 function dirLeg(o,d,when){return new Promise(res=>{const q={origin:o,destination:d,travelMode:'DRIVING'};if(when)q.drivingOptions={departureTime:when,trafficModel:'bestguess'};new google.maps.DirectionsService().route(q,(r,st)=>{if(st!=='OK')S.dirSt=st;res(st==='OK'?r:null)})})}
+async function osmGeo(a){
+  let c={};try{c=JSON.parse(localStorage.getItem('geo1')||'{}')}catch(e){}
+  if(c[a])return c[a];
+  const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q='+encodeURIComponent(a));
+  const j=await r.json();if(!j[0])return null;const p=[+j[0].lon,+j[0].lat];
+  try{c[a]=p;localStorage.setItem('geo1',JSON.stringify(c))}catch(e){}
+  await sleep(1100);return p}
+async function osmDrive(a,b){
+  try{const A=await osmGeo(a),B=await osmGeo(b);if(!A||!B)return null;
+    const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+A.join(',')+';'+B.join(',')+'?overview=false');
+    const j=await r.json();if(j.code!=='Ok')return null;return Math.max(3,Math.ceil(j.routes[0].duration/60*1.3/5)*5)}catch(e){return null}}
 async function fetchDrives(){
   if(S.profile.role!=='admin'||S.fetchingDrv)return;
   if(S.drvDay!==S.day){S.drv={};S.drvTry={};S.drvDay=S.day}
@@ -89,10 +100,12 @@ async function fetchDrives(){
   if(!todo.length)return;
   S.fetchingDrv=true;
   try{
-    await loadMaps();
+    try{await loadMaps()}catch(e){S.gFail=true}
     for(const [a,b] of todo){
-      S.drvTry[a+'>'+b]=1;const r=await dirLeg(addr[a],addr[b],depTime());
-      if(r){const L=r.routes[0].legs[0],secs=(L.duration_in_traffic||L.duration).value;S.drv[a+'>'+b]=Math.max(3,Math.ceil(secs/60*1.15/5)*5)}
+      S.drvTry[a+'>'+b]=1;let r=null;
+      if(!S.mapsErr&&!S.gFail)r=await dirLeg(addr[a],addr[b],depTime());
+      if(r){const L=r.routes[0].legs[0],secs=(L.duration_in_traffic||L.duration).value;S.drv[a+'>'+b]=Math.max(3,Math.ceil(secs/60*1.15/5)*5);S.drvSrc='google'}
+      else{S.gFail=true;const m=await osmDrive(addr[a],addr[b]);if(m!=null){S.drv[a+'>'+b]=m;S.drvSrc='osm'}}
       await sleep(150);
     }
     render();
@@ -524,7 +537,7 @@ function boardView(){
     ${(()=>{const r=p.b.raw||{},hd=(r.heads_up||[]).map(k=>(HEADS.find(h=>h[0]===k)||[0,k])[1]);return (r.fuel&&r.fuel!=='unsure'?`<div class="kv"><span>Fuel level now</span><span>${(FUELS.find(x=>x[0]===r.fuel)||[0,r.fuel])[1]}</span></div>`:'')+(hd.length?`<div class="kv"><span>Heads-up from host</span><span style="text-align:right;color:#f0b429">${hd.join(', ')}</span></div>`:'')+(r.notes?`<div class="kv"><span>Host’s note</span><span style="text-align:right">${esc(r.notes)}</span></div>`:'')})()}
     ${c.lockbox?`<div class="kv"><span>Lockbox / gate</span><span>${esc(c.lockbox)}</span></div>`:''}${c.instructions?`<div class="kv"><span>Instructions</span><span style="text-align:right">${esc(c.instructions)}</span></div>`:''}
     <div class="row" style="margin-top:10px;flex-wrap:wrap">${S.day===todayS()&&!S.active?`${(p.b.raw||{}).en_route_at?`<span class="sub">On the way since ${fmtT(p.b.raw.en_route_at)}</span>`:`<button class="btn ghost sm" onclick="enRoute('${p.b.id}')">On my way</button>`}<button class="btn sm" onclick="startTurn('${p.b.id}')">Start timer</button>`:''}<button class="btn ghost sm" onclick="S.firstId=S.firstId==='${p.b.id}'?null:'${p.b.id}';render()">${S.firstId===p.b.id?'Undo: do this first':'Do this one first'}</button><button class="btn ghost sm" onclick="S.offer='${p.b.id}';render();window.scrollTo(0,0)">Offer another time</button>${c.addr?`<a class="btn ghost sm" href="${mapsNav(c.addr)}" target="_blank" rel="noopener" style="text-decoration:none">Navigate</a>`:''}${S.cancel===p.b.id?`<span class="sub grow">Cancel it?</span><button class="btn sm" onclick="cancelBooking('${p.b.id}')">Yes</button><button class="btn ghost sm" onclick="S.cancel=null;render()">No</button>`:`<button class="btn ghost sm" onclick="S.cancel='${p.b.id}';render()">Cancel</button>`}</div></div>`}).join('')||`<div class="card sub">${isOpen(S.day)?'Nothing booked for this day yet.':'Closed this day.'}</div>`;
-  return h+`<p class="sub">${S.mapsErr?esc(S.mapsErr)+' ':''}Drive times ${Object.keys(S.drv).length?'use Google Maps with live traffic for the time of day (plus a safety cushion)':'are estimates ('+S.set.drive_min+' min between different locations, 0 in the same lot)'}, and are 0 in the same lot.</p>`}
+  return h+`<p class="sub">${S.mapsErr?esc(S.mapsErr)+' ':''}Drive times ${Object.keys(S.drv).length?(S.drvSrc==='osm'?'use real road routing from OpenStreetMap (no live traffic, plus a 30% cushion)':'use Google Maps with live traffic for the time of day (plus a safety cushion)'):'are estimates ('+S.set.drive_min+' min between different locations, 0 in the same lot)'}, and are 0 in the same lot.</p>`}
 
 
 /* ---------- photos ---------- */
