@@ -63,7 +63,9 @@ const fmt=m=>{m=Math.round(m);const h=Math.floor(m/60)%24,mm=m%60;return (h%12||
 const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
 const isOpen=s=>S.set.open_dows.includes(pdate(s).getDay())&&!S.blk.some(b=>b.day===s);
 const nextOpenDays=(n)=>{const out=[];let d=todayS(),guard=0;while(out.length<n&&guard++<90){if(isOpen(d))out.push(d);d=addDays(d,1)}return out};
-const dayStartT=d=>d===todayS()?Math.max(S.set.start_min,Math.ceil(nowMin()/5)*5):S.set.start_min;
+S.busy=S.busy||{};
+const dayStartT=d=>d===todayS()?Math.max(S.set.start_min,Math.ceil(nowMin()/5)*5,(S.busy||{})[d]||0):S.set.start_min;
+async function loadBusy(d){try{const r=await sb.rpc('day_busy',{d});S.busy=S.busy||{};S.busy[d]=r.error?0:(r.data||0)}catch(e){}}
 
 /* ---------- Google Maps (live drive times and route map) ---------- */
 const MAPS_KEY='AIzaSyCoZdvdwnp-EYLVF8XpYLiB7BtjHbegbx4';
@@ -185,6 +187,7 @@ async function loadActive(){
 }
 async function loadBoard(quiet){
   if(!S.day)return;
+  await loadBusy(S.day);
   const r=await sb.from('bookings').select('*, cars(id,name,addr,spot,lockbox,size,eyes,instructions,profiles(name,phone,email))').eq('day',S.day).eq('status','scheduled');
   S.board=r.error?[]:r.data;if(r.error)S.err='Could not load the board: '+r.error.message;
   S.dueBy=S.dueBy||{};for(const id of [...new Set(S.board.map(b=>b.cars&&b.cars.id).filter(Boolean))]){const d=await sb.rpc('due_tasks',{p_car:id});S.dueBy[id]=d.error?[]:(d.data||[])}
@@ -204,6 +207,7 @@ async function loadMyBookings(quiet){
   if(!quiet)render();
 }
 async function getSlots(day){
+  await loadBusy(day);
   const r=await sb.rpc('day_slots',{d:day});
   return (r.data||[]).map(x=>({id:x.id,loc:x.loc,mins:x.mins,earliest:x.earliest,deadline:x.deadline}));
 }
