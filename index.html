@@ -46,7 +46,7 @@ const S={user:null,profile:null,cars:[],hosts:[],view:'cars',edit:null,mode:'in'
 const $=id=>document.getElementById(id), v=id=>($(id)||{}).value||'';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const say=(m,e)=>{S.msg=e?null:m;S.err=e?m:null;render()};
-const nav=(view)=>{S.view=view;S.edit=null;S.msg=S.err=null;S.cancel=null;S.del=null;if(view==='book')bfInit();render();if(view==='today')loadBoard();if(view==='bookings'){loadMyBookings();loadOffers()};if(view==='history')loadHistory();if(view==='alerts')openAlerts();if(view==='bills')loadBills();if(view==='requests')loadReqs();if(view==='messages'){S.mh=null;loadMsgs()}};
+const nav=(view)=>{S.view=view;S.edit=null;S.msg=S.err=null;S.cancel=null;S.del=null;if(view==='book')bfInit();render();if(view==='today')loadBoard();if(view==='bookings'){loadMyBookings();loadOffers()};if(view==='history')loadHistory();if(view==='alerts')openAlerts();if(view==='bills')loadBills();if(view==='requests')loadReqs();if(view==='messages'){S.mh=null;loadMsgs()};if(view==='records'){S.rs.tab='act';loadActivity()}};
 const banner=()=>(S.err?`<div class="msg err">${esc(S.err)}</div>`:'')+(S.msg?`<div class="msg ok">${esc(S.msg)}</div>`:'');
 const head=()=>`<div class="top"><div class="brand"><b>Reese Consulting LLC</b><div class="sub">Turo turnaround service</div></div>${S.user?`<div class="row" style="gap:8px"><button class="btn ghost sm" aria-label="Alerts" onclick="nav('alerts')">&#128276;${unread()?` <b class="bn">${unread()}</b>`:''}</button><button class="btn ghost sm" onclick="signOut()">Sign out</button></div>`:''}</div>`;
 
@@ -155,6 +155,7 @@ async function loadAll(){
   const p=await sb.from('profiles').select('*').eq('id',S.user.id).single();
   if(p.error){S.err='Could not load your profile: '+p.error.message;return}
   S.profile=p.data;
+  if(S.profile.closed_at){await sb.auth.signOut();S.profile=null;S.user=null;S.err='This account was closed.';render();return}
   if(S.agreed&&!S.profile.terms_at){S.agreed=0;sb.from('profiles').update({terms_at:new Date().toISOString()}).eq('id',S.user.id).then(()=>{})}
   const st=await sb.from('settings').select('*').eq('id',1).single();if(st.data)S.set=st.data;
   const bl=await sb.from('blackouts').select('*').order('day');S.blk=bl.data||[];
@@ -870,7 +871,95 @@ function authView(){
 function acctView(){
   return `<p class="sub"><button class="link" onclick="S.terms=true;render()">Terms and privacy</button></p>`+`<h2>Your account</h2><div class="card"><div class="kv"><span>Email</span><span>${esc(S.profile.email)}</span></div><label>Name or company</label><input id="nm" value="${esc(S.profile.name)}" placeholder="e.g. Marcus Webb"><label>Phone</label><input id="ph" value="${esc(S.profile.phone)}" placeholder="e.g. 214-555-0142"><button class="btn full" onclick="saveAccount()">Save</button></div>
   <h2>Change email</h2><div class="card"><label>New email</label><input id="ne" type="email" placeholder="new@example.com"><div class="sub" style="margin-top:6px">We send a confirmation link to the new address. It changes once you tap it.</div><button class="btn ghost full" onclick="changeEmail()">Send confirmation</button></div>
-  <h2>Change password</h2><div class="card"><label>New password</label><input id="np" type="password" placeholder="At least 8 characters"><button class="btn ghost full" onclick="changePw()">Change password</button></div>`}
+  <h2>Change password</h2><div class="card"><label>New password</label><input id="np" type="password" placeholder="At least 8 characters"><button class="btn ghost full" onclick="changePw()">Change password</button></div>
+  <h2>Your data</h2><div class="card"><div class="sub" style="color:var(--ink)">Download everything on your account: turns, charges, bookings, invoices, requests, damage notes, the activity log and a list of your photos.</div><button class="btn ghost full" style="margin-top:8px" onclick="runExport(true)">Download all my data</button><div class="sub" style="margin-top:6px">Want to pick specific cars or dates? Use the <button class="link" onclick="nav('records');S.rs.tab='exp';render()">Records</button> tab.</div></div>
+  ${S.profile.role==='admin'?'':`<h2>Close my account</h2><div class="card">${S.confirmClose?`<div class="sub" style="color:var(--ink)"><b>This deletes your cars, bookings, turn reports and photos and signs you out. Invoices stay on file for accounting.</b> Download your data first.</div><div class="btns" style="margin-top:8px"><button class="btn sm" onclick="closeAccount()">Yes, close my account</button><button class="btn ghost sm" onclick="S.confirmClose=false;render()">No</button></div>`:`<div class="sub">You must have no unpaid invoices or upcoming turns.</div><button class="btn ghost full" style="margin-top:8px" onclick="closeAccount()">Close my account</button>`}</div>`}`}
+/* ---------- records: activity log + customizable export ---------- */
+const ENT={cars:'car',bookings:'booking',turns:'turn',invoices:'invoice',requests:'request',car_damage:'damage note',offers:'offer',blackouts:'closed day',settings:'schedule or prices',profiles:'account',turn_photos:'photo'};
+const ACTG={all:null,cars:['cars'],bookings:['bookings','offers','blackouts'],turns:['turns'],photos:['turn_photos','car_damage'],money:['invoices','requests'],settings:['settings','profiles']};
+const ACTL={all:'Everything',cars:'Cars and tasks',bookings:'Bookings and offers',turns:'Turns',photos:'Photos and damage notes',money:'Invoices and requests',settings:'Settings and accounts'};
+const COLN={instructions:'instructions',tasks:'extra tasks',eyes:'Eyes & Ears',lockbox:'lockbox',gps:'GPS',spot:'spot',addr:'address',name:'name',plate:'plate',size:'size',day:'day',earliest:'ready time',deadline:'pick-up time',status:'status',notes:'notes',fuel:'fuel',heads_up:'heads-up',charges:'charges',flags:'flags',paused:'paused',phone:'phone',price_sedan:'sedan price',price_suv:'SUV price',price_hour:'hourly rate',pay_info:'payment info'};
+S.rs=S.rs||{tab:'act',car:'',grp:'all',from:'',to:'',host:'',ds:{turns:1,charges:1,photos:1,activity:0,bookings:0,invoices:0,requests:0,damage:0},out:'csv',zip:0,busy:null,log:[]};
+const stampL=iso=>iso?new Date(iso).toLocaleString([], {month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'';
+function actLine(a){
+  const e=ENT[a.entity]||a.entity,who=a.actor_name||'Someone';
+  if(a.entity==='turn_photos'){const n=((a.detail||{}).new||a.detail||{});return `${who} ${a.action==='deleted'?'deleted':'saved'} a ${esc(n.flag||n.tag||'photo')} photo`}
+  if(a.action==='changed'){const ks=Object.keys(a.detail||{}).map(k=>COLN[k]||k.replace(/_/g,' '));return `${who} changed ${ks.slice(0,4).join(', ')}${ks.length>4?' and more':''} on a ${e}`}
+  const n=(a.detail&&a.detail.new)||a.detail||{},lab=n.name||n.service||n.note||'';
+  return `${who} ${a.action} a ${e}${lab?': '+esc(String(lab).slice(0,60)):''}`}
+async function loadActivity(){
+  const R=S.rs;let q=sb.from('activity_log').select('*').order('at',{ascending:false}).limit(300);
+  if(R.car)q=q.eq('car_id',R.car);if(R.host)q=q.eq('host_id',R.host);if(ACTG[R.grp])q=q.in('entity',ACTG[R.grp]);
+  if(R.from)q=q.gte('at',R.from+'T00:00:00');if(R.to)q=q.lte('at',R.to+'T23:59:59');
+  const r=await q;R.log=r.data||[];R.err=r.error?r.error.message:null;render()}
+const csvCell=x=>{x=x==null?'':typeof x==='object'?JSON.stringify(x):String(x);return /[",\n\r]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x};
+const toCsv=(rows,cols)=>cols.map(c=>csvCell(c[0])).join(',')+'\n'+rows.map(r=>cols.map(c=>csvCell(typeof c[1]==='function'?c[1](r):r[c[1]])).join(',')).join('\n');
+function saveBlob(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
+const dayOf=iso=>iso?new Date(iso).toLocaleDateString('en-CA'):'';
+function recFilterQ(q,col,R,dateIsTs){if(R.car&&col.car)q=q.eq(col.car,R.car);if(R.host&&col.host)q=q.eq(col.host,R.host);const d=col.date;if(R.from)q=q.gte(d,dateIsTs?R.from+'T00:00:00':R.from);if(R.to)q=q.lte(d,dateIsTs?R.to+'T23:59:59':R.to);return q}
+async function gatherExport(R,all){
+  const ds=all?{turns:1,charges:1,photos:1,activity:1,bookings:1,invoices:1,requests:1,damage:1}:R.ds,F=all?{car:'',host:'',from:'',to:''}:R,out={};
+  const mins=m=>m==null?'':fmt(m);
+  if(ds.turns||ds.charges){const q=recFilterQ(sb.from('turns').select('*, cars(name,plate)').order('day',{ascending:false}).limit(5000),{car:'car_id',host:'host_id',date:'day'},F);const r=await q;const t=r.data||[];
+    if(ds.turns)out.turns={cols:[['Date','day'],['Car',x=>(x.cars||{}).name],['Plate',x=>(x.cars||{}).plate],['Started',x=>stampL(x.started_at)],['Finished',x=>stampL(x.finished_at)],['Status','status'],['Budget minutes','budget_mins'],['Actual minutes','actual_mins'],['Waiting minutes',x=>Math.floor((x.wait_secs||0)/60)],['Flags',x=>(x.flags||[]).join('; ')],['Extra charges total',x=>(x.charges||[]).reduce((a,c)=>a+(+c.price||0),0)],['Fuel','fuel'],['Odometer','odo'],['Gas $','gas'],['Wash $','wash'],['Paid with','paid_with'],['Parked at','parked_at'],['Notes','notes']],rows:t};
+    if(ds.charges){const rows=[];t.forEach(x=>(x.charges||[]).forEach(c=>rows.push({day:x.day,car:(x.cars||{}).name,label:c.label,price:c.price,why:c.why})));out.charges={cols:[['Date','day'],['Car','car'],['Charge','label'],['Amount','price'],['Reason','why']],rows}}}
+  if(ds.bookings){const r=await recFilterQ(sb.from('bookings').select('*, cars(name)').order('day',{ascending:false}).limit(5000),{car:'car_id',host:'host_id',date:'day'},F);out.bookings={cols:[['Day','day'],['Car',x=>(x.cars||{}).name],['Ready at',x=>mins(x.earliest)],['Pick-up by',x=>mins(x.deadline)],['Status','status'],['Work minutes','mins'],['Fuel','fuel'],['Heads-up',x=>(x.heads_up||[]).join('; ')],['Notes','notes'],['Booked',x=>stampL(x.created_at)]],rows:r.data||[]}}
+  if(ds.invoices){const r=await recFilterQ(sb.from('invoices').select('*, profiles(name)').order('id',{ascending:false}).limit(2000),{host:'host_id',date:'sent_at'},{host:F.host,from:'',to:'',car:''});out.invoices={cols:[['Invoice','id'],['Host',x=>(x.profiles||{}).name],['Status','status'],['Total','total'],['Sent',x=>stampL(x.sent_at)],['Paid',x=>stampL(x.paid_at)],['Lines',x=>(x.lines||[]).map(l=>l.label+' '+l.amount).join(' | ')]],rows:r.data||[]}}
+  if(ds.requests){const r=await recFilterQ(sb.from('requests').select('*, cars(name)').order('created_at',{ascending:false}).limit(2000),{car:'car_id',host:'host_id',date:'created_at'},F,true);out.requests={cols:[['Created',x=>stampL(x.created_at)],['Kind','kind'],['Service','service'],['Car',x=>(x.cars||{}).name],['Day','day'],['Status','status'],['Amount','amount'],['Details','detail']],rows:r.data||[]}}
+  if(ds.damage){const r=await recFilterQ(sb.from('car_damage').select('*, cars(name)').order('created_at',{ascending:false}).limit(2000),{car:'car_id',host:'host_id',date:'created_at'},F,true);out.damage={cols:[['Logged',x=>stampL(x.created_at)],['Car',x=>(x.cars||{}).name],['Note','note'],['Logged by',x=>x.by_admin?'Chance':'Host'],['Has photo',x=>x.photo_path?'yes':'']],rows:r.data||[]}}
+  if(ds.photos){const r=await recFilterQ(sb.from('turn_photos').select('*, turns(day, car_id, cars(name))').order('created_at',{ascending:false}).limit(3000),{host:'host_id',date:'created_at'},F,true);let rows=r.data||[];if(F.car)rows=rows.filter(x=>(x.turns||{}).car_id===F.car);out.photos={cols:[['Taken',x=>stampL(x.created_at)],['Car',x=>((x.turns||{}).cars||{}).name],['Turn day',x=>(x.turns||{}).day],['Type',x=>x.kind==='evidence'?'Evidence of condition':x.kind==='proof'?'Lockbox or spot proof':x.tag==='after'?'After photo':'Photo'],['Label',x=>x.flag||PLAB[x.tag]||''],['Kept permanently',x=>x.permanent?'yes':'']],rows}}
+  if(ds.activity){const r=await recFilterQ(sb.from('activity_log').select('*').order('at',{ascending:false}).limit(5000),{car:'car_id',host:'host_id',date:'at'},F,true);out.activity={cols:[['When',x=>stampL(x.at)],['Who','actor_name'],['Role','actor_role'],['What','summary'],['Item','entity'],['Details','detail']],rows:r.data||[]}}
+  return out}
+let jszP=null;const loadZip=()=>window.JSZip?Promise.resolve():(jszP=jszP||new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';s.onload=res;s.onerror=()=>rej(new Error('zip'));document.head.appendChild(s)}));
+const SETN={turns:'Turns',charges:'Extra charges',bookings:'Bookings',invoices:'Invoices',requests:'Requests',damage:'Damage notes',photos:'Photos list',activity:'Activity log'};
+async function runExport(all){
+  const R=S.rs;R.busy='Gathering your data…';R.err=null;render();
+  try{
+    const sets=await gatherExport(R,all),keys=Object.keys(sets);
+    if(!keys.length){R.busy=null;return say('Tick at least one thing to export.',1)}
+    const stamp=new Date().toLocaleDateString('en-CA'),wantPhotos=all||R.zip;
+    if(!all&&R.out==='print'){printReport(sets);R.busy=null;return render()}
+    if(keys.length===1&&!wantPhotos){saveBlob('Reese-'+keys[0]+'-'+stamp+'.csv',new Blob([toCsv(sets[keys[0]].rows,sets[keys[0]].cols)],{type:'text/csv'}));R.busy=null;S.msg='Downloaded.';return render()}
+    let zipOk=true;try{await loadZip()}catch(e){zipOk=false}
+    if(!zipOk){const txt=keys.map(k=>SETN[k]+'\n'+toCsv(sets[k].rows,sets[k].cols)).join('\n\n');saveBlob('Reese-export-'+stamp+'.csv',new Blob([txt],{type:'text/csv'}));R.busy=null;S.msg='Downloaded as one spreadsheet file. Photos could not be zipped (the zip tool did not load).';return render()}
+    const z=new JSZip();keys.forEach(k=>z.file(SETN[k].replace(/ /g,'-')+'.csv',toCsv(sets[k].rows,sets[k].cols)));
+    let got=0,miss=0;
+    if(wantPhotos){const ph=await recPhotos(R,all);R.busy='Adding '+ph.length+' photos…';render();
+      for(const p of ph){try{const b=await (await fetch(p.url)).blob();z.file('photos/'+p.name,b);got++}catch(e){miss++}}}
+    R.busy='Building the zip…';render();
+    const blob=await z.generateAsync({type:'blob'});saveBlob('Reese-export-'+stamp+'.zip',blob);R.busy=null;S.msg='Downloaded'+(wantPhotos?' with '+got+' photos'+(miss?' ('+miss+' could not be fetched)':''):'')+'.';render()
+  }catch(e){R.busy=null;say('Export failed: '+e.message,1)}}
+async function recPhotos(R,all){
+  const F=all?{car:'',host:'',from:'',to:''}:R;
+  const r=await recFilterQ(sb.from('turn_photos').select('path,tag,kind,flag,created_at,turns(car_id,cars(name))').order('created_at',{ascending:false}).limit(1000),{host:'host_id',date:'created_at'},F,true);
+  let rows=r.data||[];if(F.car)rows=rows.filter(x=>(x.turns||{}).car_id===F.car);rows=rows.slice(0,400);if(!rows.length)return[];const u=await sb.storage.from('turn-photos').createSignedUrls(rows.map(x=>x.path),3600);const m={};(u.data||[]).forEach(x=>m[x.path]=x.signedUrl);
+  return rows.filter(x=>m[x.path]).map((x,i)=>({url:m[x.path],name:dayOf(x.created_at)+'_'+String((((x.turns||{}).cars)||{}).name||'car').replace(/[^A-Za-z0-9]+/g,'-')+'_'+String(x.flag||PLAB[x.tag]||x.tag||'photo').replace(/[^A-Za-z0-9]+/g,'-')+'_'+(i+1)+'.jpg'}))}
+function printReport(sets){
+  const w=window.open('','_blank');if(!w){return say('Your browser blocked the report window. Allow pop-ups and try again.',1)}
+  const h=Object.keys(sets).map(k=>`<h2>${SETN[k]}</h2><table><tr>${sets[k].cols.map(c=>`<th>${esc(c[0])}</th>`).join('')}</tr>${sets[k].rows.map(r=>`<tr>${sets[k].cols.map(c=>`<td>${esc(typeof c[1]==='function'?c[1](r):r[c[1]])}</td>`).join('')}</tr>`).join('')}</table>`).join('');
+  w.document.write(`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Reese Consulting LLC export</title><style>body{font:13px -apple-system,sans-serif;padding:16px}table{border-collapse:collapse;width:100%;margin-bottom:18px}th,td{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f3f3f3}h1{font-size:18px}h2{font-size:15px}</style><h1>Reese Consulting LLC: records export</h1><p>Created ${esc(stampL(new Date().toISOString()))}. Use Share, then Print or Save as PDF.</p>${h}`);w.document.close()}
+function recSet(k,val){S.rs[k]=val;if(k==='car'||k==='grp'||k==='host'||k==='from'||k==='to'){if(S.rs.tab==='act')loadActivity();else render()}else render()}
+function recDs(k,on){S.rs.ds[k]=on?1:0;render()}
+function recordsView(){
+  const R=S.rs,adm=S.profile.role==='admin',cars=S.cars,hosts=adm?S.hosts:[];
+  const filt=`<div class="two"><div><label>Car</label><select onchange="recSet('car',this.value)"><option value="">All cars</option>${cars.map(c=>`<option value="${c.id}" ${R.car===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>${adm?`<div><label>Host</label><select onchange="recSet('host',this.value)"><option value="">All hosts</option>${hosts.map(h=>`<option value="${h.id}" ${R.host===h.id?'selected':''}>${esc(h.name||h.email)}</option>`).join('')}</select></div>`:'<div></div>'}</div><div class="two"><div><label>From</label><input type="date" value="${R.from}" onchange="recSet('from',this.value)"></div><div><label>To</label><input type="date" value="${R.to}" onchange="recSet('to',this.value)"></div></div>`;
+  const tabs=`<div class="tabs" style="margin:6px 0 10px"><button class="btn ${R.tab==='act'?'':'ghost'} sm" onclick="S.rs.tab='act';loadActivity()">Activity log</button><button class="btn ${R.tab==='exp'?'':'ghost'} sm" onclick="S.rs.tab='exp';render()">Export</button></div>`;
+  let b='';
+  if(R.tab==='act')b=`<div class="sub">Every change to cars, bookings, turns, photos, invoices and settings is recorded with who did it and when. It can’t be edited or deleted.</div>${filt}<label>What kind</label><select onchange="recSet('grp',this.value)">${Object.keys(ACTL).map(k=>`<option value="${k}" ${R.grp===k?'selected':''}>${ACTL[k]}</option>`).join('')}</select>
+   <div class="btns" style="margin:8px 0"><button class="btn ghost sm" onclick="downloadActivity()">Download this list</button></div>${R.err?`<div class="card alert">${esc(R.err)}</div>`:''}
+   ${(R.log||[]).map(a=>`<div class="card" style="padding:8px 10px"><div>${actLine(a)}</div><div class="sub" style="font-size:12px">${esc(stampL(a.at))}${a.car_id&&(S.cars.find(c=>c.id===a.car_id)||{}).name?' · '+esc(S.cars.find(c=>c.id===a.car_id).name):''}</div></div>`).join('')||'<div class="card sub">Nothing here yet for these filters.</div>'}`;
+  else b=`<div class="sub">Choose exactly what you want. Pick the car, the dates, and what to include.</div>${filt}<h2>Include</h2><div class="card">${Object.keys(SETN).filter(k=>adm||k!=='invoices'||true).map(k=>`<label class="chk"><input type="checkbox" ${R.ds[k]?'checked':''} onchange="recDs('${k}',this.checked)"> ${SETN[k]}</label>`).join('')}<label class="chk"><input type="checkbox" ${R.zip?'checked':''} onchange="S.rs.zip=this.checked?1:0;render()"> Also download the photos (in a zip file)</label></div>
+   <h2>Format</h2><div class="card"><label class="chk"><input type="radio" name="rout" ${R.out==='csv'?'checked':''} onchange="S.rs.out='csv';render()"> Spreadsheet files (opens in Excel, Numbers or Sheets)</label><label class="chk"><input type="radio" name="rout" ${R.out==='print'?'checked':''} onchange="S.rs.out='print';render()"> Printable report (Share, then Save as PDF)</label></div>
+   <button class="btn full" onclick="runExport(false)" ${R.busy?'disabled':''}>${R.busy?esc(R.busy):'Export'}</button><div class="sub" style="margin-top:8px">Photos in the zip are limited to the 400 most recent that match your filters.</div>`;
+  return `<h1>Records</h1>${tabs}${b}`}
+async function downloadActivity(){const rows=S.rs.log||[];saveBlob('Reese-activity-'+new Date().toLocaleDateString('en-CA')+'.csv',new Blob([toCsv(rows,[['When',x=>stampL(x.at)],['Who','actor_name'],['Role','actor_role'],['What','summary'],['Item','entity'],['Details','detail']])],{type:'text/csv'}))}
+async function closeAccount(){
+  if(!S.confirmClose){S.confirmClose=true;return render()}
+  const ph=await sb.from('turn_photos').select('path').eq('host_id',S.user.id).limit(1000);const dm=await sb.from('car_damage').select('photo_path').eq('host_id',S.user.id).not('photo_path','is',null);
+  const r=await sb.rpc('close_my_account');if(r.error){S.confirmClose=false;return say(r.error.message,1)}
+  try{if((ph.data||[]).length)await sb.storage.from('turn-photos').remove(ph.data.map(x=>x.path));if((dm.data||[]).length)await sb.storage.from('damage-photos').remove(dm.data.map(x=>x.photo_path))}catch(e){}
+  S.confirmClose=false;await signOut();S.msg='Your account is closed and your cars and photos are deleted. Invoices stay on file for accounting.';render()}
+
 /* ---------- in-app alerts ---------- */
 const unread=()=>(S.alerts||[]).filter(a=>!a.read).length;
 async function loadAlerts(){
@@ -900,8 +989,8 @@ function queueLate(late){
 }
 setInterval(()=>{loadAlerts();if(S.user&&S.view==='messages'&&!document.querySelector('textarea:focus'))loadMsgs();if(S.user&&S.profile&&S.profile.role!=='admin'&&S.view==='bookings')loadOffers()},20000);
 function tabs(list){return `<div class="tabs">${list.map(t=>`<button class="btn ${S.view===t[0]?'':'ghost'} sm" onclick="nav('${t[0]}')">${t[1]}</button>`).join('')}</div>`}
-const tabsH=()=>tabs([['cars','My cars'],['bookings','My turns'],['book','Book a turn'],['requests','Requests'],['messages','Messages'],['bills','Invoices'],['acct','Account']]);
-const tabsA=()=>tabs([['today','Today'],...(S.active?[['turn','Turn ●']]:[]),['history','History'],['requests','Requests'],['messages','Messages'],['bills','Billing'],['hosts','Hosts'],['settings','Schedule'],['acct','Account']]);
+const tabsH=()=>tabs([['cars','My cars'],['bookings','My turns'],['book','Book a turn'],['requests','Requests'],['messages','Messages'],['bills','Invoices'],['records','Records'],['acct','Account']]);
+const tabsA=()=>tabs([['today','Today'],...(S.active?[['turn','Turn ●']]:[]),['history','History'],['requests','Requests'],['messages','Messages'],['bills','Billing'],['hosts','Hosts'],['settings','Schedule'],['records','Records'],['acct','Account']]);
 function hostView(){
   let b='';
   if(S.view==='alerts')return alertsView();
@@ -909,6 +998,7 @@ function hostView(){
   if(S.view==='requests')return requestsView();
   if(S.view==='messages')return messagesView();
   if(S.view==='acct')b=acctView();
+  else if(S.view==='records')b=recordsView();
   else if(S.view==='book')b=bookView();
   else if(S.view==='bookings')b=myBookingsView();
   else if(S.edit)b=carForm(S.edit==='new'?null:S.cars.find(c=>c.id===S.edit));
@@ -926,6 +1016,7 @@ function adminView(){
   else if(S.view==='turn')b=turnView();
   else if(S.view==='history')b=histView();
   else if(S.view==='acct')b=acctView();
+  else if(S.view==='records')b=recordsView();
   else if(S.edit)b=carForm(S.edit==='new'?null:S.cars.find(c=>c.id===S.edit));
   else b=`<h1>Hosts and cars</h1><p class="sub">${S.hosts.length} host${S.hosts.length===1?'':'s'}, ${S.cars.length} car${S.cars.length===1?'':'s'}.</p>
   ${S.hosts.map(h=>`<h2>${esc(h.name||h.email)}</h2><div class="sub" style="margin:-4px 0 6px">${esc(h.email)}${h.phone?' · '+esc(h.phone):''}</div>${(byHost[h.id]||[]).map(c=>carCard(c,1)).join('')||'<div class="card sub">No cars added yet.</div>'}<button class="btn ghost sm" onclick="S.edit='new';S.editHost='${h.id}';render()">+ Add a car for this host</button>`).join('')||'<div class="card sub">No hosts have signed up yet.</div>'}`;
