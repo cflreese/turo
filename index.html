@@ -27,6 +27,8 @@ a{color:var(--red)}.link{background:none;border:0;color:var(--red);cursor:pointe
 .late{color:#ff6b6b;font-weight:600}.good{color:#5ad17a}.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.chip{border:1px solid var(--red);color:var(--ink);background:transparent;border-radius:99px;padding:7px 12px;cursor:pointer;font:inherit;font-size:14px}
 .num{width:28px;height:28px;border-radius:50%;background:var(--red);display:inline-flex;align-items:center;justify-content:center;font-weight:700;flex:none}
 .bn{background:var(--red);color:#fff;border-radius:9px;padding:0 6px;font-size:12px}.al{border-left:3px solid var(--red)}.al.rd{border-left-color:var(--line);opacity:.65}
+.chip.cg{border-color:#1f8a45}.chip.ca{border-color:#f0b429}.chip.cr{opacity:.35}.tl{position:relative;height:34px;background:#111;border:1px solid var(--line);border-radius:8px;overflow:hidden}.tl b{position:absolute;top:4px;bottom:4px;border-radius:5px;font-size:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-weight:600}.tlt{position:relative;height:14px;margin-top:2px}.tlt span{position:absolute;transform:translateX(-50%);font-size:10px;color:var(--mute)}
+.steps{display:flex;gap:4px;margin-top:8px}.steps span{flex:1;text-align:center;font-size:11px;padding:4px 2px;border-radius:6px;background:#1c1c20;color:var(--mute)}.steps span.on{background:#2a1313;color:#fff}.steps span.now{background:var(--red)}
 .tbar{position:fixed;left:0;right:0;bottom:0;background:#1d0e0e;border-top:2px solid var(--red);padding:10px 16px;display:flex;gap:10px;align-items:center;z-index:9}.tbar .grow{min-width:0}.tmv{font:700 22px ui-monospace,Menlo,monospace}.dot{width:10px;height:10px;border-radius:50%;background:var(--red);animation:pl 1.2s infinite}@keyframes pl{50%{opacity:.25}}
 .tg{position:absolute;left:3px;top:3px;background:#000b;color:#fff;font-size:10px;padding:1px 5px;border-radius:6px}
 .thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.thumbs .th{position:relative}.thumbs img{width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:pointer}.thumbs .x{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--red);color:#fff;cursor:pointer;line-height:22px;padding:0}
@@ -132,7 +134,7 @@ function fitCheck(existing,nb,t0){
   return {level,mine,P1,newlyLate,pushed}}
 const effBase=size=>size==='SUV'?(S.set.use_learned!==false&&S.set.suv_learned?S.set.suv_learned:S.set.suv_min):(S.set.use_learned!==false&&S.set.sedan_learned?S.set.sedan_learned:S.set.sedan_min);
 const turnMins=c=>effBase(c.size)+(c.eyes&&c.eyes!=='off'?5:0);
-const workParts=c=>[['Standard turn (wash, vacuum, wipe surfaces, trash, fuel)',effBase(c.size)]].concat(c.eyes&&c.eyes!=='off'?[['Eyes & Ears check (includes tire pressure)',5]]:[]);
+const workParts=c=>[['Standard turn (wash, vacuum, wipe surfaces, trash, fuel)',effBase(c.size)]].concat(((S.dueBy||{})[c.id]||[]).map(t=>[t.label+' (host’s task'+(t.supply==='chance'?', bring supplies':t.supply==='host'?', host leaves supplies':'')+')',+t.mins||0])).concat(c.eyes&&c.eyes!=='off'?[['Eyes & Ears check (includes tire pressure)',5]]:[]);
 
 /* ---------- loading ---------- */
 async function boot(){
@@ -171,16 +173,18 @@ async function loadActive(){
   const r=await sb.from('turns').select('*, cars(name,addr,size,eyes,spot,lockbox,instructions,profiles(name,phone))').eq('status','working').order('started_at',{ascending:false}).limit(1);
   S.active=r.data&&r.data[0]?r.data[0]:null;
   if(S.active)await loadPhotos([S.active.id]);
+  if(S.active&&S.profile.role==='admin'){const d=await sb.rpc('due_tasks',{p_car:S.active.car_id});S.dueAct=d.error?[]:(d.data||[])}
   if(S.active&&!S.rep.__id){try{S.rep=JSON.parse(localStorage.getItem('draft_'+S.active.id)||'{}')}catch(e){S.rep={}}S.rep.__id=S.active.id}
 }
 async function loadBoard(quiet){
   if(!S.day)return;
-  const r=await sb.from('bookings').select('*, cars(name,addr,spot,lockbox,size,eyes,instructions,profiles(name,phone,email))').eq('day',S.day).eq('status','scheduled');
+  const r=await sb.from('bookings').select('*, cars(id,name,addr,spot,lockbox,size,eyes,instructions,profiles(name,phone,email))').eq('day',S.day).eq('status','scheduled');
   S.board=r.error?[]:r.data;if(r.error)S.err='Could not load the board: '+r.error.message;
+  S.dueBy=S.dueBy||{};for(const id of [...new Set(S.board.map(b=>b.cars&&b.cars.id).filter(Boolean))]){const d=await sb.rpc('due_tasks',{p_car:id});S.dueBy[id]=d.error?[]:(d.data||[])}
   if(!quiet)render();
 }
 async function loadMyBookings(quiet){
-  const r=await sb.from('bookings').select('*, cars(name,addr)').eq('status','scheduled').gte('day',todayS()).order('day');
+  const r=await sb.from('bookings').select('*, cars(name,addr)').in('status',['scheduled','working']).gte('day',todayS()).order('day');
   S.bk=r.error?[]:r.data;if(r.error)S.err='Could not load your bookings: '+r.error.message;
   const tr=await sb.from('turns').select('*, cars(name)').order('started_at',{ascending:false}).limit(30);
   S.turns=tr.data||[];S.active=S.turns.find(t=>t.status==='working')||null;
@@ -244,95 +248,174 @@ const FIELDS=[['name','Car (year, make, model)','e.g. 2021 Toyota Camry'],['plat
 async function saveCar(){
   const row={size:v('c_size'),eyes:v('c_eyes'),instructions:v('c_instructions').trim()};
   FIELDS.forEach(f=>row[f[0]]=v('c_'+f[0]).trim());
+  syncCt();row.tasks=(S.ctasks||[]).filter(t=>(t.label||'').trim()).map(t=>({id:t.id,label:t.label.trim(),mins:+t.mins||0,freq:t.freq||'every',supply:t.supply||''}));
   if(!row.name)return say('Give the car a name, like “2021 Toyota Camry”.',1);
   const id=S.edit;let r;
   if(id==='new'){row.host_id=S.editHost||S.user.id;r=await sb.from('cars').insert(row)}
   else{row.updated_at=new Date().toISOString();r=await sb.from('cars').update(row).eq('id',id)}
   if(r.error)return say(r.error.message,1);
-  S.edit=null;S.editHost=null;await loadAll();say('Car saved.')
+  S.edit=null;S.editHost=null;S.cstash=null;S.ctFor=null;await loadAll();say('Car saved.')
 }
 async function delCar(id){
   const r=await sb.from('cars').delete().eq('id',id);
   if(r.error)return say(r.error.message,1);S.del=null;await loadAll();say('Car removed.')
 }
 const EYES={off:'Off',once:'Next turn only',every:'Every turn'};
+const FREQ={every:'Every turn',once:'Next turn only',weekly:'Weekly',monthly:'Monthly'};
+function syncCt(){(S.ctasks||[]).forEach((t,i)=>{if($('ct_l'+i)){t.label=v('ct_l'+i);t.mins=+v('ct_m'+i)||0;t.freq=v('ct_f'+i);t.supply=v('ct_s'+i)}})}
+function stashCar(){S.cstash=S.cstash||{};FIELDS.forEach(f=>S.cstash[f[0]]=v('c_'+f[0]));['size','eyes','instructions'].forEach(k=>S.cstash[k]=v('c_'+k))}
+function ctAdd(){stashCar();syncCt();S.ctasks.push({id:'t'+Date.now().toString(36)+Math.floor(Math.random()*99),label:'',mins:5,freq:'every',supply:''});render()}
+function ctRm(i){stashCar();syncCt();S.ctasks.splice(i,1);render()}
 function carForm(c){c=c||{size:'Sedan',eyes:'off'};
+  if(S.ctFor!==S.edit){S.ctFor=S.edit;S.ctasks=JSON.parse(JSON.stringify(c.tasks||[]));S.cstash=null}
+  if(S.cstash)c=Object.assign({},c,S.cstash);
   return `<div class="card"><h3>${c.id?'Edit car':'Add a car'}</h3>
   ${FIELDS.map(f=>`<label>${f[1]}</label><input id="c_${f[0]}" value="${esc(c[f[0]])}" placeholder="${f[2]}">`).join('')}
   <div class="two"><div><label>Size</label><select id="c_size"><option ${c.size==='Sedan'?'selected':''}>Sedan</option><option ${c.size==='SUV'?'selected':''}>SUV</option></select><div class="sub">Sedan or compact $20. SUV, truck or 3-row $30.</div></div>
   <div><label>Eyes &amp; Ears check (+$5)</label><select id="c_eyes">${Object.keys(EYES).map(k=>`<option value="${k}" ${c.eyes===k?'selected':''}>${EYES[k]}</option>`).join('')}</select></div></div>
   <label>Special instructions</label><textarea id="c_instructions" rows="3" placeholder="e.g. Park nose-in. Leave the sunshade up.">${esc(c.instructions)}</textarea>
-  <div class="row" style="margin-top:14px"><button class="btn grow" onclick="saveCar()">Save car</button><button class="btn ghost" onclick="S.edit=null;render()">Cancel</button></div></div>`}
+  <label>Extra tasks for this car</label><div class="sub">Anything beyond the standard turn, like checking tread or wiping door seals. The minutes are added to each booking when the task is due.</div>
+  ${(S.ctasks||[]).map((t,i)=>`<div style="border:1px solid var(--line);border-radius:10px;padding:8px;margin-top:8px"><input id="ct_l${i}" value="${esc(t.label)}" placeholder="e.g. Check tire tread"><div class="two" style="margin-top:6px"><div><label>Minutes</label><input id="ct_m${i}" inputmode="numeric" value="${t.mins||''}"></div><div><label>How often</label><select id="ct_f${i}">${Object.keys(FREQ).map(k=>`<option value="${k}" ${(t.freq||'every')===k?'selected':''}>${FREQ[k]}</option>`).join('')}</select></div></div><label>Supplies</label><select id="ct_s${i}"><option value="" ${!t.supply?'selected':''}>None needed</option><option value="chance" ${t.supply==='chance'?'selected':''}>Chance brings them</option><option value="host" ${t.supply==='host'?'selected':''}>I leave them in the car</option></select><button class="btn ghost sm" style="margin-top:6px" onclick="ctRm(${i})">Remove task</button></div>`).join('')}
+  <button class="btn ghost full" style="margin-top:8px" onclick="ctAdd()">+ Add a task</button>
+  <div class="row" style="margin-top:14px"><button class="btn grow" onclick="saveCar()">Save car</button><button class="btn ghost" onclick="S.edit=null;S.cstash=null;S.ctFor=null;render()">Cancel</button></div></div>`}
 function carCard(c,adm){
   return `<div class="card"><div class="row"><div class="grow"><h3>${esc(c.name)}</h3><div class="sub">${esc(c.plate||'No plate yet')} · ${esc(c.size)}</div></div><span class="pill">Eyes &amp; Ears: ${EYES[c.eyes]}</span></div>
   <div style="margin-top:8px">${[['Parked at',c.addr],['Spot',c.spot],['Lockbox / gate',c.lockbox],['GPS tracker',c.gps],['Instructions',c.instructions]].filter(x=>x[1]).map(x=>`<div class="kv"><span>${x[0]}</span><span style="text-align:right">${esc(x[1])}</span></div>`).join('')}</div>
+  ${(c.tasks||[]).length?`<div style="margin-top:8px" class="sub"><b style="color:var(--ink)">Extra tasks</b>${c.tasks.map(t=>`<div class="kv"><span>${esc(t.label)}</span><span>${t.mins} min · ${FREQ[t.freq||'every']}</span></div>`).join('')}</div>`:''}
   ${dmgBox(c)}
   ${adm?`<div class="row" style="margin-top:10px"><button class="btn ghost sm" onclick="S.edit='${c.id}';S.editHost=null;render()">Edit</button></div>`:(S.del===c.id?`<div class="row" style="margin-top:10px"><span class="sub grow">Remove this car?</span><button class="btn sm" onclick="delCar('${c.id}')">Yes, remove</button><button class="btn ghost sm" onclick="S.del=null;render()">No</button></div>`:`<div class="row" style="margin-top:10px"><button class="btn sm" onclick="bfInit('${c.id}');S.view='book';render()">Book a turn</button><button class="btn ghost sm" onclick="bfAsap('${c.id}')">Car is back: turn ASAP</button><button class="btn ghost sm" onclick="S.edit='${c.id}';render()">Edit</button><button class="btn ghost sm" onclick="S.del='${c.id}';render()">Remove</button></div>`)}</div>`}
 
 /* ---------- host: book a turn ---------- */
 function bfInit(carId,editId){
   const days=nextOpenDays(14),eb=editId&&S.bk.find(x=>x.id===editId);
-  S.bf=eb?{car:eb.car_id,day:eb.day,early:eb.earliest,pick:eb.deadline,editId,fit:null,alts:[],busy:false}:{car:carId||(S.cars[0]&&S.cars[0].id)||'',day:days[0]||'',early:S.set.start_min,pick:Math.min(S.set.start_min+240,S.set.end_min),fit:null,alts:[],busy:false,done:null};
-  if(S.bf.car&&S.bf.day)bfFit();
+  const it=eb?{car:eb.car_id,early:eb.earliest,pick:eb.deadline,fuel:eb.fuel||'unsure',heads:(eb.heads_up||[]).slice(),note:eb.notes||''}:{car:carId||(S.cars[0]&&S.cars[0].id)||'',early:S.set.start_min,pick:Math.min(S.set.start_min+240,S.set.end_min),fuel:'unsure',heads:[],note:''};
+  S.bf={day:eb?eb.day:(days[0]||''),items:[it],step:1,editId:editId||null,fit:null,alts:[],busy:false,due:{},slots:[]};
+  S.bf.items.forEach(x=>loadDue(x.car));
+  bfFit();
 }
-function bfChange(){const b=S.bf;b.car=v('b_car');b.day=v('b_day');b.early=+v('b_early');b.pick=+v('b_pick');b.fit=null;b.alts=[];render();bfFit()}
+async function loadDue(carId){if(!carId)return;const r=await sb.rpc('due_tasks',{p_car:carId});if(S.bf)S.bf.due[carId]=r.error?[]:(r.data||[]);bfFit()}
+const dueOf=id=>(S.bf&&S.bf.due&&S.bf.due[id])||[];
+const dueMins=id=>dueOf(id).reduce((a,t)=>a+(+t.mins||0),0);
+const itMins=it=>{const c=S.cars.find(x=>x.id===it.car);return c?turnMins(c)+dueMins(c.id):0};
+function bfChange(){const b=S.bf;b.day=v('b_day');b.items.forEach((it,i)=>{if($('b_car'+i)){const nc=v('b_car'+i);if(nc!==it.car){it.car=nc;loadDue(nc)}it.early=+v('b_early'+i);it.pick=+v('b_pick'+i)}});b.fit=null;b.alts=[];b.step=1;render();bfFit()}
 function bfSet(day){S.bf.day=day;S.bf.fit=null;S.bf.alts=[];render();bfFit()}
+function bfTime(i,t){const it=S.bf.items[i],m=itMins(it);it.early=t;if(it.pick<t+m)it.pick=Math.min(S.set.end_min+240,t+m+60);S.bf.fit=null;render();bfFit()}
+function bfPickAt(i,t){S.bf.items[i].pick=t;S.bf.fit=null;render();bfFit()}
+function bfAdd(){const b=S.bf,used=b.items.map(x=>x.car),c=S.cars.find(x=>!used.includes(x.id));if(!c)return;b.items.push({car:c.id,early:S.set.start_min,pick:Math.min(S.set.start_min+240,S.set.end_min),fuel:'unsure',heads:[],note:''});loadDue(c.id);b.fit=null;render();bfFit()}
+function bfRemove(i){S.bf.items.splice(i,1);S.bf.fit=null;render();bfFit()}
+function bfHead(i,k,on){const h=S.bf.items[i].heads;const x=h.indexOf(k);if(on&&x<0)h.push(k);if(!on&&x>=0)h.splice(x,1)}
 const getSlotsX=async d=>{const a=await getSlots(d);return S.bf&&S.bf.editId?a.filter(x=>x.id!==S.bf.editId):a};
+function bfCheckAll(slots,day,items){
+  let ex=slots.slice();const t0=dayStartT(day),res=[];
+  items.forEach((it,i)=>{const c=S.cars.find(x=>x.id===it.car);const nb={id:'new',loc:c.loc,mins:itMins(it),earliest:it.early,deadline:it.pick};res.push(fitCheck(ex,nb,t0));ex=ex.concat([Object.assign({},nb,{id:'prev'+i})])});
+  const rank={green:0,amber:1,red:2},level=res.reduce((a,r)=>rank[r.level]>rank[a]?r.level:a,'green');
+  return {items:res,level}}
 async function bfFit(){
-  const b=S.bf;if(!b.car||!b.day)return;
-  const c=S.cars.find(x=>x.id===b.car);if(!c)return;
-  const key=b.car+b.day+b.early+b.pick;
-  const mins=turnMins(c);
-  if(b.pick<b.early+mins){b.fit={error:'The guest pick-up needs to be at least '+mins+' minutes after the earliest start. This car takes about '+mins+' minutes.'};render();return}
-  if(b.early<S.set.start_min||b.pick>S.set.end_min+240){b.fit={error:'Chance works '+fmt(S.set.start_min)+' to '+fmt(S.set.end_min)+'.'};render();return}
-  const slots=await getSlotsX(b.day);
-  if(key!==b.car+b.day+b.early+b.pick)return;
-  const nb={id:'new',loc:c.loc,mins,earliest:b.early,deadline:b.pick};
-  b.fit=fitCheck(slots,nb,dayStartT(b.day));
-  b.fit.mins=mins;
+  const b=S.bf;if(!b||!b.day||!b.items.length)return;
+  const key=JSON.stringify([b.day,b.items.map(i=>[i.car,i.early,i.pick,dueMins(i.car)])]);b.key=key;
+  for(const it of b.items){const c=S.cars.find(x=>x.id===it.car);if(!c)return;const m=itMins(it);
+    if(it.pick<it.early+m){b.fit={error:c.name+': the guest pick-up needs to be at least '+m+' minutes after the earliest start. This car takes about '+m+' minutes.'};render();return}
+    if(it.early<S.set.start_min||it.pick>S.set.end_min+240){b.fit={error:'Chance works '+fmt(S.set.start_min)+' to '+fmt(S.set.end_min)+'.'};render();return}}
+  const slots=await getSlotsX(b.day);if(b.key!==key)return;
+  b.slots=slots;b.fit=bfCheckAll(slots,b.day,b.items);
+  b.chips=[];b.sugg=[];
+  if(slots.length<=5&&!b.fit.error)b.items.forEach((it,i)=>{
+    const c=S.cars.find(x=>x.id===it.car),m=itMins(it),others=b.items.filter((_,k)=>k<i).map((o,k)=>{const oc=S.cars.find(x=>x.id===o.car);return {id:'prev'+k,loc:oc.loc,mins:itMins(o),earliest:o.early,deadline:o.pick}}),ex=slots.concat(others),t0=dayStartT(b.day);
+    const chips=[];for(let t=Math.max(S.set.start_min,dayStartT(b.day));t<=S.set.end_min-m;t+=30){const pk=Math.max(it.pick,t+m);const f=fitCheck(ex,{id:'new',loc:c.loc,mins:m,earliest:t,deadline:pk},t0);chips.push({t,level:f.level})}
+    b.chips[i]=chips;
+    for(let p=it.early+m;p<=S.set.end_min+240;p+=15){const f=fitCheck(ex,{id:'new',loc:c.loc,mins:m,earliest:it.early,deadline:p},t0);if(f.level!=='red'){b.sugg[i]=p;break}}});
   if(b.fit.level==='red'){
     b.alts=[];
-    for(const d of nextOpenDays(14)){if(d===b.day)continue;const s=await getSlotsX(d);const f=fitCheck(s,nb,dayStartT(d));if(f.level!=='red')b.alts.push({day:d,st:f.mine.st,en:f.mine.en});if(b.alts.length>=5)break}
+    for(const d of nextOpenDays(14)){if(d===b.day)continue;const s2=await getSlotsX(d);const f=bfCheckAll(s2,d,b.items);if(f.level!=='red')b.alts.push({day:d,st:f.items[0].mine.st});if(b.alts.length>=5)break}
   }
   render();
 }
+async function bfReview(){const b=S.bf;if(!b.fit||b.fit.error||b.fit.level==='red')return;b.step=2;render();window.scrollTo(0,0)}
 async function bfSubmit(){
   const b=S.bf,f=b.fit;if(!f||f.level==='red'||f.error)return;
   b.busy=true;render();
-  const slots=await getSlotsX(b.day),c=S.cars.find(x=>x.id===b.car);
-  const re=fitCheck(slots,{id:'new',loc:c.loc,mins:turnMins(c),earliest:b.early,deadline:b.pick},dayStartT(b.day));
-  if(re.level==='red'){b.busy=false;b.fit=re;render();return say('Someone else just booked that time. Pick one of the open days below.',1)}
-  const r=b.editId?await sb.from('bookings').update({day:b.day,earliest:b.early,deadline:b.pick}).eq('id',b.editId):await sb.from('bookings').insert({car_id:b.car,day:b.day,earliest:b.early,deadline:b.pick});
+  const slots=await getSlotsX(b.day),re=bfCheckAll(slots,b.day,b.items);
+  if(re.level==='red'){b.busy=false;b.fit=re;b.step=1;render();return say('Someone else just booked that time. Pick one of the open days below.',1)}
+  const rows=b.items.map(it=>({car_id:it.car,day:b.day,earliest:it.early,deadline:it.pick,fuel:it.fuel,heads_up:it.heads,notes:(it.note||'').trim()||null}));
+  const r=b.editId?await sb.from('bookings').update({day:b.day,earliest:rows[0].earliest,deadline:rows[0].deadline,fuel:rows[0].fuel,heads_up:rows[0].heads_up,notes:rows[0].notes}).eq('id',b.editId):await sb.from('bookings').insert(rows);
   b.busy=false;
-  if(r.error)return say(r.error.message,1);
-  await loadMyBookings(true);S.view='bookings';say(b.editId?'Changed. Chance’s schedule updated, and he sees the new times.':'Booked. Chance will see it on his board.');
+  if(r.error){b.step=1;return say(r.error.message,1)}
+  await loadMyBookings(true);S.view='bookings';say(b.editId?'Changed. Chance’s schedule updated, and he sees the new times.':(rows.length>1?'Booked '+rows.length+' cars. Chance will see them on his board.':'Booked. Chance will see it on his board.'));
 }
 const timeOpts=(sel,from,to)=>{let o='';for(let m=from;m<=to;m+=15)o+=`<option value="${m}" ${sel===m?'selected':''}>${fmt(m)}</option>`;return o};
+const FUELS=[['unsure','Not sure'],['full','Full'],['3q','3/4'],['half','1/2'],['1q','1/4'],['empty','Near empty']];
+const HEADS=[['smoke','Smoke or strong odor'],['pets','Pets rode in it'],['mess','Heavy mess or stains likely'],['seats','Child seats left in'],['damage','Damage to report']];
+const priceFor=c=>baseFor(c.size)+(c.eyes&&c.eyes!=='off'?PRICES.eyes:0);
+function breakdown(it){
+  const c=S.cars.find(x=>x.id===it.car);if(!c)return '';
+  const due=dueOf(c.id),base=effBase(c.size),eyes=c.eyes&&c.eyes!=='off';
+  return `<div class="card" style="background:#121214"><b>What you get and what it costs</b>
+  <div class="kv"><span style="color:var(--ink)">Standard turn: wash, vacuum, wipe surfaces, trash, fuel check</span><span>${base} min</span></div>
+  ${eyes?`<div class="kv"><span style="color:var(--ink)">Eyes &amp; Ears check (includes tire pressure)</span><span>5 min</span></div>`:''}
+  ${due.map(t=>`<div class="kv"><span style="color:var(--ink)">${esc(t.label)} <span class="sub">(your task, ${({every:'every turn',once:'next turn only',weekly:'weekly',monthly:'monthly'})[t.freq||'every']})</span></span><span>${t.mins} min</span></div>`).join('')}
+  <div class="kv" style="border-top:1px solid var(--line);margin-top:4px;padding-top:4px"><b>Work time</b><b>${itMins(it)} min</b></div>
+  <div class="kv"><span style="color:var(--ink)">Standard turn</span><span>${money(baseFor(c.size))}</span></div>${eyes?`<div class="kv"><span style="color:var(--ink)">Eyes &amp; Ears</span><span>${money(PRICES.eyes)}</span></div>`:''}
+  <div class="kv"><b>Estimated price</b><b>${money(priceFor(c))}</b></div>
+  <div class="sub" style="margin-top:6px">Extras are billed only if needed and are always on your report: severe mess ${money(PRICES.sev)} (bodily fluids ${money(PRICES.sevfl)}), 30-minute ozone odor reset ${money(PRICES.odor)}. Chance’s drive time isn’t billed.</div></div>`}
+function dayBar(){
+  const b=S.bf,f=b.fit;if(!f||f.error||!f.items||!f.items.length)return '';
+  const P=f.items[f.items.length-1].P1,lo=Math.min(S.set.start_min,...P.map(p=>p.st)),hi=Math.max(S.set.end_min,...P.map(p=>p.en)),span=hi-lo||1;
+  const pos=m=>((m-lo)/span*100).toFixed(2)+'%';
+  const mine=p=>p.b.id==='new'||String(p.b.id).startsWith('prev');
+  const ticks=[];for(let m=Math.ceil(lo/120)*120;m<=hi;m+=120)ticks.push(m);
+  return `<div class="card"><b>Chance’s day on ${dlab(b.day)}</b><div class="tl" style="margin-top:8px">${P.map(p=>`<b style="left:${pos(p.st)};width:calc(${pos(p.en)} - ${pos(p.st)});background:${mine(p)?(p.late>0?'#b02a2a':'#1f8a45'):'#3a3a42'}">${mine(p)?'You':'Booked'}</b>`).join('')}</div>
+  <div class="tlt">${ticks.map(m=>`<span style="left:${pos(m)}">${fmt(m)}</span>`).join('')}</div><div class="sub" style="margin-top:20px"><span style="color:#5ad17a">Green</span> is your turn. <span>Gray</span> is other jobs. Chance drives between them.</div></div>`}
+function itemCard(it,i){
+  const b=S.bf,c=S.cars.find(x=>x.id===it.car)||{},fr=b.fit&&b.fit.items&&b.fit.items[i],ch=b.chips&&b.chips[i],sg=b.sugg&&b.sugg[i];
+  const used=b.items.map(x=>x.car);
+  return `<div class="card"><div class="row"><h3 class="grow">${b.items.length>1?'Car '+(i+1):'Your car'}</h3>${b.items.length>1&&!b.editId?`<button class="btn ghost sm" onclick="bfRemove(${i})">Remove</button>`:''}</div>
+  <label>Which car</label><select id="b_car${i}" onchange="bfChange()" ${b.editId?'disabled':''}>${S.cars.filter(x=>x.id===it.car||!used.includes(x.id)).map(x=>`<option value="${x.id}" ${it.car===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
+  <div class="two"><div><label>Car is ready / back at</label><select id="b_early${i}" onchange="bfChange()">${timeOpts(it.early,S.set.start_min,S.set.end_min-30)}</select></div>
+  <div><label>Guest picks it up at</label><select id="b_pick${i}" onchange="bfChange()">${timeOpts(it.pick,S.set.start_min+30,S.set.end_min+240)}</select></div></div>
+  ${ch&&ch.length?`<div class="sub" style="margin-top:8px">Tap a ready time. <span style="color:#5ad17a">Green</span> fits easily, <span style="color:#f0b429">amber</span> pushes other stops, red is full.</div><div class="chips">${ch.map(x=>`<button class="chip c${x.level[0]}" ${x.level==='red'?'disabled':''} onclick="bfTime(${i},${x.t})">${fmt(x.t)}</button>`).join('')}</div>`:''}
+  ${sg&&sg>it.pick?`<div class="sub" style="color:var(--ink);margin-top:8px">With that ready time, the earliest pick-up Chance can promise is <b>${fmt(sg)}</b>. <button class="link" onclick="bfPickAt(${i},${sg})">Use it</button></div>`:''}
+  ${fr&&fr.level==='red'&&!(b.fit&&b.fit.error)?`<div class="sub late" style="margin-top:8px">This one doesn’t fit at those times.</div>`:''}
+  <div class="two"><div><label>Fuel level now</label><select onchange="S.bf.items[${i}].fuel=this.value">${FUELS.map(x=>`<option value="${x[0]}" ${it.fuel===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></div><div></div></div>
+  <label>Heads-up for Chance</label>${HEADS.map(h=>`<label class="chk"><input type="checkbox" ${it.heads.includes(h[0])?'checked':''} onchange="bfHead(${i},'${h[0]}',this.checked)"> ${h[1]}</label>`).join('')}
+  <label>Notes for this turn only</label><textarea rows="2" placeholder="e.g. Guest left a bag in the trunk, set it aside" onchange="S.bf.items[${i}].note=this.value">${esc(it.note)}</textarea></div>
+  ${c.id?breakdown(it):''}`}
+function reviewView(){
+  const b=S.bf,f=b.fit;
+  const tot=b.items.reduce((a,it)=>a+priceFor(S.cars.find(x=>x.id===it.car)||{}),0);
+  return `<h2>Review and confirm</h2><div class="card"><div class="kv"><span>Day</span><b>${dlab(b.day)}</b></div>${b.items.map((it,i)=>{const c=S.cars.find(x=>x.id===it.car),m=f.items[i].mine,fl=FUELS.find(x=>x[0]===it.fuel);
+    return `<div style="border-top:1px solid var(--line);margin-top:8px;padding-top:8px"><b>${esc(c.name)}</b>
+    <div class="kv"><span>Ready from</span><span>${fmt(it.early)}</span></div><div class="kv"><span>Guest pick-up</span><span>${fmt(it.pick)}</span></div>
+    <div class="kv"><span>Chance expects to start</span><span>${fmt(m.st)}</span></div><div class="kv"><span>Expected done</span><span>${fmt(m.en)} (${m.spare} min before pick-up)</span></div>
+    <div class="kv"><span>Work time</span><span>${itMins(it)} min</span></div><div class="kv"><span>Estimated price</span><span>${money(priceFor(c))}</span></div>
+    <div class="kv"><span>Fuel now</span><span>${fl?fl[1]:'Not sure'}</span></div>${it.heads.length?`<div class="kv"><span>Heads-up</span><span style="text-align:right">${it.heads.map(k=>(HEADS.find(h=>h[0]===k)||[0,k])[1]).join(', ')}</span></div>`:''}${it.note?`<div class="kv"><span>Notes</span><span style="text-align:right">${esc(it.note)}</span></div>`:''}</div>`}).join('')}
+  <div class="kv" style="border-top:1px solid var(--line);margin-top:8px;padding-top:8px"><b>Estimated total</b><b>${money(tot)}</b></div></div>
+  <div class="card"><div class="sub" style="color:var(--ink)">Free to change or cancel any time before Chance starts. Extras are billed only if needed and are always on your report with photos. You’ll get an alert when Chance is on the way, when he starts, and when the report is ready.${f.level==='amber'?' <b>Heads-up:</b> this pushes another stop a little later, but every guest still gets their car in time.':''}</div></div>
+  <div class="btns"><button class="btn ghost" onclick="S.bf.step=1;render()">Back</button><button class="btn grow" ${b.busy?'disabled style="opacity:.5"':''} onclick="bfSubmit()">${b.busy?'Saving…':b.editId?'Confirm changes':'Confirm booking'}</button></div>`}
 function bookView(){
   const b=S.bf;
   if(!S.cars.length)return `<h2>Book a turn</h2><div class="card sub">Add a car first, then book it here.</div><button class="btn full" onclick="nav('cars')">Go to my cars</button>`;
+  if(b.step===2&&b.fit&&!b.fit.error)return reviewView();
   const days=nextOpenDays(14),f=b.fit;
   let panel='<div class="sub" style="margin-top:12px">Checking Chance’s schedule…</div>';
   if(f&&f.error)panel=`<div class="card warn"><b class="late">That won’t work</b><div class="sub" style="color:var(--ink)">${esc(f.error)}</div></div>`;
   else if(f&&f.level==='red'){
-    panel=`<div class="card warn"><b class="late">That time is full</b><div class="sub" style="color:var(--ink);margin-top:4px">Chance can’t get this car ready by ${fmt(b.pick)} on ${dlab(b.day)} without missing a guest pick-up. Pick one of these open days instead:</div>
-    <div class="chips">${b.alts.map(a=>`<button class="chip" onclick="bfSet('${a.day}')">${dlab(a.day)}</button>`).join('')||'<span class="sub">No open days in the next two weeks fit. Try a later pick-up time.</span>'}</div></div>`}
+    panel=`<div class="card warn"><b class="late">That time is full</b><div class="sub" style="color:var(--ink);margin-top:4px">Chance can’t get ${b.items.length>1?'all of these':'this car'} ready by the pick-up time${b.items.length>1?'s':''} on ${dlab(b.day)} without missing a guest pick-up. Pick one of these open days instead, or change the times above:</div>
+    <div class="chips">${b.alts.map(a=>`<button class="chip" onclick="bfSet('${a.day}')">${dlab(a.day)}</button>`).join('')||'<span class="sub">No open days in the next two weeks fit. Try a later pick-up time, or send Chance a Special request.</span>'}</div></div>`}
   else if(f){
-    panel=`<div class="card okc"><b class="good">This fits</b><div class="sub" style="color:var(--ink);margin-top:4px">Chance expects to start around <b>${fmt(f.mine.st)}</b> and finish by <b>${fmt(f.mine.en)}</b>, ${f.mine.spare} minutes before your ${fmt(b.pick)} guest pick-up. The work takes about ${f.mins} minutes.</div></div>`}
-  return `<h2>${b.editId?'Change this turn':'Book a turn'}</h2><div class="card">
-  <label>Which car</label><select id="b_car" onchange="bfChange()" ${b.editId?'disabled':''}>${S.cars.map(c=>`<option value="${c.id}" ${b.car===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
-  <label>Day</label><select id="b_day" onchange="bfChange()">${days.map(d=>`<option value="${d}" ${b.day===d?'selected':''}>${dlab(d)}</option>`).join('')}</select>
-  <div class="two"><div><label>Car is ready / back at</label><select id="b_early" onchange="bfChange()">${timeOpts(b.early,S.set.start_min,S.set.end_min-30)}</select></div>
-  <div><label>Guest picks it up at</label><select id="b_pick" onchange="bfChange()">${timeOpts(b.pick,S.set.start_min+30,S.set.end_min+240)}</select></div></div>
-  <div class="sub" style="margin-top:6px">“Ready / back at” is the earliest Chance can start. He plans the day so it’s done before the guest pick-up.</div></div>
-  ${panel}
-  <button class="btn full" ${f&&f.level!=='red'&&!f.error&&!b.busy?'':'disabled style="opacity:.4"'} onclick="bfSubmit()">${b.busy?'Saving…':b.editId?'Save changes':'Book this turn'}</button>`}
+    panel=`<div class="card ${f.level==='green'?'okc':'warn'}"><b class="${f.level==='green'?'good':'late'}">${f.level==='green'?'This fits':'This fits, but pushes another stop later'}</b><div class="sub" style="color:var(--ink);margin-top:4px">${f.items.map((r,i)=>{const c=S.cars.find(x=>x.id===b.items[i].car);return esc(c.name)+': Chance expects to start around <b>'+fmt(r.mine.st)+'</b> and finish by <b>'+fmt(r.mine.en)+'</b>, '+r.mine.spare+' minutes before the '+fmt(b.items[i].pick)+' pick-up.'}).join('<br>')}</div></div>`}
+  const ok=f&&f.level!=='red'&&!f.error&&!b.busy;
+  return `<h2>${b.editId?'Change this turn':'Book a turn'}</h2><div class="card"><label>Day</label><select id="b_day" onchange="bfChange()">${days.map(d=>`<option value="${d}" ${b.day===d?'selected':''}>${dlab(d)}</option>`).join('')}</select><div class="sub" style="margin-top:6px">“Ready / back at” is the earliest Chance can start. He plans the day so it’s done before the guest pick-up.</div></div>
+  ${b.items.map(itemCard).join('')}
+  ${!b.editId&&S.cars.length>b.items.length?`<button class="btn ghost full" style="margin-bottom:10px" onclick="bfAdd()">+ Add another car for the same day</button>`:''}
+  ${dayBar()}${panel}
+  <button class="btn full" ${ok?'':'disabled style="opacity:.4"'} onclick="bfReview()">Review booking</button>`}
 function myBookingsView(){
   const offs=offerCards();
   const rows=S.bk.map(b=>{const e=S.estimates[b.id];
-    return `<div class="card"><div class="row"><div class="grow"><h3>${esc(b.cars.name)}</h3><div class="sub">${dlab(b.day)} · ready ${fmt(b.earliest)} · pick-up ${fmt(b.deadline)}</div></div></div>
+    const stp=[['Booked',1],['On the way',!!b.en_route_at||b.status==='working'],['Working',b.status==='working'],['Done',0]],cur=b.status==='working'?2:b.en_route_at?1:0;
+    return `<div class="card"><div class="row"><div class="grow"><h3>${esc(b.cars.name)}</h3><div class="sub">${dlab(b.day)} · ready ${fmt(b.earliest)} · pick-up ${fmt(b.deadline)}</div></div></div><div class="steps">${stp.map((x,k)=>`<span class="${k<=cur?'on':''} ${k===cur?'now':''}">${x[0]}</span>`).join('')}</div>
     ${e?`<div class="sub" style="color:var(--ink);margin-top:6px">Chance expects to start about <b>${fmt(e.st)}</b> and finish by <b>${fmt(e.en)}</b>${e.late>0?`. <span class="late">That’s ${e.late} min after your pick-up, so Chance will contact you.</span>`:'.'}</div>`:''}
-    ${S.cancel===b.id?`<div class="row" style="margin-top:10px"><span class="sub grow">Cancel this turn? Free before Chance starts.</span><button class="btn sm" onclick="cancelBooking('${b.id}')">Yes, cancel</button><button class="btn ghost sm" onclick="S.cancel=null;render()">No</button></div>`:`<div class="row" style="margin-top:10px"><button class="btn ghost sm" onclick="bfInit(null,'${b.id}');S.view='book';S.msg=S.err=null;render();bfFit()">Change day or times</button><button class="btn ghost sm" onclick="S.cancel='${b.id}';render()">Cancel</button></div>`}</div>`}).join('');
+    ${b.status==='working'?'<div class="sub" style="color:var(--ink);margin-top:8px">Chance is working on it now. Changes and cancelling are closed once he starts.</div>':S.cancel===b.id?`<div class="row" style="margin-top:10px"><span class="sub grow">Cancel this turn? Free before Chance starts.</span><button class="btn sm" onclick="cancelBooking('${b.id}')">Yes, cancel</button><button class="btn ghost sm" onclick="S.cancel=null;render()">No</button></div>`:`<div class="row" style="margin-top:10px"><button class="btn ghost sm" onclick="bfInit(null,'${b.id}');S.view='book';S.msg=S.err=null;render();bfFit()">Change day or times</button><button class="btn ghost sm" onclick="S.cancel='${b.id}';render()">Cancel</button></div>`}</div>`}).join('');
   const past=S.turns.filter(t=>t.status!=='working');
   return `${offs}<h2>Your upcoming turns</h2>${rows||'<div class="card sub">Nothing booked yet.</div>'}<button class="btn full" onclick="nav('book')">+ Book a turn</button><h2>Recent turns and reports</h2>${S.turns.map(turnCard).join('')||'<div class="card sub">Finished turns show up here with the report.</div>'}`}
 async function cancelBooking(id){
@@ -344,6 +427,7 @@ async function cancelBooking(id){
 const mapsNav=a=>'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+encodeURIComponent(a);
 function routeUrl(P){const a=[];P.forEach(p=>{const ad=p.b.cars.addr;if(ad&&a[a.length-1]!==ad)a.push(ad);if(p.b.shop&&p.b.shop.shop_addr)a.push(p.b.shop.shop_addr)});if(!a.length)return '';
   return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+encodeURIComponent(a[a.length-1])+(a.length>1?'&waypoints='+a.slice(0,-1).slice(0,8).map(encodeURIComponent).join('|'):'')}
+async function enRoute(id){const r=await sb.rpc('booking_en_route',{p_id:id});if(r.error)return say(r.error.message,1);await loadBoard(true);say('Host told you’re on the way.')}
 function shopStop(p,i,prev){
   const r=p.b.shop,leave=r.time_min-S.set.drive_min;
   return `<div class="card ${p.late>0?'warn':''}"><div class="row"><span class="num">${i+1}</span><div class="grow"><h3>Shop run: ${esc(r.service)} · ${esc((r.cars||{}).name||'')}</h3><div class="sub">${esc((r.profiles||{}).name||'Host')}${(r.profiles||{}).phone?' · '+esc(r.profiles.phone):''}</div></div><b>${fmt(p.st)}</b></div>
@@ -377,8 +461,9 @@ function boardView(){
     <div class="kv" style="border-top:1px solid var(--line);margin-top:3px;padding-top:3px"><b>Total work</b><b>${p.b.mins} min</b></div>
     <div class="sub" style="color:var(--ink);margin-top:4px"><b>Timing:</b> ${fmt(p.st)} to ${fmt(p.en)}. Guest picks it up at ${fmt(p.b.deadline)}, ${p.late>0?`<span class="late">${p.late} min too late</span>`:`${p.spare} min to spare`}.</div>
     <div class="kv" style="margin-top:6px"><span>Parked at</span><span style="text-align:right">${esc(c.addr||'No address')}${c.spot?', '+esc(c.spot):''}</span></div>
+    ${(()=>{const r=p.b.raw||{},hd=(r.heads_up||[]).map(k=>(HEADS.find(h=>h[0]===k)||[0,k])[1]);return (r.fuel&&r.fuel!=='unsure'?`<div class="kv"><span>Fuel level now</span><span>${(FUELS.find(x=>x[0]===r.fuel)||[0,r.fuel])[1]}</span></div>`:'')+(hd.length?`<div class="kv"><span>Heads-up from host</span><span style="text-align:right;color:#f0b429">${hd.join(', ')}</span></div>`:'')+(r.notes?`<div class="kv"><span>Host’s note</span><span style="text-align:right">${esc(r.notes)}</span></div>`:'')})()}
     ${c.lockbox?`<div class="kv"><span>Lockbox / gate</span><span>${esc(c.lockbox)}</span></div>`:''}${c.instructions?`<div class="kv"><span>Instructions</span><span style="text-align:right">${esc(c.instructions)}</span></div>`:''}
-    <div class="row" style="margin-top:10px;flex-wrap:wrap">${S.day===todayS()&&!S.active?`<button class="btn sm" onclick="startTurn('${p.b.id}')">Start timer</button>`:''}<button class="btn ghost sm" onclick="S.firstId=S.firstId==='${p.b.id}'?null:'${p.b.id}';render()">${S.firstId===p.b.id?'Undo: do this first':'Do this one first'}</button><button class="btn ghost sm" onclick="S.offer='${p.b.id}';render();window.scrollTo(0,0)">Offer another time</button>${c.addr?`<a class="btn ghost sm" href="${mapsNav(c.addr)}" target="_blank" rel="noopener" style="text-decoration:none">Navigate</a>`:''}${S.cancel===p.b.id?`<span class="sub grow">Cancel it?</span><button class="btn sm" onclick="cancelBooking('${p.b.id}')">Yes</button><button class="btn ghost sm" onclick="S.cancel=null;render()">No</button>`:`<button class="btn ghost sm" onclick="S.cancel='${p.b.id}';render()">Cancel</button>`}</div></div>`}).join('')||`<div class="card sub">${isOpen(S.day)?'Nothing booked for this day yet.':'Closed this day.'}</div>`;
+    <div class="row" style="margin-top:10px;flex-wrap:wrap">${S.day===todayS()&&!S.active?`${(p.b.raw||{}).en_route_at?`<span class="sub">On the way since ${fmtT(p.b.raw.en_route_at)}</span>`:`<button class="btn ghost sm" onclick="enRoute('${p.b.id}')">On my way</button>`}<button class="btn sm" onclick="startTurn('${p.b.id}')">Start timer</button>`:''}<button class="btn ghost sm" onclick="S.firstId=S.firstId==='${p.b.id}'?null:'${p.b.id}';render()">${S.firstId===p.b.id?'Undo: do this first':'Do this one first'}</button><button class="btn ghost sm" onclick="S.offer='${p.b.id}';render();window.scrollTo(0,0)">Offer another time</button>${c.addr?`<a class="btn ghost sm" href="${mapsNav(c.addr)}" target="_blank" rel="noopener" style="text-decoration:none">Navigate</a>`:''}${S.cancel===p.b.id?`<span class="sub grow">Cancel it?</span><button class="btn sm" onclick="cancelBooking('${p.b.id}')">Yes</button><button class="btn ghost sm" onclick="S.cancel=null;render()">No</button>`:`<button class="btn ghost sm" onclick="S.cancel='${p.b.id}';render()">Cancel</button>`}</div></div>`}).join('')||`<div class="card sub">${isOpen(S.day)?'Nothing booked for this day yet.':'Closed this day.'}</div>`;
   return h+`<p class="sub">${S.mapsErr?esc(S.mapsErr)+' ':''}Drive times ${Object.keys(S.drv).length?'use live Google Maps estimates (with a safety cushion)':'are estimates ('+S.set.drive_min+' min between different locations, 0 in the same lot)'}, and are 0 in the same lot.</p>`}
 
 
@@ -457,6 +542,7 @@ function repSave(){
   const R=S.rep;R.flags=R.flags||{};R.tasks=R.tasks||{};
   FLG.forEach((f,i)=>{const e=$('r_f'+i);if(e)R.flags[i]=e.checked});
   STD.forEach((f,i)=>{const e=$('r_t'+i);if(e)R.tasks[i]=e.checked});
+  R.ctasks=R.ctasks||{};(S.dueAct||[]).forEach(t=>{const e=$('r_ct_'+t.id);if(e)R.ctasks[t.id]=e.checked});
   if($('r_eyes'))R.eyes=$('r_eyes').checked;if($('r_found'))R.found=$('r_found').checked;
   ['fuel','odo','gas','wash','paid','parked','notes','act'].forEach(k=>{const e=$('r_'+k);if(e)R[k]=e.value});
   (R.ex||[]).forEach((x,i)=>{const a=$('r_xl'+i),b=$('r_xp'+i);if(a)x.label=a.value;if(b)x.price=b.value});
@@ -485,7 +571,7 @@ function turnView(){
   <div id="repwrap" oninput="repSave()">
   <label class="chk"><input type="checkbox" id="r_found" ${R.found?'checked':''} onchange="repToggle()"> Couldn’t do it: car not found or no access (puts the turn on hold, no charge)</label>
   ${R.found?'':`<h2>1. Check-in: what did you see?</h2><div class="card">${FLG.map((f,i)=>`<label class="chk"><input type="checkbox" id="r_f${i}" ${R.flags[i]?'checked':''} onchange="repToggle()"> ${f[0]}</label>`).join('')}<div class="sub">Pick what you found. The price attaches automatically below. Your photos are the record. Flagging damage is only a courtesy, the host compares the before and after photos.</div></div>
-  <h2>2. Work done</h2><div class="card">${STD.map((x,i)=>`<label class="chk"><input type="checkbox" id="r_t${i}" ${R.tasks[i]?'checked':''} onchange="repToggle()"> ${x}</label>`).join('')}${c.eyes&&c.eyes!=='off'?`<label class="chk"><input type="checkbox" id="r_eyes" ${R.eyes?'checked':''} onchange="repToggle()"> <span><b>Eyes &amp; Ears check</b> (tire tread and pressure, wipers, washer fluid, warning lights) +$5</span></label>`:''}<button class="btn ghost sm" onclick="markAll()">Mark all done</button><div class="hint sub" style="margin-top:6px">Anything left unchecked shows to the host as “Not done”.</div></div>
+  <h2>2. Work done</h2><div class="card">${STD.map((x,i)=>`<label class="chk"><input type="checkbox" id="r_t${i}" ${R.tasks[i]?'checked':''} onchange="repToggle()"> ${x}</label>`).join('')}${(S.dueAct||[]).map(t=>`<label class="chk"><input type="checkbox" id="r_ct_${t.id}" ${(R.ctasks||{})[t.id]?'checked':''} onchange="repToggle()"> ${esc(t.label)} <span class="sub">(host’s task, ${t.mins} min${t.supply==='chance'?', you bring supplies':t.supply==='host'?', host leaves supplies':''})</span></label>`).join('')}${c.eyes&&c.eyes!=='off'?`<label class="chk"><input type="checkbox" id="r_eyes" ${R.eyes?'checked':''} onchange="repToggle()"> <span><b>Eyes &amp; Ears check</b> (tire tread and pressure, wipers, washer fluid, warning lights) +$5</span></label>`:''}<button class="btn ghost sm" onclick="markAll()">Mark all done</button><div class="hint sub" style="margin-top:6px">Anything left unchecked shows to the host as “Not done”.</div></div>
   <h2>3. Fuel and costs</h2><div class="card"><div class="two"><div><label>Fuel level</label><input id="r_fuel" value="${esc(R.fuel)}" placeholder="e.g. Full"></div><div><label>Odometer</label><input id="r_odo" value="${esc(R.odo)}" placeholder="e.g. 48,212"></div></div>
   <div class="two"><div><label>Gas $</label><input id="r_gas" inputmode="decimal" value="${esc(R.gas)}" placeholder="e.g. 38.50"></div><div><label>Wash $</label><input id="r_wash" inputmode="decimal" value="${esc(R.wash)}" placeholder="e.g. 14.00"></div></div>
   <label>Paid with</label><select id="r_paid" onchange="repSave()"><option value="host" ${R.paid!=='chance'?'selected':''}>Host’s card</option><option value="chance" ${R.paid==='chance'?'selected':''}>My card (host reimburses)</option></select>
@@ -502,15 +588,17 @@ async function postTurn(){
   if(!hold){const ph=S.photos[t.id]||[],nb=ph.filter(p=>p.tag==='before').length,na=ph.filter(p=>p.tag==='after').length;if((!nb||!na)&&!S.nopOk){S.nopOk=true;return say('Missing photos: '+(nb?'':'no BEFORE photos. ')+(na?'':'no AFTER photos. ')+'Your photos are the record. Add them, or tap the button again to post anyway.',1)}}
   const act=hold?Math.max(1,Math.round(elapsed(t)/60)):(+R.act||Math.max(1,Math.round(elapsed(t)/60)));
   const flags=hold?[]:FLG.filter((f,i)=>R.flags[i]).map(f=>f[0]);
-  const tasks=hold?[]:STD.map((x,i)=>({label:x,done:!!R.tasks[i]})).concat(c.eyes&&c.eyes!=='off'?[{label:'Eyes & Ears check',done:!!R.eyes}]:[]);
+  const tasks=hold?[]:STD.map((x,i)=>({label:x,done:!!R.tasks[i]})).concat(c.eyes&&c.eyes!=='off'?[{label:'Eyes & Ears check',done:!!R.eyes}]:[]).concat((S.dueAct||[]).map(x=>({label:x.label,done:!!(R.ctasks||{})[x.id]})));
+  const taskMins=hold?0:(S.dueAct||[]).filter(x=>(R.ctasks||{})[x.id]).reduce((a,x)=>a+(+x.mins||0),0);
   const charges=hold?[]:allCharges(R,c);
-  const base=Math.max(10,act-(R.eyes?5:0));
+  const base=Math.max(10,act-(R.eyes?5:0)-taskMins);
   const tl=(t.timeline||[]).concat([{t:new Date().toISOString(),label:hold?'Put on hold':'Report posted, timer stopped ('+act+' min)'}]);
   const row={status:hold?'hold':'done',finished_at:new Date().toISOString(),actual_mins:act,base_mins:hold?null:base,flags,tasks,charges,fuel:R.fuel||null,odo:R.odo||null,gas:R.gas?+R.gas:null,wash:R.wash?+R.wash:null,paid_with:R.paid||'host',parked_at:R.parked!==undefined?R.parked:(c.spot||null),notes:(R.notes||'').trim()||null,timeline:tl,keep:flags.length>0};
   const r=await sb.from('turns').update(row).eq('id',t.id);
   if(r.error)return say('Could not post: '+r.error.message,1);
   await sb.from('bookings').update({status:'done'}).eq('id',t.booking_id);
   if(!hold&&R.eyes&&c.eyes==='once')await sb.from('cars').update({eyes:'off'}).eq('id',t.car_id);
+  if(!hold){const gone=(S.dueAct||[]).filter(x=>x.freq==='once'&&(R.ctasks||{})[x.id]).map(x=>x.id);if(gone.length){const cc=S.cars.find(x=>x.id===t.car_id);if(cc)await sb.from('cars').update({tasks:(cc.tasks||[]).filter(x=>!gone.includes(x.id))}).eq('id',t.car_id)}}
   try{localStorage.removeItem('draft_'+t.id)}catch(e){}
   S.rep={};S.nopOk=false;await learn();await loadActive();await loadAll();S.view='today';S.day=t.day;await loadBoard(true);
   say(hold?'Put on hold. The host can see it.':'Posted. The host sees the report now. Your day below now starts from your real finish time.')}
@@ -726,8 +814,8 @@ async function addDmg(carId,hid){
 const dmgBox=c=>`<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><div class="sub"><b style="color:var(--ink)">Known damage</b> (so nobody is blamed for it later)</div>${(S.dmg||[]).filter(d=>d.car_id===c.id).map(d=>`<div class="kv"><span>${esc(d.note)}</span><span class="sub">${d.by_admin?'Chance':'Host'} · ${dlab(dstr(new Date(d.created_at)))}</span></div>${d.url?`<div class="thumbs"><div class="th"><img src="${d.url}" onclick="window.open('${d.url}','_blank')" alt="damage"></div></div>`:''}`).join('')||'<div class="sub">None logged.</div>'}<div class="row" style="margin-top:6px"><input id="dm_${c.id}" placeholder="e.g. Scratch on rear bumper"><button class="btn ghost sm" onclick="addDmg('${c.id}','${c.host_id}')">Log</button></div><input id="dp_${c.id}" type="file" accept="image/*" style="margin-top:6px"></div>`;
 async function bfAsap(carId){
   if(!isOpen(todayS()))return say('Today is not a working day. Pick the next open day in Book a turn.',1);
-  bfInit(carId);const c=S.cars.find(x=>x.id===carId)||{};
-  S.bf.day=todayS();S.bf.early=Math.min(S.set.end_min-60,Math.max(S.set.start_min,Math.ceil(nowMin()/15)*15));S.bf.pick=Math.min(S.set.end_min,S.bf.early+turnMins(c)+90);
+  bfInit(carId);const c=S.cars.find(x=>x.id===carId)||{},it=S.bf.items[0];
+  S.bf.day=todayS();it.early=Math.min(S.set.end_min-60,Math.max(S.set.start_min,Math.ceil(nowMin()/15)*15));it.pick=Math.min(S.set.end_min,it.early+turnMins(c)+90);
   S.view='book';S.msg=S.err=null;render();bfFit()
 }
 

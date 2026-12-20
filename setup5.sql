@@ -24,3 +24,5 @@
 -- Step 10 (applied via connector): timer pause (turns.paused_at, turns.paused_secs), known damage (car_damage + alerts)
 
 -- Step 11 (applied via connector): damage-photos private bucket + policies, car_damage.photo_path, day_slots includes accepted shop runs as anonymous fixed blocks
+
+-- Step 12 (applied via connector): richer booking: cars.tasks (+ _due_tasks/due_tasks, compute_mins adds due task minutes), bookings.fuel/heads_up/en_route_at, booking_en_route()
