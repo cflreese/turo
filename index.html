@@ -155,7 +155,7 @@ async function drawMap(){
     const map=new google.maps.Map(el,{zoom:11,center:{lat:32.78,lng:-96.8},disableDefaultUI:true,zoomControl:true});
     const key=ads.join('|');
     if(ads.length===1){
-      new google.maps.Geocoder().geocode({address:ads[0]},(r,st)=>{if(st==='OK'){map.setCenter(r[0].geometry.location);map.setZoom(14);new google.maps.Marker({map,position:r[0].geometry.location})}else mapMsg(el,'Google could not find the address ('+st+'). Use the Open in Google Maps button.')});
+      osmGeo(ads[0]).then(p=>{if(p){const ll={lat:p[1],lng:p[0]};map.setCenter(ll);map.setZoom(14);new google.maps.Marker({map,position:ll})}else mapMsg(el,'Could not find that address on the map. Use the Open in Google Maps button.')}).catch(()=>mapMsg(el,'Could not find that address on the map. Use the Open in Google Maps button.'));
       return}
     try{
       const {Route}=await google.maps.importLibrary('routes');
