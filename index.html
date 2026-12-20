@@ -79,7 +79,7 @@ function loadMaps(){
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function depTime(){const n=Date.now()+90000;if(S.day===todayS())return new Date(n);const d=new Date(S.day+'T09:00:00');return d.getTime()>n?d:new Date(n)}
-function dirLeg(o,d,when){return new Promise(res=>{const q={origin:o,destination:d,travelMode:'DRIVING'};if(when)q.drivingOptions={departureTime:when,trafficModel:'bestguess'};new google.maps.DirectionsService().route(q,(r,st)=>{if(st!=='OK')S.dirSt=st;res(st==='OK'?r:null)})})}
+function dirLeg(o,d,when){return new Promise(res=>{const tm=setTimeout(()=>{S.gFail=true;res(null)},7000);const res0=res;res=v=>{clearTimeout(tm);res0(v)};const q={origin:o,destination:d,travelMode:'DRIVING'};if(when)q.drivingOptions={departureTime:when,trafficModel:'bestguess'};new google.maps.DirectionsService().route(q,(r,st)=>{if(st!=='OK')S.dirSt=st;res(st==='OK'?r:null)})})}
 async function osmGeo(a){
   let c={};try{c=JSON.parse(localStorage.getItem('geo1')||'{}')}catch(e){}
   if(c[a])return c[a];
