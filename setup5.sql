@@ -3,3 +3,9 @@
 -- Triggers: new/changed/cancelled booking -> alert to admins; turn started/finished/on hold -> alert to the host.
 -- The "can't be ready before pick-up" alert is inserted by the admin's browser with a dedupe_key.
 -- See the Supabase migration history for the exact SQL.
+
+-- Step 6 (applied via connector): launch hardening
+--  * revoked public/anon execute on is_admin, day_slots, keep_photos, recalc_scheduled; revoked rls_auto_enable from all API roles
+--  * revoked TRUNCATE/REFERENCES/TRIGGER from anon+authenticated on all public tables; anon has no table access
+--  * profiles.terms_at (when a host agreed to terms), update granted to the user
+--  * policy "admin adds cars for hosts" (insert, is_admin())
