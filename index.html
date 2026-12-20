@@ -977,7 +977,7 @@ function plannerView2(){
   if(P.length){
     const PX=1.25,nowT=day===today?nowMin():null,minSt=Math.min(...P.map(p=>p.st-(p.drive||0)),nowT!=null?nowT:1e9),maxEn=Math.max(...P.map(p=>Math.max(p.en,p.b.deadline||0)));
     const lo=Math.floor((minSt-20)/60)*60,hi=Math.ceil((maxEn+20)/60)*60,H=(hi-lo)*PX,y=m=>(m-lo)*PX;
-    let h=`<div class="plgrid" style="height:${H}px">`;
+    let h=`<div style="margin-left:40px"><div class="plgrid" style="height:${H}px">`;const fl={};
     for(let m=lo;m<=hi;m+=60)h+=`<div class="plh" style="top:${y(m)}px"><span>${fmt(m).replace(':00','').replace(' ','')}</span></div>`;
     if(nowT!=null&&nowT>=lo&&nowT<=hi)h+=`<div class="plnow" style="top:${y(nowT)}px"></div>`;
     P.forEach((p,i)=>{
@@ -987,8 +987,9 @@ function plannerView2(){
       else if(p.fromHere&&p.drive>0)h+=`<div class="pldr" style="top:${y(p.st-p.drive)}px;height:${p.drive*PX}px"><span>${p.drive} min from you</span></div>`;
       const hgt=Math.max(38,p.b.mins*PX-2),car=(p.b.cars||{}),host=((car.profiles||{}).name||'').split(' ')[0];
       h+=`<button class="plb ${cls} ${S.sel===p.b.id?'sel':''} ${pins[p.b.id]!=null?'pin':''}" style="top:${y(p.st)}px;height:${hgt}px" onclick="plSel('${p.b.id}')"><b>${cand?'<span class="plus">+</span>':''}${esc(shortN(p.b))}${host?' · '+esc(host):''}</b><small>${fmt(p.st).replace(' ','')}\u2013${fmt(p.en).replace(' ','')}${p.late>0?' · '+Math.round(p.late)+' late':''}${pins[p.b.id]!=null?' · set by you':''}</small></button>`;
-      if(p.b.deadline&&p.b.deadline>=lo&&p.b.deadline<=hi)h+=`<div class="plf ${cls}" style="top:${y(p.b.deadline)-6}px" title="due"><i>\u2691</i><small>${fmt(p.b.deadline).replace(':00','').replace(' ','')}</small></div>`});
-    h+='</div><div class="plkey"><span class="k g"></span>fits <span class="k a"></span>pushed <span class="k r"></span>late <span class="k n"></span>+ not booked yet \u2691 must be done by</div>';
+      if(p.b.deadline&&p.b.deadline>=lo&&p.b.deadline<=hi){const k=p.b.deadline;fl[k]=fl[k]==='r'||cls==='r'?'r':cls}});
+    Object.keys(fl).forEach(k=>{h+=`<div class="plf ${fl[k]}" style="top:${y(+k)-6}px"><i>\u2691</i><small>${fmt(+k).replace(':00','').replace(' ','')}</small></div>`});
+    h+='</div></div><div class="plkey"><span class="k g"></span>fits <span class="k a"></span>pushed <span class="k r"></span>late <span class="k n"></span>+ not booked yet \u2691 must be done by</div>';
     grid=h}
   // editor
   let ed='';
@@ -1000,7 +1001,7 @@ function plannerView2(){
     ed=`<div class="card pled" id="pl_ed"><div class="row"><b class="grow">${isC?'<span class="plus">+</span>':''}${esc(car.name||'Stop')}${(car.profiles||{}).name?' · '+esc(car.profiles.name):''}</b><button class="btn ghost sm" onclick="S.sel=null;render()">Close</button></div>
     <div class="sub">${win}${t?' · 22-hour target '+(t.day===day?fmt(t.min):dlab(t.day)+' '+fmt(t.min)):''}</div>
     <div class="sub" style="color:${sp.late>0?'#ff8a8a':'#7ddc8a'}">${sp.late>0?'Would finish '+fmt(sp.en)+', '+Math.round(sp.late)+' min too late':'Planned '+fmt(sp.st)+' to '+fmt(sp.en)+' · on time'}</div>
-    <div class="plstep"><button class="btn ghost" onclick="plPin('${b.id}',-15)">\u2212 15</button><div><small>${pinned?'You set the start':'Start (tap \u2212/+ to change)'}</small><b>${fmt(Math.round(pinned?pins[b.id]:sp.st))}</b></div><button class="btn ghost" onclick="plPin('${b.id}',15)">+ 15</button></div>
+    <div class="plstep"><button class="btn ghost" onclick="plPin('${b.id}',-15)">\u2212 15</button><div><small>${pinned?'You set the start':'Start (tap \u2212/+ to change)'}</small><b>${fmt(Math.round(pinned?pins[b.id]:sp.st))}</b>${pinned&&Math.round(sp.st)>pins[b.id]+4?`<small style="color:#ffcc66">Earliest it can really start: ${fmt(Math.round(sp.st))} (the stop before, plus the drive)</small>`:''}</div><button class="btn ghost" onclick="plPin('${b.id}',15)">+ 15</button></div>
     <div class="btns" style="margin-top:8px;flex-wrap:wrap">${pinned?`<button class="btn ghost sm" onclick="plPinClear('${b.id}')">Undo my time</button>`:''}${!isC?`<button class="btn ghost sm" onclick="plFirst('${b.id}')">${S.firstId===b.id?'Undo: do first':'Do this one first'}</button>`:''}${!isC&&day===today&&!S.active?`<button class="btn sm" onclick="startAsk('${b.id}')">Start now</button>`:''}${!isC?`<button class="btn ghost sm" onclick="S.offer='${b.id}';render()">Offer another time</button>`:''}${isC&&cd?`<button class="btn sm" onclick="plAccept(${cd.id},true)">Accept request</button><button class="btn ghost sm" onclick="plAccept(${cd.id},false)">Decline</button>`:''}${isC&&b.isCand?`<button class="btn ghost sm" onclick="pzToggle('${b.isCand}');S.sel=null">Remove from plan</button>`:''}</div></div>`}
   const anyEdits=Object.keys(pins).length||S.firstId||X.inc.length;
   const bot=`<div class="btns" style="margin:10px 0">${anyEdits?`<button class="btn ghost sm" onclick="plReset()">Reset my changes</button>`:''}${X.inc.some(k=>k[0]==='r')?`<button class="btn sm" onclick="pzAccept()">Accept the ${X.inc.filter(k=>k[0]==='r').length} added request${X.inc.filter(k=>k[0]==='r').length>1?'s':''}</button>`:''}</div>`;
