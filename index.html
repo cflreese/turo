@@ -44,6 +44,7 @@ a{color:var(--red)}.link{background:none;border:0;color:var(--red);cursor:pointe
 .opts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.opt{border-radius:10px;border:1px solid #2c3550;background:#121826;color:var(--ink);padding:7px 4px;font-size:12px;text-align:center;cursor:pointer}.opt small{display:block;font-size:10px;color:#98a2b8}.opt.g{border-color:#1f6a45;background:#0c2218}.opt.a{border-color:#8a6a1f;background:#241c0a}.opt.r{border-color:#8a2b2f;background:#2a1011;opacity:.8}.opt.sel{outline:2px solid #5b9dff}
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.cmp>div{border:1px solid #2c3550;border-radius:10px;padding:8px;font-size:12px}.cmp b{display:block;font-size:13px}.cmp .g{border-color:#1f6a45;background:#0c2218}.cmp .a{border-color:#8a6a1f;background:#241c0a}.cmp .r{border-color:#8a2b2f;background:#2a1011}
 .plus{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#5b9dff;color:#0b0d12;font-weight:800;font-size:15px;line-height:1;margin-right:6px;vertical-align:middle}.gr .gl .plus{width:14px;height:14px;font-size:12px;margin-right:3px}
+.pdec{border-left:4px solid #3a4560}.pdec.g{border-left-color:#2fa866}.pdec.r{border-left-color:#e5484d}.pdec.v{border-left-color:#a58bff}.pdec.a{border-left-color:#e0a63a}.pd{width:10px;height:10px;border-radius:50%;background:#6f7d99;flex:none}.pd.g{background:#2fa866}.pd.r{background:#e5484d}.pd.v{background:#a58bff}
 /* COLOR SYSTEM. One meaning per color:
    blue = schedule and information, green = on track / done / money in,
    amber = attention / pushed / in progress, red = brand, late or problem,
@@ -73,7 +74,7 @@ const S={user:null,profile:null,cars:[],hosts:[],view:'cars',edit:null,mode:'in'
 const $=id=>document.getElementById(id), v=id=>($(id)||{}).value||'';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const say=(m,e)=>{S.msg=e?null:m;S.err=e?m:null;render()};
-const nav=(view)=>{S.view=view;S.edit=null;S.msg=S.err=null;S.cancel=null;S.del=null;if(view==='book')bfInit();render();if(view==='today')loadBoard();if(view==='bookings'){loadMyBookings();loadOffers()};if(view==='history')loadHistory();if(view==='alerts')openAlerts();if(view==='bills')loadBills();if(view==='requests')loadReqs();if(view==='messages'){S.mh=null;loadMsgs()};if(view==='records'){S.rs.tab='act';loadActivity()};if(view==='hosts'){S.hs=null}};
+const nav=(view)=>{S.view=view;S.edit=null;S.msg=S.err=null;S.cancel=null;S.del=null;if(view==='book')bfInit();render();if(view==='today')loadBoard();if(view==='bookings'){loadMyBookings();loadOffers()};if(view==='history')loadHistory();if(view==='alerts')openAlerts();if(view==='bills')loadBills();if(view==='requests')loadReqs();if(view==='messages'){S.mh=null;loadMsgs()};if(view==='records'){S.rs.tab='act';loadActivity()};if(view==='hosts'){S.hs=null}if(view==='planner'){S.pt=null;loadBoard();loadReqs()}};
 const banner=()=>(typeof navigator!=='undefined'&&navigator.onLine===false?'<div class="msg err">No signal. Photos you take are saved on this phone and upload when signal returns. Posting a report needs signal.</div>':'')+(S.qn?`<div class="msg err">${S.qn} photo${S.qn===1?'':'s'} saved on this phone, waiting to upload. Keep the app open and they send automatically.</div>`:'')+(S.err?`<div class="msg err">${esc(S.err)}</div>`:'')+(S.msg?`<div class="msg ok">${esc(S.msg)}</div>`:'');
 const head=()=>`<div class="top"><div class="brand"><b>Reese Consulting LLC</b><div class="sub">Turo turnaround service</div></div>${S.user?`<div class="row" style="gap:8px"><button class="btn ghost sm" aria-label="Alerts" onclick="nav('alerts')">&#128276;${unread()?` <b class="bn">${unread()}</b>`:''}</button><button class="btn ghost sm" onclick="signOut()">Sign out</button></div>`:''}</div>`;
 
@@ -190,6 +191,7 @@ const cost=r=>r.reduce((a,x)=>a+x.late*1000+x.over*500+x.wait+x.drive,0);
 function perms(a){if(a.length<=1)return [a];const o=[];a.forEach((x,i)=>perms(a.slice(0,i).concat(a.slice(i+1))).forEach(p=>o.push([x].concat(p))));return o}
 function plan(list,t0){
   if(!list.length)return [];
+  if(S.order){const m=S.order.map(id=>list.find(b=>b.id===id)).filter(Boolean);if(m.length===list.length&&list.length>1)return sim(m,t0)}
   const fi=list.findIndex(b=>b.id===S.firstId);
   if(list.length>7){const L=list.slice().sort((a,b)=>(a.deadline||1e9)-(b.deadline||1e9));if(fi>=0){const f=list[fi];L.splice(L.indexOf(f),1);L.unshift(f)}return sim(L,t0)}
   let best=null,bc=1e18;perms(list).forEach(p=>{if(fi>=0&&p[0].id!==S.firstId)return;const r=sim(p,t0),c=cost(r);if(c<bc){bc=c;best=r}});return best}
@@ -785,6 +787,44 @@ function hereCard(){
   if(S.day!==todayS())return '';
   if(!S.here)return `<div class="card"><div class="row"><div class="grow"><b>Where are you right now?</b><div class="sub">Share your location and the first drive is timed from where you are, with live Google traffic.</div>${S.hereMsg?`<div class="sub late" style="margin-top:4px">${esc(S.hereMsg)}</div>`:''}</div><button class="btn sm" ${S.hereBusy?'disabled':''} onclick="hereOn()">${S.hereBusy?'…':'Use my location'}</button></div></div>`;
   return `<div class="card sub" style="padding:8px 12px"><div class="row"><span class="grow">Drive times start from <b style="color:var(--ink)">where you are now</b>${S.hereAt?' (checked '+fmtT(new Date(S.hereAt).toISOString())+')':''}.${S.hereMsg?' <span class="late">'+esc(S.hereMsg)+'</span>':''}</span><button class="btn ghost sm" onclick="hereCalc(true)" ${S.hereBusy?'disabled':''}>${S.hereBusy?'Updating…':'Refresh'}</button><button class="btn ghost sm" onclick="S.here=null;S.hereD=null;render()">Off</button></div></div>`}
+
+/* ---------- planner ---------- */
+function plannerList(){
+  const list=S.board.map(b=>({id:b.id,loc:b.loc,mins:b.mins,earliest:b.earliest,deadline:b.deadline,cars:b.cars,raw:b}));
+  (S.reqs||[]).filter(r=>r.kind==='shop'&&r.status==='accepted'&&r.day===S.day).forEach(r=>{const m=2*S.set.drive_min+30,e=r.time_min-S.set.drive_min;list.push({id:'req'+r.id,loc:(r.cars||{}).loc,mins:m,earliest:e,deadline:e+m,cars:{name:'Shop run: '+r.service+' · '+((r.cars||{}).name||''),addr:(r.cars||{}).addr,size:'Sedan',profiles:r.profiles},shop:r})});
+  return list}
+const urgKey=(rd,rm)=>{const t=rd?claimT(rd,rm,22):null;return t?t.day+String(1000+t.min):'9999'};
+function plannerView(){
+  const day=S.day,today=todayS(),days=[];for(let i=0;i<7;i++)days.push(addDays(today,i));
+  const strip=`<div class="days">${days.map(d=>`<button class="day ${S.day===d?'on':''} ${isOpen(d)?'':'off'}" onclick="S.day='${d}';S.board=[];S.pt=null;S.sp=null;S.order=null;render();loadBoard()"><span>${DOW[pdate(d).getDay()]}</span><b>${pdate(d).getDate()}</b><span>${isOpen(d)?'':'closed'}</span></button>`).join('')}</div>`;
+  const list=plannerList();let t0=dayStartT(day);
+  if(S.active&&S.active.day===day){const sd=new Date(S.active.started_at);t0=Math.max(t0,Math.ceil(nowMin()/5)*5,sd.getHours()*60+sd.getMinutes()+(S.active.budget_mins||45))}
+  S.useHere=!!(S.hereD&&day===today&&!S.active);const P=plan(list,t0);S.useHere=false;S.lastP=P;
+  const meta={};list.forEach(x=>{const c=x.cars||{};meta[x.id]={car:c.name,addr:c.addr,host:(c.profiles||{}).name}});
+  // decisions
+  const D=[];
+  P.forEach(p=>{const r=p.b.raw||{};if(p.b.shop)return;
+    if(day===today&&!S.active&&r.dropped_at&&r.status==='scheduled')D.push({k:'b',id:p.b.id,u:urgKey(r.ret_day,r.ret_min),dot:'g',t:'Arrived early · '+esc(p.b.cars.name),s:'Dropped off '+fmtT(r.dropped_at)+' · planned '+fmt(p.st),btn:'Start early?'});
+    else if(p.late>0)D.push({k:'l',id:p.b.id,u:urgKey(r.ret_day,r.ret_min),dot:'r',t:'Running late · '+esc(p.b.cars.name),s:Math.round(p.late)+' min past the '+fmt(p.b.deadline)+' pick-up',btn:'Fix it'})});
+  (S.reqs||[]).filter(r=>r.status==='new'&&r.day===day&&r.kind!=='change').forEach(r=>D.push({k:'r',id:r.id,u:urgKey(r.ret_day,r.ret_min),dot:'v',t:KIND[r.kind]+' · '+esc((r.cars||{}).name||''),s:esc(((r.profiles||{}).name||'Host'))+' · '+esc(reqWhen(r)),btn:'Try it'}));
+  D.sort((a,b)=>a.u<b.u?-1:a.u>b.u?1:0);
+  const dec=`<h2>Needs a decision</h2>`+(D.length?D.map(x=>`<div class="card pdec ${x.dot}"><div class="row"><span class="pd ${x.dot}"></span><div class="grow"><b>${x.t}</b><div class="sub">${x.s}</div></div><button class="btn sm" onclick="${x.k==='b'?`startAsk('${x.id}')`:x.k==='l'?`S.offer='${x.id}';render()`:`S.pt={k:'r',id:${x.id}};render()`}">${x.btn}</button></div></div>`).join(''):'<div class="card sub">Nothing waiting on you for this day.</div>');
+  // try panel for request
+  let tryP='';
+  if(S.pt&&S.pt.k==='r'){const r=(S.reqs||[]).find(x=>x.id===S.pt.id);
+    if(r)tryP=`<div class="card" style="border:1px solid var(--blue)"><div class="row"><b class="grow">Trying it on your day</b><button class="btn ghost sm" onclick="S.pt=null;render()">Close</button></div>${reqCard(r,1)}${r.kind==='special'&&r.ret_day?'':`<div id="rf_${r.id}" class="sub" style="margin-top:8px">Checking your schedule…</div>`}</div>`}
+  const head1=P.length?`<div class="sub">${P.length} stop${P.length>1?'s':''} · done around ${fmt(P[P.length-1].en)}${S.order?' · <b style="color:var(--blue)">custom order in use</b> <button class="link" onclick="S.order=null;render()">Reset</button>':''}</div>`:'';
+  const chart=P.length?`<div class="card"><b>Your day</b>${head1}${dayLine(P,null,null,meta,'',day)}</div>`:'<div class="card sub">No stops on this day.</div>';
+  const map=P.length?`<div id="bmap" style="height:200px;border-radius:12px;margin:10px 0;overflow:hidden;background:#161616"></div>`:'';
+  // best order
+  let best='';
+  if(P.length>=2&&P.length<=7&&!S.active){
+    const rs=perms(list).map(p=>{const r=sim(p,t0);return {p,r,c:cost(r)}}).sort((a,b)=>a.c-b.c).slice(0,3);
+    const nm=b=>((b.cars&&b.cars.name)||'Shop').trim().split(/\s+/).pop();
+    best=`<h2>Best order</h2><div class="card sub" style="padding:6px 12px">Same stops, different order. Tap to use one.</div>`+rs.map((o,i)=>{const L=o.r.filter(x=>x.late>0).length,dr=o.r.reduce((a,x)=>a+(x.drive||0),0),cur=o.p.map(b=>b.id).join()===P.map(p=>p.b.id).join();
+      return `<div class="card pdec ${L?'r':i===0?'g':'a'}"><div class="row"><div class="grow"><b>${i===0?'Best: ':'Option '+(i+1)+': '}${o.p.map(nm).join(' → ')}</b><div class="sub">Done ${fmt(o.r[o.r.length-1].en)} · ${dr} min driving · ${L?L+' late':'nobody late'}</div></div>${cur?'<span class="pill grn">In use</span>':`<button class="btn sm" onclick="S.order=${JSON.stringify(o.p.map(b=>b.id)).replace(/"/g,"'")};render()">Use</button>`}</div></div>`}).join('')}
+  const offerBox=S.offer?offerForm():'';
+  return `${strip}${hereCard()}${offerBox}${S.sp?spCard():''}${dec}${tryP}<h2>Your day</h2>${chart}${map}${best}`}
 function startAsk(bid){
   if(S.active)return say('Finish the turn you already have running first.',1);
   const i=(S.lastP||[]).findIndex(p=>p.b.id===bid),p=(S.lastP||[])[i];
@@ -1328,11 +1368,11 @@ function queueLate(late){
   }
 }
 setInterval(()=>{loadAlerts();if(S.user&&S.view==='messages'&&!document.querySelector('textarea:focus'))loadMsgs();if(S.user&&S.profile&&S.profile.role!=='admin'&&S.view==='bookings')loadOffers()},20000);
-const TABC={cars:'#5b9dff',bookings:'#5b9dff',book:'#5b9dff',today:'#5b9dff',turn:'#e0a63a',history:'#5b9dff',requests:'#a58bff',messages:'#a58bff',bills:'#2fa866',hosts:'#35c9b8',settings:'#6f7d99',records:'#6f7d99',acct:'#6f7d99'};
+const TABC={planner:'#5b9dff',cars:'#5b9dff',bookings:'#5b9dff',book:'#5b9dff',today:'#5b9dff',turn:'#e0a63a',history:'#5b9dff',requests:'#a58bff',messages:'#a58bff',bills:'#2fa866',hosts:'#35c9b8',settings:'#6f7d99',records:'#6f7d99',acct:'#6f7d99'};
 function tabs(list){return `<div class="tabs">${list.map(t=>`<button class="btn ${S.view===t[0]?'':'ghost'} sm" style="border-bottom:3px solid ${TABC[t[0]]||'#6f7d99'}" onclick="nav('${t[0]}')">${t[1]}</button>`).join('')}</div>`}
 const PENDTXT='Chance needs to approve your account before you can book. He was alerted when you signed up. You can add your cars in the meantime.';
 const tabsH=()=>isRO()?tabs([['cars','Cars'],['bookings','Turns'],['bills','Invoices'],['records','Records'],['acct','Account']]):tabs([['cars','My cars'],['bookings','My turns'],['book','Book a turn'],['requests','Requests'],['messages','Messages'],['bills','Invoices'],['records','Records'],['acct','Account']]);
-const tabsA=()=>tabs([['today','Today'],...(S.active?[['turn','Turn ●']]:[]),['history','History'],['requests','Requests'],['messages','Messages'],['bills','Billing'],['hosts','Hosts'+((S.hosts||[]).filter(h=>!h.approved&&!h.partner_only&&!h.closed_at).length?' ●':'')],['settings','Schedule'],['records','Records'],['acct','Account']]);
+const tabsA=()=>tabs([['today','Today'],['planner','Planner'],...(S.active?[['turn','Turn ●']]:[]),['history','History'],['requests','Requests'],['messages','Messages'],['bills','Billing'],['hosts','Hosts'+((S.hosts||[]).filter(h=>!h.approved&&!h.partner_only&&!h.closed_at).length?' ●':'')],['settings','Schedule'],['records','Records'],['acct','Account']]);
 function hostView(){
   let b='';
   if(S.view==='alerts')return alertsView();
@@ -1355,6 +1395,7 @@ function adminView(){
   if(S.view==='messages')return messagesView();
   let b='';
   if(S.view==='today')b=boardView();
+  else if(S.view==='planner')b=plannerView();
   else if(S.view==='settings')b=settingsView();
   else if(S.view==='turn')b=turnView();
   else if(S.view==='history')b=histView();
@@ -1367,7 +1408,7 @@ function render(){
   const a=$('app');
   if(S.terms){a.innerHTML=termsView();return}
   a.innerHTML=(!S.user?authView():S.recovery?authView():!S.profile?head()+banner()+'<p class="sub">Loading…</p>':S.profile.role==='admin'?adminView():hostView())+(S.user&&!S.recovery?timerBar():'');
-  if(S.user&&S.profile&&S.profile.role==='admin'&&S.view==='today'){drawMap();fetchDrives();if(S.here)hereCalc(false)}
+  if(S.user&&S.profile&&S.profile.role==='admin'&&(S.view==='today'||S.view==='planner')){drawMap();fetchDrives();if(S.here)hereCalc(false);if(S.view==='planner'&&S.pt&&S.pt.k==='r')setTimeout(()=>reqFit(S.pt.id),80)}
 }
 if(location.hash==='#terms')S.terms=true;
 boot();
