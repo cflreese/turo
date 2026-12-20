@@ -119,8 +119,9 @@ const cost=r=>r.reduce((a,x)=>a+x.late*1000+x.over*500+x.wait+x.drive,0);
 function perms(a){if(a.length<=1)return [a];const o=[];a.forEach((x,i)=>perms(a.slice(0,i).concat(a.slice(i+1))).forEach(p=>o.push([x].concat(p))));return o}
 function plan(list,t0){
   if(!list.length)return [];
-  if(list.length>7)return sim(list.slice().sort((a,b)=>(a.deadline||1e9)-(b.deadline||1e9)),t0);
-  let best=null,bc=1e18;perms(list).forEach(p=>{const r=sim(p,t0),c=cost(r);if(c<bc){bc=c;best=r}});return best}
+  const fi=list.findIndex(b=>b.id===S.firstId);
+  if(list.length>7){const L=list.slice().sort((a,b)=>(a.deadline||1e9)-(b.deadline||1e9));if(fi>=0){const f=list[fi];L.splice(L.indexOf(f),1);L.unshift(f)}return sim(L,t0)}
+  let best=null,bc=1e18;perms(list).forEach(p=>{if(fi>=0&&p[0].id!==S.firstId)return;const r=sim(p,t0),c=cost(r);if(c<bc){bc=c;best=r}});return best}
 function fitCheck(existing,nb,t0){
   const P0=plan(existing,t0),P1=plan(existing.concat([nb]),t0);
   const mine=P1.find(p=>p.b.id==='new');
@@ -159,10 +160,10 @@ async function loadAll(){
     S.hosts=h.error?[]:h.data;
     if(!S.day)S.day=nextOpenDays(1)[0]||todayS();
     if(!S.view||S.view==='cars')S.view='today';
-    await loadBoard(true);await loadActive();purgeOld();loadAlerts();loadReqs(true);
+    await loadBoard(true);await loadActive();purgeOld();loadAlerts();loadReqs(true);loadDmg();
   }else{
     if(!S.view||S.view==='today')S.view='cars';
-    await loadMyBookings(true);loadAlerts();
+    await loadMyBookings(true);loadAlerts();loadDmg();
   }
 }
 async function loadActive(){
@@ -264,7 +265,8 @@ function carForm(c){c=c||{size:'Sedan',eyes:'off'};
 function carCard(c,adm){
   return `<div class="card"><div class="row"><div class="grow"><h3>${esc(c.name)}</h3><div class="sub">${esc(c.plate||'No plate yet')} · ${esc(c.size)}</div></div><span class="pill">Eyes &amp; Ears: ${EYES[c.eyes]}</span></div>
   <div style="margin-top:8px">${[['Parked at',c.addr],['Spot',c.spot],['Lockbox / gate',c.lockbox],['GPS tracker',c.gps],['Instructions',c.instructions]].filter(x=>x[1]).map(x=>`<div class="kv"><span>${x[0]}</span><span style="text-align:right">${esc(x[1])}</span></div>`).join('')}</div>
-  ${adm?`<div class="row" style="margin-top:10px"><button class="btn ghost sm" onclick="S.edit='${c.id}';S.editHost=null;render()">Edit</button></div>`:(S.del===c.id?`<div class="row" style="margin-top:10px"><span class="sub grow">Remove this car?</span><button class="btn sm" onclick="delCar('${c.id}')">Yes, remove</button><button class="btn ghost sm" onclick="S.del=null;render()">No</button></div>`:`<div class="row" style="margin-top:10px"><button class="btn sm" onclick="bfInit('${c.id}');S.view='book';render()">Book a turn</button><button class="btn ghost sm" onclick="S.edit='${c.id}';render()">Edit</button><button class="btn ghost sm" onclick="S.del='${c.id}';render()">Remove</button></div>`)}</div>`}
+  ${dmgBox(c)}
+  ${adm?`<div class="row" style="margin-top:10px"><button class="btn ghost sm" onclick="S.edit='${c.id}';S.editHost=null;render()">Edit</button></div>`:(S.del===c.id?`<div class="row" style="margin-top:10px"><span class="sub grow">Remove this car?</span><button class="btn sm" onclick="delCar('${c.id}')">Yes, remove</button><button class="btn ghost sm" onclick="S.del=null;render()">No</button></div>`:`<div class="row" style="margin-top:10px"><button class="btn sm" onclick="bfInit('${c.id}');S.view='book';render()">Book a turn</button><button class="btn ghost sm" onclick="bfAsap('${c.id}')">Car is back: turn ASAP</button><button class="btn ghost sm" onclick="S.edit='${c.id}';render()">Edit</button><button class="btn ghost sm" onclick="S.del='${c.id}';render()">Remove</button></div>`)}</div>`}
 
 /* ---------- host: book a turn ---------- */
 function bfInit(carId,editId){
@@ -367,7 +369,7 @@ function boardView(){
     <div class="sub" style="color:var(--ink);margin-top:4px"><b>Timing:</b> ${fmt(p.st)} to ${fmt(p.en)}. Guest picks it up at ${fmt(p.b.deadline)}, ${p.late>0?`<span class="late">${p.late} min too late</span>`:`${p.spare} min to spare`}.</div>
     <div class="kv" style="margin-top:6px"><span>Parked at</span><span style="text-align:right">${esc(c.addr||'No address')}${c.spot?', '+esc(c.spot):''}</span></div>
     ${c.lockbox?`<div class="kv"><span>Lockbox / gate</span><span>${esc(c.lockbox)}</span></div>`:''}${c.instructions?`<div class="kv"><span>Instructions</span><span style="text-align:right">${esc(c.instructions)}</span></div>`:''}
-    <div class="row" style="margin-top:10px;flex-wrap:wrap">${S.day===todayS()&&!S.active?`<button class="btn sm" onclick="startTurn('${p.b.id}')">Start timer</button>`:''}<button class="btn ghost sm" onclick="S.offer='${p.b.id}';render();window.scrollTo(0,0)">Offer another time</button>${c.addr?`<a class="btn ghost sm" href="${mapsNav(c.addr)}" target="_blank" rel="noopener" style="text-decoration:none">Navigate</a>`:''}${S.cancel===p.b.id?`<span class="sub grow">Cancel it?</span><button class="btn sm" onclick="cancelBooking('${p.b.id}')">Yes</button><button class="btn ghost sm" onclick="S.cancel=null;render()">No</button>`:`<button class="btn ghost sm" onclick="S.cancel='${p.b.id}';render()">Cancel</button>`}</div></div>`}).join('')||`<div class="card sub">${isOpen(S.day)?'Nothing booked for this day yet.':'Closed this day.'}</div>`;
+    <div class="row" style="margin-top:10px;flex-wrap:wrap">${S.day===todayS()&&!S.active?`<button class="btn sm" onclick="startTurn('${p.b.id}')">Start timer</button>`:''}<button class="btn ghost sm" onclick="S.firstId=S.firstId==='${p.b.id}'?null:'${p.b.id}';render()">${S.firstId===p.b.id?'Undo: do this first':'Do this one first'}</button><button class="btn ghost sm" onclick="S.offer='${p.b.id}';render();window.scrollTo(0,0)">Offer another time</button>${c.addr?`<a class="btn ghost sm" href="${mapsNav(c.addr)}" target="_blank" rel="noopener" style="text-decoration:none">Navigate</a>`:''}${S.cancel===p.b.id?`<span class="sub grow">Cancel it?</span><button class="btn sm" onclick="cancelBooking('${p.b.id}')">Yes</button><button class="btn ghost sm" onclick="S.cancel=null;render()">No</button>`:`<button class="btn ghost sm" onclick="S.cancel='${p.b.id}';render()">Cancel</button>`}</div></div>`}).join('')||`<div class="card sub">${isOpen(S.day)?'Nothing booked for this day yet.':'Closed this day.'}</div>`;
   return h+`<p class="sub">${S.mapsErr?esc(S.mapsErr)+' ':''}Drive times ${Object.keys(S.drv).length?'use live Google Maps estimates (with a safety cushion)':'are estimates ('+S.set.drive_min+' min between different locations, 0 in the same lot)'}, and are 0 in the same lot.</p>`}
 
 
@@ -414,14 +416,19 @@ const thumbs=(tid,del)=>{const a=S.photos[tid]||[];return a.length?`<div class="
 
 /* ---------- timer, turn report, history ---------- */
 const fmtT=iso=>{const d=new Date(iso);return fmt(d.getHours()*60+d.getMinutes())};
-const elapsed=t=>Math.max(0,Math.floor((Date.now()-new Date(t.started_at).getTime())/1000));
+const elapsed=t=>{const end=t.paused_at?new Date(t.paused_at).getTime():Date.now();return Math.max(0,Math.floor((end-new Date(t.started_at).getTime())/1000)-(t.paused_secs||0))};
+async function togglePause(){
+  const t=S.active;if(!t)return;let row;
+  if(t.paused_at)row={paused_at:null,paused_secs:(t.paused_secs||0)+Math.floor((Date.now()-new Date(t.paused_at).getTime())/1000)};else row={paused_at:new Date().toISOString()};
+  const r=await sb.from('turns').update(row).eq('id',t.id);if(r.error)return say(r.error.message,1);Object.assign(t,row);render()
+}
 const clk=sec=>{const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;return h?h+':'+pad(m)+':'+pad(x):m+':'+pad(x)};
 setInterval(()=>{if(S.active)document.querySelectorAll('.tmv').forEach(e=>e.textContent=clk(elapsed(S.active)))},1000);
 setInterval(async()=>{if(S.user&&S.profile&&S.profile.role!=='admin'&&(S.view==='bookings'||S.view==='cars'||S.view===null)){const had=S.active&&S.active.id;await loadMyBookings(true);if((S.active&&S.active.id)!==had)render()}},20000);
 function timerBar(){const t=S.active;if(!t||!S.profile)return '';const name=(t.cars&&t.cars.name)||'the car';
   return S.profile.role==='admin'
-   ?`<div class="tbar"><span class="dot"></span><div class="grow"><b>Turn: ${esc(name)}</b><div class="sub">Started ${fmtT(t.started_at)}</div></div><span class="tmv">${clk(elapsed(t))}</span><button class="btn sm" onclick="nav('turn')">Open</button></div>`
-   :`<div class="tbar"><span class="dot"></span><div class="grow"><b>Chance is working on your ${esc(name)}</b><div class="sub">Started ${fmtT(t.started_at)}. Timer runs until he finishes.</div></div><span class="tmv">${clk(elapsed(t))}</span></div>`}
+   ?`<div class="tbar"><span class="dot"></span><div class="grow"><b>Turn: ${esc(name)}</b><div class="sub">${t.paused_at?'Paused. Tap Resume to keep timing.':'Started '+fmtT(t.started_at)}</div></div><span class="tmv">${clk(elapsed(t))}</span><button class="btn ghost sm" onclick="togglePause()">${t.paused_at?'Resume':'Pause'}</button><button class="btn sm" onclick="nav('turn')">Open</button></div>`
+   :`<div class="tbar"><span class="dot"></span><div class="grow"><b>Chance is working on your ${esc(name)}</b><div class="sub">Started ${fmtT(t.started_at)}. ${t.paused_at?'Paused for now.':'Timer runs until he finishes.'}</div></div><span class="tmv">${clk(elapsed(t))}</span></div>`}
 const PRICES={sev:75,sevfl:100,odor:10,eyes:5};
 const STD=['Wash the exterior','Vacuum the interior','Wipe all surfaces','Empty trash','Check fuel / fill if needed'];
 const FLG=[['Ash / smoke signs','odor'],['Bad odor','odor'],['Bodily fluids (vomit etc.)','fluid'],['Major stain needing steam','stain'],['Extreme caked mud / dirt','mud'],['Heavy pet hair','pet'],['Damage seen (a courtesy, no charge)','dmg']];
@@ -669,6 +676,21 @@ function offerCards(){return (S.offers||[]).map(o=>`<div class="card warn"><b>Ch
 function offerForm(){
   const bid=S.offer;return `<div class="card"><h3>Offer another time</h3><div class="two"><div><label>Day</label><select id="of_day">${nextOpenDays(10).map(d=>`<option value="${d}">${dlab(d)}</option>`).join('')}</select></div><div><label>Ready from</label><select id="of_e">${timeOpts(480,360,1200)}</select></div></div><label>Guest pick-up by</label><select id="of_d">${timeOpts(1020,420,1380)}</select><label>Note to host</label><input id="of_n" placeholder="e.g. The 25th is full, how about the 26th?"><div class="btns" style="margin-top:8px"><button class="btn sm" onclick="sendOffer('${bid}')">Send offer</button><button class="btn ghost sm" onclick="S.offer=null;render()">Cancel</button></div></div>`}
 async function sendOffer(bid){const r=await sb.rpc('offer_make',{p_booking:bid,p_day:v('of_day'),p_earliest:+v('of_e'),p_deadline:+v('of_d'),p_note:v('of_n').trim()||null});if(r.error)return say(r.error.message,1);S.offer=null;say('Offer sent. The host will see it in My turns.')}
+
+/* ---------- known damage ---------- */
+async function loadDmg(){const r=await sb.from('car_damage').select('*').order('id');S.dmg=r.data||[]}
+async function addDmg(carId,hid){
+  const n=v('dm_'+carId).trim();if(!n)return say('Describe the damage first.',1);
+  const r=await sb.from('car_damage').insert({car_id:carId,host_id:hid,note:n,by_admin:S.profile.role==='admin'});if(r.error)return say(r.error.message,1);
+  await loadDmg();say('Logged. The other side was alerted.')
+}
+const dmgBox=c=>`<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><div class="sub"><b style="color:var(--ink)">Known damage</b> (so nobody is blamed for it later)</div>${(S.dmg||[]).filter(d=>d.car_id===c.id).map(d=>`<div class="kv"><span>${esc(d.note)}</span><span class="sub">${d.by_admin?'Chance':'Host'} · ${dlab(dstr(new Date(d.created_at)))}</span></div>`).join('')||'<div class="sub">None logged.</div>'}<div class="row" style="margin-top:6px"><input id="dm_${c.id}" placeholder="e.g. Scratch on rear bumper"><button class="btn ghost sm" onclick="addDmg('${c.id}','${c.host_id}')">Log</button></div></div>`;
+async function bfAsap(carId){
+  if(!isOpen(todayS()))return say('Today is not a working day. Pick the next open day in Book a turn.',1);
+  bfInit(carId);const c=S.cars.find(x=>x.id===carId)||{};
+  S.bf.day=todayS();S.bf.early=Math.min(S.set.end_min-60,Math.max(S.set.start_min,Math.ceil(nowMin()/15)*15));S.bf.pick=Math.min(S.set.end_min,S.bf.early+turnMins(c)+90);
+  S.view='book';S.msg=S.err=null;render();bfFit()
+}
 
 /* ---------- views ---------- */
 function authView(){

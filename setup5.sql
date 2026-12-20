@@ -20,3 +20,5 @@
 
 -- Step 9 (applied via connector): messages (one thread per host), offers (Chance proposes another time), change requests (requests.kind='change', requests.urgent)
 --  functions: offer_make, offer_answer; request_decide/request_before updated
+
+-- Step 10 (applied via connector): timer pause (turns.paused_at, turns.paused_secs), known damage (car_damage + alerts)
