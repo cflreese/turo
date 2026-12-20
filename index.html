@@ -80,7 +80,7 @@ function loadMaps(){
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function depTime(){const n=Date.now()+90000;if(S.day===todayS())return new Date(n);const d=new Date(S.day+'T09:00:00');return d.getTime()>n?d:new Date(n)}
 async function dirLeg(o,d,when){
-  const tm=new Promise(r=>setTimeout(()=>{S.gFail=true;r(null)},7000));
+  let tid;const tm=new Promise(r=>{tid=setTimeout(()=>{S.gFail=true;r(null)},7000)});
   const run=(async()=>{
     try{
       if(google.maps.importLibrary){
@@ -94,7 +94,7 @@ async function dirLeg(o,d,when){
     }catch(e){S.dirSt=String(e&&e.message||e).slice(0,80)}
     return new Promise(res=>{const q={origin:o,destination:d,travelMode:'DRIVING'};if(when)q.drivingOptions={departureTime:when,trafficModel:'bestguess'};new google.maps.DirectionsService().route(q,(r,st)=>{if(st!=='OK')S.dirSt=st;res(st==='OK'?r:null)})});
   })();
-  return Promise.race([run,tm])}
+  const out=await Promise.race([run,tm]);clearTimeout(tid);return out}
 async function osmGeo(a){
   let c={};try{c=JSON.parse(localStorage.getItem('geo1')||'{}')}catch(e){}
   if(c[a])return c[a];
