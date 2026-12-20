@@ -85,7 +85,7 @@ async function dirLeg(o,d,when){
     try{
       if(google.maps.importLibrary){
         const {Route}=await google.maps.importLibrary('routes');
-        const q={origin:o,destination:d,travelMode:'DRIVE',fields:['durationMillis']};
+        const q={origin:o,destination:d,travelMode:'DRIVING',fields:['durationMillis']};
         if(when){q.routingPreference='TRAFFIC_AWARE';q.departureTime=when}
         const x=await Route.computeRoutes(q);
         const ms=x&&x.routes&&x.routes[0]&&x.routes[0].durationMillis;
