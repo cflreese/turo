@@ -13,3 +13,7 @@
 -- Step 7 (applied via connector): invoices
 --  tables/columns: invoices, turns.invoice_id, profiles.paused, settings.price_sedan/price_suv/pay_info
 --  functions: create_invoice, invoice_credit, invoice_paid, invoice_returned, invoice_void, invoice_reminders (pg_cron daily 14:00 UTC), booking_pause_check trigger
+
+-- Step 8 (applied via connector): requests (shop run, runner, listing photos, special)
+--  table requests; settings.price_shop_block/price_mile/price_runner_min/price_photos
+--  functions: request_decide, request_complete, request_cancel; triggers requests_before/requests_after; create_invoice now includes completed requests
