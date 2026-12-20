@@ -71,11 +71,11 @@ window.gm_authFailure=()=>{S.mapsErr='Google rejected the Maps key.';render()};
 let mapsP=null;
 function loadMaps(){
   if(window.google&&google.maps&&google.maps.DirectionsService)return Promise.resolve();
-  if(!mapsP)mapsP=new Promise((res,rej)=>{window.__mapsReady=res;const sc=document.createElement('script');sc.src='https://maps.googleapis.com/maps/api/js?key='+MAPS_KEY+'&callback=__mapsReady&loading=async';sc.onerror=()=>rej(new Error('load'));document.head.appendChild(sc)}).then(()=>google.maps.importLibrary?Promise.all([google.maps.importLibrary('routes'),google.maps.importLibrary('maps'),google.maps.importLibrary('geocoding')]):0);
+  if(!mapsP)mapsP=new Promise((res,rej)=>{window.__mapsReady=res;const sc=document.createElement('script');sc.src='https://maps.googleapis.com/maps/api/js?key='+MAPS_KEY+'&callback=__mapsReady';sc.onerror=()=>rej(new Error('load'));document.head.appendChild(sc)});
   return mapsP;
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-function dirLeg(o,d){return new Promise(res=>{new google.maps.DirectionsService().route({origin:o,destination:d,travelMode:'DRIVING'},(r,st)=>res(st==='OK'?r:null))})}
+function dirLeg(o,d){return new Promise(res=>{new google.maps.DirectionsService().route({origin:o,destination:d,travelMode:'DRIVING'},(r,st)=>{if(st!=='OK')S.dirSt=st;res(st==='OK'?r:null)})})}
 async function fetchDrives(){
   if(S.profile.role!=='admin'||S.fetchingDrv)return;
   const addr={};S.board.forEach(b=>{if(b.loc&&b.cars&&b.cars.addr)addr[b.loc]=b.cars.addr});
@@ -94,6 +94,7 @@ async function fetchDrives(){
   }catch(e){S.mapsErr='Maps did not load.'}
   S.fetchingDrv=false;
 }
+function mapMsg(el,t){el.innerHTML='<div style="padding:14px;color:#ddd;font-size:14px">'+esc(t)+'</div>'}
 async function drawMap(){
   const el=document.getElementById('bmap');if(!el||!S.lastP)return;
   const ads=[];S.lastP.forEach(p=>{const ad=p.b.cars&&p.b.cars.addr;if(ad&&ads[ads.length-1]!==ad)ads.push(ad);if(p.b.shop&&p.b.shop.shop_addr)ads.push(p.b.shop.shop_addr)});
@@ -103,12 +104,13 @@ async function drawMap(){
     const map=new google.maps.Map(el,{zoom:11,center:{lat:32.78,lng:-96.8},disableDefaultUI:true,zoomControl:true});
     const key=ads.join('|');
     if(ads.length===1){
-      new google.maps.Geocoder().geocode({address:ads[0]},(r,st)=>{if(st==='OK'){map.setCenter(r[0].geometry.location);map.setZoom(14);new google.maps.Marker({map,position:r[0].geometry.location})}});
+      new google.maps.Geocoder().geocode({address:ads[0]},(r,st)=>{if(st==='OK'){map.setCenter(r[0].geometry.location);map.setZoom(14);new google.maps.Marker({map,position:r[0].geometry.location})}else mapMsg(el,'Google could not find the address ('+st+'). Use the Open in Google Maps button.')});
       return}
     let r=S.routes[key];
-    if(!r){r=await new Promise(res=>new google.maps.DirectionsService().route({origin:ads[0],destination:ads[ads.length-1],waypoints:ads.slice(1,-1).slice(0,23).map(a=>({location:a})),travelMode:'DRIVING'},(x,st)=>res(st==='OK'?x:null)));if(r)S.routes[key]=r}
+    if(!r){r=await new Promise(res=>new google.maps.DirectionsService().route({origin:ads[0],destination:ads[ads.length-1],waypoints:ads.slice(1,-1).slice(0,23).map(a=>({location:a})),travelMode:'DRIVING'},(x,st)=>{if(st!=='OK')S.dirSt=st;res(st==='OK'?x:null)}));if(r)S.routes[key]=r}
     if(r){const dr=new google.maps.DirectionsRenderer({map,directions:r,suppressMarkers:false})}
-  }catch(e){el.style.display='none'}
+    else mapMsg(el,'Google would not draw the route ('+(S.dirSt||'no answer')+'). Use the Open in Google Maps button.')
+  }catch(e){mapMsg(el,'The map did not load. Use the Open in Google Maps button. Your times use estimates.')}
 }
 
 /* ---------- the scheduling engine (same idea as the mockup) ---------- */
@@ -278,11 +280,22 @@ function carForm(c){c=c||{size:'Sedan',eyes:'off'};
   ${(S.ctasks||[]).map((t,i)=>`<div style="border:1px solid var(--line);border-radius:10px;padding:8px;margin-top:8px"><input id="ct_l${i}" value="${esc(t.label)}" placeholder="e.g. Check tire tread"><div class="two" style="margin-top:6px"><div><label>Minutes</label><input id="ct_m${i}" inputmode="numeric" value="${t.mins||''}"></div><div><label>How often</label><select id="ct_f${i}">${Object.keys(FREQ).map(k=>`<option value="${k}" ${(t.freq||'every')===k?'selected':''}>${FREQ[k]}</option>`).join('')}</select></div></div><label>Supplies</label><select id="ct_s${i}"><option value="" ${!t.supply?'selected':''}>None needed</option><option value="chance" ${t.supply==='chance'?'selected':''}>Chance brings them</option><option value="host" ${t.supply==='host'?'selected':''}>I leave them in the car</option></select><button class="btn ghost sm" style="margin-top:6px" onclick="ctRm(${i})">Remove task</button></div>`).join('')}
   <button class="btn ghost full" style="margin-top:8px" onclick="ctAdd()">+ Add a task</button>
   <div class="row" style="margin-top:14px"><button class="btn grow" onclick="saveCar()">Save car</button><button class="btn ghost" onclick="S.edit=null;S.cstash=null;S.ctFor=null;render()">Cancel</button></div></div>`}
+S.rec=null;S.recDel=null;S.recs={};
+async function openRec(id){if(S.rec===id){S.rec=null;return render()}S.rec=id;S.recDel=null;render();
+  const r=await sb.from('turn_photos').select('id,path,tag,kind,flag,created_at').eq('car_id',id).eq('permanent',true).order('created_at',{ascending:false}).limit(150);
+  const rows=r.data||[];let map={};if(rows.length){const u=await sb.storage.from('turn-photos').createSignedUrls(rows.map(x=>x.path),3600);(u.data||[]).forEach(x=>map[x.path]=x.signedUrl)}
+  S.recs[id]=rows.map(x=>({id:x.id,path:x.path,url:map[x.path],at:x.created_at,label:x.flag||PLAB[x.tag]||'Photo',kind:x.kind}));render()}
+async function delRec(id,path,car){if(S.recDel!==id){S.recDel=id;return render()}
+  await sb.storage.from('turn-photos').remove([path]);const r=await sb.from('turn_photos').delete().eq('id',id);S.recDel=null;if(r.error)return say(r.error.message,1);
+  S.recs[car]=(S.recs[car]||[]).filter(x=>x.id!==id);render()}
+function recBox(c){const open=S.rec===c.id,a=S.recs[c.id];
+  return `<div style="margin-top:8px"><button class="btn ghost sm" onclick="openRec('${c.id}')">${open?'Hide photo record':'Photo record (mess evidence and lockbox proof)'}</button>${open?(a?(a.length?`<div class="sub" style="margin-top:6px">Kept permanently with the date and time. Only you can delete them here${S.profile.role==='admin'?'':' (Chance can too)'}.</div><div class="thumbs">${a.map(x=>`<div class="th"><span class="tg">${esc(x.label)}</span><img src="${x.url}" onclick="window.open('${x.url}','_blank')" alt="photo"><div class="sub" style="font-size:11px">${esc(stampOf(x.at))}</div><button class="${S.recDel===x.id?'btn sm':'x'}" onclick="delRec('${x.id}','${esc(x.path)}','${c.id}')">${S.recDel===x.id?'Delete?':'✕'}</button></div>`).join('')}</div>`:'<div class="sub" style="margin-top:6px">Nothing saved for this car yet.</div>'):'<div class="sub" style="margin-top:6px">Loading…</div>'):''}</div>`}
 function carCard(c,adm){
   return `<div class="card"><div class="row"><div class="grow"><h3>${esc(c.name)}</h3><div class="sub">${esc(c.plate||'No plate yet')} · ${esc(c.size)}</div></div><span class="pill">Eyes &amp; Ears: ${EYES[c.eyes]}</span></div>
   <div style="margin-top:8px">${[['Parked at',c.addr],['Spot',c.spot],['Lockbox / gate',c.lockbox],['GPS tracker',c.gps],['Instructions',c.instructions]].filter(x=>x[1]).map(x=>`<div class="kv"><span>${x[0]}</span><span style="text-align:right">${esc(x[1])}</span></div>`).join('')}</div>
   ${(c.tasks||[]).length?`<div style="margin-top:8px" class="sub"><b style="color:var(--ink)">Extra tasks</b>${c.tasks.map(t=>`<div class="kv"><span>${esc(t.label)}</span><span>${t.mins} min · ${FREQ[t.freq||'every']}</span></div>`).join('')}</div>`:''}
   ${dmgBox(c)}
+  ${recBox(c)}
   ${adm?`<div class="row" style="margin-top:10px"><button class="btn ghost sm" onclick="S.edit='${c.id}';S.editHost=null;render()">Edit</button></div>`:(S.del===c.id?`<div class="row" style="margin-top:10px"><span class="sub grow">Remove this car?</span><button class="btn sm" onclick="delCar('${c.id}')">Yes, remove</button><button class="btn ghost sm" onclick="S.del=null;render()">No</button></div>`:`<div class="row" style="margin-top:10px"><button class="btn sm" onclick="bfInit('${c.id}');S.view='book';render()">Book a turn</button><button class="btn ghost sm" onclick="bfAsap('${c.id}')">Car is back: turn ASAP</button><button class="btn ghost sm" onclick="S.edit='${c.id}';render()">Edit</button><button class="btn ghost sm" onclick="S.del='${c.id}';render()">Remove</button></div>`)}</div>`}
 
 /* ---------- host: book a turn ---------- */
@@ -470,28 +483,30 @@ function boardView(){
 /* ---------- photos ---------- */
 async function loadPhotos(ids){
   ids=(ids||[]).filter(Boolean);if(!ids.length)return;
-  const r=await sb.from('turn_photos').select('id,turn_id,path,tag').in('turn_id',ids).order('created_at');
+  const r=await sb.from('turn_photos').select('id,turn_id,path,tag,kind,flag,permanent,created_at').in('turn_id',ids).order('created_at');
   const rows=r.data||[];ids.forEach(i=>S.photos[i]=[]);
   if(!rows.length)return;
   const u=await sb.storage.from('turn-photos').createSignedUrls(rows.map(x=>x.path),3600);
   const map={};(u.data||[]).forEach(x=>map[x.path]=x.signedUrl);
-  rows.forEach(x=>S.photos[x.turn_id].push({id:x.id,path:x.path,tag:x.tag,url:map[x.path]}));
+  rows.forEach(x=>S.photos[x.turn_id].push({id:x.id,path:x.path,tag:x.tag,kind:x.kind,flag:x.flag,permanent:x.permanent,at:x.created_at,url:map[x.path]}));
 }
-function compress(file){return new Promise(res=>{const img=new Image(),url=URL.createObjectURL(file);
-  img.onload=()=>{const m=1600,sc=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>{URL.revokeObjectURL(url);res(b||file)},'image/jpeg',.82)};
+function compress(file,stamp){return new Promise(res=>{const img=new Image(),url=URL.createObjectURL(file);
+  img.onload=()=>{const m=1600,sc=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);const g=c.getContext('2d');g.drawImage(img,0,0,c.width,c.height);if(stamp){const tx=new Date().toLocaleString([], {dateStyle:'medium',timeStyle:'short'}),fs=Math.max(16,Math.round(c.width/38));g.font='bold '+fs+'px sans-serif';const w=g.measureText(tx).width;g.fillStyle='rgba(0,0,0,.6)';g.fillRect(8,c.height-fs-18,w+16,fs+12);g.fillStyle='#fff';g.fillText(tx,16,c.height-14)}c.toBlob(b=>{URL.revokeObjectURL(url);res(b||file)},'image/jpeg',.82)};
   img.onerror=()=>{URL.revokeObjectURL(url);res(file)};img.src=url})}
-async function uploadPhotos(input,tag){
+async function uploadPhotos(input,tag,kind,flag){
   const t=S.active,files=[...input.files];if(!t||!files.length)return;
+  const perm=kind==='evidence'||kind==='proof';
   repSave();S.up={n:0,total:files.length,err:0};S.nopOk=false;render();
   for(const f of files){
-    const blob=await compress(f),path=t.id+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';
+    const blob=await compress(f,perm),path=t.id+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';
     const u=await sb.storage.from('turn-photos').upload(path,blob,{contentType:'image/jpeg'});
     if(u.error){S.up.err++;S.up.last=u.error.message;continue}
-    const r=await sb.from('turn_photos').insert({turn_id:t.id,host_id:t.host_id,path,tag:tag||'turn'});
+    const r=await sb.from('turn_photos').insert({turn_id:t.id,host_id:t.host_id,path,tag:tag||'turn',kind:kind||'turn',flag:flag||null,car_id:perm?t.car_id:null,permanent:perm});
     if(r.error){S.up.err++;S.up.last=r.error.message;await sb.storage.from('turn-photos').remove([path]);continue}
     S.up.n++;const e=$('upst');if(e)e.textContent='Uploaded '+S.up.n+' of '+S.up.total+'…';
   }
   const res=S.up;S.up=null;await loadPhotos([t.id]);render();
+
   res.err?say(res.err+' photo'+(res.err>1?'s':'')+' failed to upload'+(res.last?' ('+res.last+')':'')+'. Try those again.',1):say(res.n+' photo'+(res.n>1?'s':'')+' saved.');
 }
 async function delPhoto(id,path){
@@ -502,13 +517,20 @@ async function keepToggle(id,keep){
   const t=S.turns.find(x=>x.id===id)||S.hist.find(x=>x.id===id);if(t)t.keep=keep;say(keep?'Photos will be kept.':'Photos will be deleted 15 days after the turn.')}
 async function purgeOld(){
   try{const cut=new Date(Date.now()-15*864e5).toISOString();
-  const r=await sb.from('turn_photos').select('id,path,turns!inner(keep)').lt('created_at',cut).eq('turns.keep',false).limit(200);
+  const r=await sb.from('turn_photos').select('id,path,turns!inner(keep)').lt('created_at',cut).eq('turns.keep',false).eq('permanent',false).limit(200);
   if(r.error||!r.data||!r.data.length)return;
   await sb.storage.from('turn-photos').remove(r.data.map(x=>x.path));
   await sb.from('turn_photos').delete().in('id',r.data.map(x=>x.id))}catch(e){}}
-const phCount=tid=>{const a=S.photos[tid]||[],n=k=>a.filter(p=>p.tag===k).length;return n('before')+' before, '+n('after')+' after'+(a.length-n('before')-n('after')?', '+(a.length-n('before')-n('after'))+' other':'')};
+const phCount=tid=>{const a=S.photos[tid]||[],n=k=>a.filter(p=>p.tag===k).length,ev=a.filter(p=>p.kind==='evidence').length,pr=a.filter(p=>p.kind==='proof').length;return n('after')+' after'+(ev?', '+ev+' evidence':'')+(pr?', '+pr+' lockbox/spot proof':'')};
 const tagLab={before:'Before',after:'After'};
-const thumbs=(tid,del)=>{const a=S.photos[tid]||[];return a.length?`<div class="thumbs">${a.map(p=>`<div class="th">${tagLab[p.tag]?`<span class="tg">${tagLab[p.tag]}</span>`:''}<img src="${p.url}" onclick="window.open('${p.url}','_blank')" alt="photo">${del?`<button class="x" onclick="delPhoto('${p.id}','${esc(p.path)}')">✕</button>`:''}</div>`).join('')}</div>`:''};
+const PLAB={lock:'Lockbox locked',loc:'Where the lockbox is',spot:'Car in its spot'};
+const thumbList=(a,del)=>a.length?`<div class="thumbs">${a.map(p=>`<div class="th"><img src="${p.url}" onclick="window.open('${p.url}','_blank')" alt="photo"><div class="sub" style="font-size:11px">${esc(stampOf(p.at))}</div>${del?`<button class="x" onclick="delPhoto('${p.id}','${esc(p.path)}')">✕</button>`:''}</div>`).join('')}</div>`:'';
+const photosOf=(tid,f)=>(S.photos[tid]||[]).filter(f);
+const evUp=(el,i)=>uploadPhotos(el,'evidence','evidence',FLG[i][0]);
+const proofList=c=>PROOF.filter(x=>x[0]==='spot'||c.lockbox);
+const PROOF=[['lock','Lockbox locked','Close-up of the lockbox shut and locked'],['loc','Where the lockbox is','Wide shot showing where it is mounted or hidden'],['spot','Car in its spot','Whole car showing the spot, level or space number']];
+const stampOf=iso=>iso?new Date(iso).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}):'';
+const thumbs=(tid,del)=>{const a=S.photos[tid]||[];return a.length?`<div class="thumbs">${a.map(p=>`<div class="th">${(p.flag||tagLab[p.tag]||PLAB[p.tag])?`<span class="tg">${esc(p.flag||tagLab[p.tag]||PLAB[p.tag])}</span>`:''}<img src="${p.url}" onclick="window.open('${p.url}','_blank')" alt="photo">${del?`<button class="x" onclick="delPhoto('${p.id}','${esc(p.path)}')">✕</button>`:''}</div>`).join('')}</div>`:''};
 
 /* ---------- timer, turn report, history ---------- */
 const fmtT=iso=>{const d=new Date(iso);return fmt(d.getHours()*60+d.getMinutes())};
@@ -550,7 +572,7 @@ function repSave(){
 function repToggle(){repSave();render()}
 function addEx(){repSave();S.rep.ex=(S.rep.ex||[]).concat([{label:'',price:''}]);render()}
 function rmEx(i){repSave();S.rep.ex.splice(i,1);repSave();render()}
-function markAll(){repSave();STD.forEach((f,i)=>S.rep.tasks[i]=true);repSave();render()}
+function markAll(){repSave();const R=S.rep;R.tasks=R.tasks||{};STD.forEach((f,i)=>R.tasks[i]=true);R.ctasks=R.ctasks||{};(S.dueAct||[]).forEach(t=>R.ctasks[t.id]=true);const c=(S.active&&S.active.cars)||{};if(c.eyes&&c.eyes!=='off')R.eyes=true;try{localStorage.setItem('draft_'+S.active.id,JSON.stringify(R))}catch(e){}render()}
 async function startTurn(bid){
   if(S.active)return say('Finish the turn you already have running first.',1);
   const b=S.board.find(x=>x.id===bid);if(!b)return;
@@ -565,12 +587,11 @@ function turnView(){
   const t=S.active;if(!t)return `<h1>No turn running</h1><p class="sub">Start one from the Today board.</p><button class="btn full" onclick="nav('today')">Go to Today</button>`;
   const c=t.cars||{},R=S.rep;R.flags=R.flags||{};R.tasks=R.tasks||{};
   const ch=R.found?[]:allCharges(R,c),total=ch.reduce((a,x)=>a+x.price,0);
-  const act=R.act!==undefined&&R.act!==''?R.act:Math.max(1,Math.round(elapsed(t)/60));
-  return `<h1>${esc(c.name)}</h1><div class="sub">${esc((c.profiles||{}).name||'')} · started ${fmtT(t.started_at)} · budget ${t.budget_mins} min</div>
+    return `<h1>${esc(c.name)}</h1><div class="sub">${esc((c.profiles||{}).name||'')} · started ${fmtT(t.started_at)} · budget ${t.budget_mins} min</div>
   <div class="card"><div class="row"><div class="grow"><div class="sub">Timer</div><div class="tmv" style="font-size:38px">${clk(elapsed(t))}</div></div><div class="sub" style="text-align:right">${esc(c.addr||'')}<br>${esc(c.spot||'')}${c.lockbox?' · '+esc(c.lockbox):''}</div></div>${c.instructions?`<div class="sub" style="margin-top:6px">Instructions: ${esc(c.instructions)}</div>`:''}</div>
   <div id="repwrap" oninput="repSave()">
   <label class="chk"><input type="checkbox" id="r_found" ${R.found?'checked':''} onchange="repToggle()"> Couldn’t do it: car not found or no access (puts the turn on hold, no charge)</label>
-  ${R.found?'':`<h2>1. Check-in: what did you see?</h2><div class="card">${FLG.map((f,i)=>`<label class="chk"><input type="checkbox" id="r_f${i}" ${R.flags[i]?'checked':''} onchange="repToggle()"> ${f[0]}</label>`).join('')}<div class="sub">Pick what you found. The price attaches automatically below. Your photos are the record. Flagging damage is only a courtesy, the host compares the before and after photos.</div></div>
+  ${R.found?'':`<h2>1. Check-in: what did you see?</h2><div class="card">${FLG.map((f,i)=>`<label class="chk"><input type="checkbox" id="r_f${i}" ${R.flags[i]?'checked':''} onchange="repToggle()"> ${f[0]}</label>${R.flags[i]?(()=>{const ph=photosOf(t.id,p=>p.kind==='evidence'&&p.flag===f[0]);return `<div class="card ${ph.length?'':'warn'}" style="margin:4px 0 10px"><div class="sub" style="color:var(--ink)"><b>Take a photo of what you see</b> ${ph.length?'✓':'(needed to charge for it)'}. Saved to this car’s record with the date and time, and never auto-deleted.</div><label class="btn ${ph.length?'ghost':''} sm" style="cursor:pointer;display:inline-block;margin-top:6px">${ph.length?'Add another photo':'Take photo'}<input type="file" accept="image/*" capture="environment" hidden onchange="evUp(this,${i})"></label>${thumbList(ph,true)}</div>`})():''}`).join('')}<div class="sub">Pick what you found. The price attaches automatically below. Flagging damage is only a courtesy.</div></div>
   <h2>2. Work done</h2><div class="card">${STD.map((x,i)=>`<label class="chk"><input type="checkbox" id="r_t${i}" ${R.tasks[i]?'checked':''} onchange="repToggle()"> ${x}</label>`).join('')}${(S.dueAct||[]).map(t=>`<label class="chk"><input type="checkbox" id="r_ct_${t.id}" ${(R.ctasks||{})[t.id]?'checked':''} onchange="repToggle()"> ${esc(t.label)} <span class="sub">(host’s task, ${t.mins} min${t.supply==='chance'?', you bring supplies':t.supply==='host'?', host leaves supplies':''})</span></label>`).join('')}${c.eyes&&c.eyes!=='off'?`<label class="chk"><input type="checkbox" id="r_eyes" ${R.eyes?'checked':''} onchange="repToggle()"> <span><b>Eyes &amp; Ears check</b> (tire tread and pressure, wipers, washer fluid, warning lights) +$5</span></label>`:''}<button class="btn ghost sm" onclick="markAll()">Mark all done</button><div class="hint sub" style="margin-top:6px">Anything left unchecked shows to the host as “Not done”.</div></div>
   <h2>3. Fuel and costs</h2><div class="card"><div class="two"><div><label>Fuel level</label><input id="r_fuel" value="${esc(R.fuel)}" placeholder="e.g. Full"></div><div><label>Odometer</label><input id="r_odo" value="${esc(R.odo)}" placeholder="e.g. 48,212"></div></div>
   <div class="two"><div><label>Gas $</label><input id="r_gas" inputmode="decimal" value="${esc(R.gas)}" placeholder="e.g. 38.50"></div><div><label>Wash $</label><input id="r_wash" inputmode="decimal" value="${esc(R.wash)}" placeholder="e.g. 14.00"></div></div>
@@ -578,15 +599,16 @@ function turnView(){
   <label>Parked at</label><input id="r_parked" value="${esc(R.parked!==undefined?R.parked:c.spot)}" placeholder="e.g. Level 2, spot 31"></div>
   <h2>4. Charges</h2><div class="card">${ch.map(x=>`<div class="kv"><span>${esc(x.label)}<div class="sub">${esc(x.why)}</div></span><b>${money(x.price)}</b></div>`).join('')||'<div class="sub">Nothing beyond the flat turn price.</div>'}${(R.ex||[]).map((x,i)=>`<div class="row" style="margin-top:8px"><input id="r_xl${i}" value="${esc(x.label)}" placeholder="What did you do? e.g. Coffee stain, rear seat"><input id="r_xp${i}" style="width:90px" inputmode="decimal" value="${esc(x.price)}" placeholder="$"><button class="btn ghost sm" onclick="rmEx(${i})">✕</button></div>`).join('')}
   <button class="btn ghost sm" style="margin-top:8px" onclick="addEx()">+ Other charge</button>${ch.length?`<div class="kv" style="border-top:1px solid var(--line);margin-top:8px;padding-top:6px"><b>Extra charges</b><b>${money(total)}</b></div>`:''}</div>
-  <h2>5. Photos</h2><div class="card"><div class="sub" style="color:var(--ink)"><b>Your photos are the record.</b> Every side, the interior, wheels, dash and odometer. The host compares before and after and files any Turo claim. Photos delete 15 days after the turn unless kept (flagged turns are kept automatically).</div>
-  <div class="two" style="margin-top:10px"><div><label>Before photos (take these first)</label><input type="file" accept="image/*" multiple onchange="uploadPhotos(this,'before')"></div><div><label>After photos (when finished)</label><input type="file" accept="image/*" multiple onchange="uploadPhotos(this,'after')"></div></div><div class="sub" id="upst" style="margin-top:6px">${S.up?'Uploading '+S.up.total+'…':phCount(t.id)}</div>${thumbs(t.id,true)}</div>`}
-  <h2>${R.found?'Notes':'6. Notes and time'}</h2><div class="card"><label>Notes for the host</label><textarea id="r_notes" rows="3" placeholder="e.g. Rear seat stain came out. Front-right tire was low, filled to 35 PSI.">${esc(R.notes)}</textarea>
-  ${R.found?'':`<label>Minutes the work actually took</label><input id="r_act" inputmode="numeric" value="${esc(act)}"><div class="sub">Filled from your timer. Change it if you paused the clock.</div>`}</div></div>
+  <h2>5. Proof photos</h2><div class="card"><div class="sub" style="color:var(--ink)">Taken with the camera, stamped with the date and time, and kept in this car’s record permanently. Both you and the host can see and delete them later.</div>${proofList(c).map(x=>{const ph=photosOf(t.id,p=>p.kind==='proof'&&p.tag===x[0]);return `<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:8px"><b>${x[1]}</b> ${ph.length?'✓':'<span style="color:var(--red)">*</span>'}<div class="sub">${x[2]}</div><label class="btn ${ph.length?'ghost':''} sm" style="cursor:pointer;display:inline-block;margin-top:6px">${ph.length?'Retake':'Take photo'}<input type="file" accept="image/*" capture="environment" hidden onchange="uploadPhotos(this,'${x[0]}','proof')"></label>${thumbList(ph,true)}</div>`}).join('')}</div>
+  <h2>6. After photos</h2><div class="card"><div class="sub" style="color:var(--ink)"><b>Take these when you finish.</b> Every side, the interior, wheels, dash and odometer. They delete 15 days after the turn unless kept. Flagged turns are kept automatically.</div>
+  <label class="btn sm" style="cursor:pointer;display:inline-block;margin-top:8px">Add after photos<input type="file" accept="image/*" multiple hidden onchange="uploadPhotos(this,'after')"></label><div class="sub" id="upst" style="margin-top:6px">${S.up?'Uploading '+S.up.total+'…':phCount(t.id)}</div>${thumbList(photosOf(t.id,p=>p.tag==='after'),true)}</div>`}
+  <h2>${R.found?'Notes':'7. Notes and time'}</h2><div class="card"><label>Notes for the host</label><textarea id="r_notes" rows="3" placeholder="e.g. Rear seat stain came out. Front-right tire was low, filled to 35 PSI.">${esc(R.notes)}</textarea>
+  ${R.found?'':`<div class="kv" style="margin-top:10px"><span>Time on the clock<div class="sub">Counted automatically. Pauses are left out.</div></span><b><span class="tmv">${clk(elapsed(t))}</span></b></div>`}</div></div>
   <button class="btn full" onclick="postTurn()">${R.found?'Put on hold and tell the host':'Finish and post the report'}</button>`}
 async function postTurn(){
   repSave();const t=S.active,R=S.rep,c=t.cars||{},hold=!!R.found;
-  if(!hold){const ph=S.photos[t.id]||[],nb=ph.filter(p=>p.tag==='before').length,na=ph.filter(p=>p.tag==='after').length;if((!nb||!na)&&!S.nopOk){S.nopOk=true;return say('Missing photos: '+(nb?'':'no BEFORE photos. ')+(na?'':'no AFTER photos. ')+'Your photos are the record. Add them, or tap the button again to post anyway.',1)}}
-  const act=hold?Math.max(1,Math.round(elapsed(t)/60)):(+R.act||Math.max(1,Math.round(elapsed(t)/60)));
+  if(!hold&&!S.nopOk){const ph=S.photos[t.id]||[],m=[];if(!ph.some(p=>p.tag==='after'))m.push('no AFTER photos');FLG.forEach((f,i)=>{if(R.flags[i]&&!ph.some(p=>p.kind==='evidence'&&p.flag===f[0]))m.push('no photo of: '+f[0])});proofList(c).forEach(x=>{if(!ph.some(p=>p.kind==='proof'&&p.tag===x[0]))m.push('no proof photo: '+x[1])});if(m.length){S.nopOk=true;return say('Missing: '+m.join('; ')+'. Your photos are your proof if there is ever a dispute. Add them, or tap the button again to post anyway.',1)}}
+  const act=Math.max(1,Math.round(elapsed(t)/60));
   const flags=hold?[]:FLG.filter((f,i)=>R.flags[i]).map(f=>f[0]);
   const tasks=hold?[]:STD.map((x,i)=>({label:x,done:!!R.tasks[i]})).concat(c.eyes&&c.eyes!=='off'?[{label:'Eyes & Ears check',done:!!R.eyes}]:[]).concat((S.dueAct||[]).map(x=>({label:x.label,done:!!(R.ctasks||{})[x.id]})));
   const taskMins=hold?0:(S.dueAct||[]).filter(x=>(R.ctasks||{})[x.id]).reduce((a,x)=>a+(+x.mins||0),0);
