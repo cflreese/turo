@@ -804,7 +804,7 @@ function plannerView(){
   // decisions
   const D=[];
   P.forEach(p=>{const r=p.b.raw||{};if(p.b.shop)return;
-    if(day===today&&!S.active&&r.dropped_at&&r.status==='scheduled')D.push({k:'b',id:p.b.id,u:urgKey(r.ret_day,r.ret_min),dot:'g',t:'Arrived early · '+esc(p.b.cars.name),s:'Dropped off '+fmtT(r.dropped_at)+' · planned '+fmt(p.st),btn:'Start early?'});
+    if(day===today&&!S.active&&r.dropped_at&&r.status==='scheduled')D.push({k:'b',id:p.b.id,u:urgKey(r.ret_day,r.ret_min),dot:'g',t:'Arrived early · '+esc(p.b.cars.name),s:'Dropped off '+fmtT(r.dropped_at)+' · planned '+fmt(p.st)+(p.late>0?' · <span class="late">'+Math.round(p.late)+' min late as planned</span>':''),btn:'Start early?'});
     else if(p.late>0)D.push({k:'l',id:p.b.id,u:urgKey(r.ret_day,r.ret_min),dot:'r',t:'Running late · '+esc(p.b.cars.name),s:Math.round(p.late)+' min past the '+fmt(p.b.deadline)+' pick-up',btn:'Fix it'})});
   (S.reqs||[]).filter(r=>r.status==='new'&&r.day===day&&r.kind!=='change').forEach(r=>D.push({k:'r',id:r.id,u:urgKey(r.ret_day,r.ret_min),dot:'v',t:KIND[r.kind]+' · '+esc((r.cars||{}).name||''),s:esc(((r.profiles||{}).name||'Host'))+' · '+esc(reqWhen(r)),btn:'Try it'}));
   D.sort((a,b)=>a.u<b.u?-1:a.u>b.u?1:0);
