@@ -2,6 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Reese Consulting LLC | Turo turnaround service</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0f172a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Reese"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="description" content="Flat-rate Turo turnaround service: cleaning, fuel, staging and parking between guests. Reese Consulting LLC, Texas.">
 <meta name="theme-color" content="#0b0b0c"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="robots" content="noindex">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0b0c'/%3E%3Ctext x='32' y='43' font-family='Arial' font-size='30' font-weight='700' fill='%23d92b2b' text-anchor='middle'%3ERC%3C/text%3E%3C/svg%3E">
@@ -47,7 +48,7 @@ const $=id=>document.getElementById(id), v=id=>($(id)||{}).value||'';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const say=(m,e)=>{S.msg=e?null:m;S.err=e?m:null;render()};
 const nav=(view)=>{S.view=view;S.edit=null;S.msg=S.err=null;S.cancel=null;S.del=null;if(view==='book')bfInit();render();if(view==='today')loadBoard();if(view==='bookings'){loadMyBookings();loadOffers()};if(view==='history')loadHistory();if(view==='alerts')openAlerts();if(view==='bills')loadBills();if(view==='requests')loadReqs();if(view==='messages'){S.mh=null;loadMsgs()};if(view==='records'){S.rs.tab='act';loadActivity()};if(view==='hosts'){S.hs=null}};
-const banner=()=>(S.err?`<div class="msg err">${esc(S.err)}</div>`:'')+(S.msg?`<div class="msg ok">${esc(S.msg)}</div>`:'');
+const banner=()=>(typeof navigator!=='undefined'&&navigator.onLine===false?'<div class="msg err">No signal. Photos you take are saved on this phone and upload when signal returns. Posting a report needs signal.</div>':'')+(S.qn?`<div class="msg err">${S.qn} photo${S.qn===1?'':'s'} saved on this phone, waiting to upload. Keep the app open and they send automatically.</div>`:'')+(S.err?`<div class="msg err">${esc(S.err)}</div>`:'')+(S.msg?`<div class="msg ok">${esc(S.msg)}</div>`:'');
 const head=()=>`<div class="top"><div class="brand"><b>Reese Consulting LLC</b><div class="sub">Turo turnaround service</div></div>${S.user?`<div class="row" style="gap:8px"><button class="btn ghost sm" aria-label="Alerts" onclick="nav('alerts')">&#128276;${unread()?` <b class="bn">${unread()}</b>`:''}</button><button class="btn ghost sm" onclick="signOut()">Sign out</button></div>`:''}</div>`;
 
 /* ---------- dates and times ---------- */
@@ -75,9 +76,11 @@ function loadMaps(){
   return mapsP;
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-function dirLeg(o,d){return new Promise(res=>{new google.maps.DirectionsService().route({origin:o,destination:d,travelMode:'DRIVING'},(r,st)=>{if(st!=='OK')S.dirSt=st;res(st==='OK'?r:null)})})}
+function depTime(){const n=Date.now()+90000;if(S.day===todayS())return new Date(n);const d=new Date(S.day+'T09:00:00');return d.getTime()>n?d:new Date(n)}
+function dirLeg(o,d,when){return new Promise(res=>{const q={origin:o,destination:d,travelMode:'DRIVING'};if(when)q.drivingOptions={departureTime:when,trafficModel:'bestguess'};new google.maps.DirectionsService().route(q,(r,st)=>{if(st!=='OK')S.dirSt=st;res(st==='OK'?r:null)})})}
 async function fetchDrives(){
   if(S.profile.role!=='admin'||S.fetchingDrv)return;
+  if(S.drvDay!==S.day){S.drv={};S.drvTry={};S.drvDay=S.day}
   const addr={};S.board.forEach(b=>{if(b.loc&&b.cars&&b.cars.addr)addr[b.loc]=b.cars.addr});
   const locs=Object.keys(addr).slice(0,6),todo=[];
   locs.forEach(a=>locs.forEach(b=>{if(a!==b&&S.drv[a+'>'+b]==null&&!S.drvTry[a+'>'+b])todo.push([a,b])}));
@@ -86,8 +89,8 @@ async function fetchDrives(){
   try{
     await loadMaps();
     for(const [a,b] of todo){
-      S.drvTry[a+'>'+b]=1;const r=await dirLeg(addr[a],addr[b]);
-      if(r){const secs=r.routes[0].legs[0].duration.value;S.drv[a+'>'+b]=Math.max(3,Math.ceil(secs/60*1.15/5)*5)}
+      S.drvTry[a+'>'+b]=1;const r=await dirLeg(addr[a],addr[b],depTime());
+      if(r){const L=r.routes[0].legs[0],secs=(L.duration_in_traffic||L.duration).value;S.drv[a+'>'+b]=Math.max(3,Math.ceil(secs/60*1.15/5)*5)}
       await sleep(150);
     }
     render();
@@ -502,7 +505,9 @@ function boardView(){
   const strip=`<div class="days">${days.map(d=>`<button class="day ${S.day===d?'on':''} ${isOpen(d)?'':'off'}" onclick="S.day='${d}';S.board=[];render();loadBoard()"><span>${DOW[pdate(d).getDay()]}</span><b>${pdate(d).getDate()}</b><span>${isOpen(d)?'':'closed'}</span></button>`).join('')}</div>`;
   const total=P.reduce((a,p)=>a+p.b.mins,0),drive=P.reduce((a,p,i)=>a+(i?p.drive:0),0);
   let h=offerBox+strip+`<h1>${dlab(S.day)}</h1><div class="sub">${P.length} stop${P.length===1?'':'s'} · ${Math.round(total/6)/10} hrs of work · about ${drive} min driving${P.length?' · done around '+fmt(P[P.length-1].en):''}</div>`;
-  if(late.length)h+=`<div class="card warn"><b class="late">${late.length} car${late.length>1?'s':''} would miss a guest pick-up</b><div class="sub" style="color:var(--ink)">${late.map(p=>esc(p.b.cars.name)+' by '+p.late+' min').join(', ')}. Contact the host.</div><div class="btns" style="margin-top:8px">${late.filter(p=>!p.b.shop&&(p.b.cars.profiles||{}).email).map(p=>`<a class="btn sm" href="${lateMail(p)}" style="text-decoration:none">Email ${esc(((p.b.cars.profiles||{}).name||'host').split(' ')[0])} about ${esc(p.b.cars.name)}</a>`).join('')}</div></div>`;
+  {const bring={};P.forEach(p=>{if(p.b.shop)return;const cid=(p.b.cars||{}).id;((S.dueBy||{})[cid]||[]).filter(k=>k.supply==='chance').forEach(k=>{(bring[k.label]=bring[k.label]||[]).push(p.b.cars.name)})});const hostSup=[];P.forEach(p=>{if(p.b.shop)return;const cid=(p.b.cars||{}).id;((S.dueBy||{})[cid]||[]).filter(k=>k.supply==='host').forEach(k=>hostSup.push(k.label+' ('+p.b.cars.name+')'))});const ee=P.filter(p=>!p.b.shop&&p.b.cars&&p.b.cars.eyes&&p.b.cars.eyes!=='off');
+    if(Object.keys(bring).length||hostSup.length||ee.length)h+=`<div class="card"><b>What to bring today</b>${Object.keys(bring).map(k=>`<div class="kv"><span>• ${esc(k)}</span><span style="text-align:right">${bring[k].map(esc).join(', ')}</span></div>`).join('')}${ee.length?`<div class="kv"><span>• Tire gauge, wiper and washer check</span><span style="text-align:right">${ee.map(p=>esc(p.b.cars.name)).join(', ')}</span></div>`:''}${hostSup.length?`<div class="sub" style="margin-top:4px">Host leaves in the car: ${hostSup.map(esc).join(', ')}</div>`:''}</div>`}
+  if(late.length)h+=`<div class="card warn"><b class="late">${late.length} car${late.length>1?'s':''} would miss a guest pick-up</b><div class="sub" style="color:var(--ink)">${late.map(p=>esc(p.b.cars.name)+' by '+p.late+' min').join(', ')}. Contact the host.</div><div class="btns" style="margin-top:8px">${late.filter(p=>!p.b.shop&&(p.b.cars.profiles||{}).email).map(p=>`<a class="btn sm" href="${lateMail(p)}" style="text-decoration:none">Email ${esc(((p.b.cars.profiles||{}).name||'host').split(' ')[0])} about ${esc(p.b.cars.name)}</a>`).join('')}</div>${late.filter(p=>!p.b.shop).map(p=>{const nd=nextOpenDays(2).find(d=>d>S.day);if(!nd)return '';const e=S.set.start_min,dl=Math.min(S.set.end_min,Math.max(p.b.deadline||0,e+(p.b.mins||45)+60));return `<div class="kv" style="margin-top:6px"><span>Suggested fix: move ${esc(p.b.cars.name)} to ${dlab(nd)}, ready ${fmt(e)}, pick-up ${fmt(dl)}</span><button class="btn ghost sm" onclick="quickOffer('${p.b.id}','${nd}',${e},${dl})">Offer it</button></div>`}).join('')}</div>`;
   {const dr=(S.reqs||[]).filter(r=>r.status==='accepted'&&r.day===S.day&&r.kind!=='special'&&r.kind!=='shop');if(dr.length)h+=`<div class="card warn"><b>Also on ${dlab(S.day)} (not in the route above)</b>${dr.map(r=>`<div class="kv"><span>${KIND[r.kind]}: ${esc((r.cars||{}).name||'')}</span><span style="text-align:right">${r.time_min!=null?fmt(r.time_min):''} ${esc(r.shop_name||'')}</span></div>`).join('')}<div class="sub">Block that time in your head when you read the stops below.</div></div>`}
   if(P.length)h+=`<div id="bmap" style="height:220px;border-radius:12px;margin:10px 0;overflow:hidden;background:#161616"></div>`;
   if(P.length){const u=routeUrl(P);if(u)h+=`<div class="btns" style="margin:10px 0"><a class="btn sm" href="${u}" target="_blank" rel="noopener" style="text-decoration:none">Open the whole day in Google Maps</a></div>`}
@@ -518,7 +523,7 @@ function boardView(){
     ${(()=>{const r=p.b.raw||{},hd=(r.heads_up||[]).map(k=>(HEADS.find(h=>h[0]===k)||[0,k])[1]);return (r.fuel&&r.fuel!=='unsure'?`<div class="kv"><span>Fuel level now</span><span>${(FUELS.find(x=>x[0]===r.fuel)||[0,r.fuel])[1]}</span></div>`:'')+(hd.length?`<div class="kv"><span>Heads-up from host</span><span style="text-align:right;color:#f0b429">${hd.join(', ')}</span></div>`:'')+(r.notes?`<div class="kv"><span>Host’s note</span><span style="text-align:right">${esc(r.notes)}</span></div>`:'')})()}
     ${c.lockbox?`<div class="kv"><span>Lockbox / gate</span><span>${esc(c.lockbox)}</span></div>`:''}${c.instructions?`<div class="kv"><span>Instructions</span><span style="text-align:right">${esc(c.instructions)}</span></div>`:''}
     <div class="row" style="margin-top:10px;flex-wrap:wrap">${S.day===todayS()&&!S.active?`${(p.b.raw||{}).en_route_at?`<span class="sub">On the way since ${fmtT(p.b.raw.en_route_at)}</span>`:`<button class="btn ghost sm" onclick="enRoute('${p.b.id}')">On my way</button>`}<button class="btn sm" onclick="startTurn('${p.b.id}')">Start timer</button>`:''}<button class="btn ghost sm" onclick="S.firstId=S.firstId==='${p.b.id}'?null:'${p.b.id}';render()">${S.firstId===p.b.id?'Undo: do this first':'Do this one first'}</button><button class="btn ghost sm" onclick="S.offer='${p.b.id}';render();window.scrollTo(0,0)">Offer another time</button>${c.addr?`<a class="btn ghost sm" href="${mapsNav(c.addr)}" target="_blank" rel="noopener" style="text-decoration:none">Navigate</a>`:''}${S.cancel===p.b.id?`<span class="sub grow">Cancel it?</span><button class="btn sm" onclick="cancelBooking('${p.b.id}')">Yes</button><button class="btn ghost sm" onclick="S.cancel=null;render()">No</button>`:`<button class="btn ghost sm" onclick="S.cancel='${p.b.id}';render()">Cancel</button>`}</div></div>`}).join('')||`<div class="card sub">${isOpen(S.day)?'Nothing booked for this day yet.':'Closed this day.'}</div>`;
-  return h+`<p class="sub">${S.mapsErr?esc(S.mapsErr)+' ':''}Drive times ${Object.keys(S.drv).length?'use live Google Maps estimates (with a safety cushion)':'are estimates ('+S.set.drive_min+' min between different locations, 0 in the same lot)'}, and are 0 in the same lot.</p>`}
+  return h+`<p class="sub">${S.mapsErr?esc(S.mapsErr)+' ':''}Drive times ${Object.keys(S.drv).length?'use Google Maps with live traffic for the time of day (plus a safety cushion)':'are estimates ('+S.set.drive_min+' min between different locations, 0 in the same lot)'}, and are 0 in the same lot.</p>`}
 
 
 /* ---------- photos ---------- */
@@ -534,20 +539,42 @@ async function loadPhotos(ids){
 function compress(file,stamp){return new Promise(res=>{const img=new Image(),url=URL.createObjectURL(file);
   img.onload=()=>{const m=1600,sc=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);const g=c.getContext('2d');g.drawImage(img,0,0,c.width,c.height);if(stamp){const tx=new Date().toLocaleString([], {dateStyle:'medium',timeStyle:'short'}),fs=Math.max(16,Math.round(c.width/38));g.font='bold '+fs+'px sans-serif';const w=g.measureText(tx).width;g.fillStyle='rgba(0,0,0,.6)';g.fillRect(8,c.height-fs-18,w+16,fs+12);g.fillStyle='#fff';g.fillText(tx,16,c.height-14)}c.toBlob(b=>{URL.revokeObjectURL(url);res(b||file)},'image/jpeg',.82)};
   img.onerror=()=>{URL.revokeObjectURL(url);res(file)};img.src=url})}
+/* ---------- offline photo queue ---------- */
+S.qn=0;
+const qdb=()=>new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error('no idb'));const r=indexedDB.open('reese-q',1);r.onupgradeneeded=()=>r.result.createObjectStore('ph',{keyPath:'qid',autoIncrement:true});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const qop=async(mode,fn)=>{const db=await qdb();return new Promise((res,rej)=>{const t=db.transaction('ph',mode),st=t.objectStore('ph'),rq=fn(st);t.oncomplete=()=>res(rq&&rq.result);t.onerror=()=>rej(t.error)})};
+const qAdd=item=>qop('readwrite',st=>st.add(item));
+const qAll=()=>qop('readonly',st=>st.getAll());
+const qDel=id=>qop('readwrite',st=>st.delete(id));
+async function qCount(){try{const a=await qAll();const n=(a||[]).length;if(n!==S.qn){S.qn=n;render()}}catch(e){}}
+async function flushQueue(){
+  if(S.flushing||!S.user||navigator.onLine===false)return;S.flushing=true;
+  try{const items=await qAll();let sent=0;
+    for(const it of (items||[])){
+      const u=await sb.storage.from('turn-photos').upload(it.path,it.blob,{contentType:'image/jpeg',upsert:true});if(u.error)break;
+      const r=await sb.from('turn_photos').insert({turn_id:it.turn_id,host_id:it.host_id,path:it.path,tag:it.tag,kind:it.kind,flag:it.flag,car_id:it.car_id,permanent:it.perm,created_at:new Date(it.created).toISOString()});
+      if(r.error&&!/duplicate/i.test(r.error.message)){await sb.storage.from('turn-photos').remove([it.path]);break}
+      await qDel(it.qid);sent++}
+    if(sent){if(S.active)await loadPhotos([S.active.id]);S.msg=sent+' saved photo'+(sent===1?'':'s')+' uploaded.'}
+  }catch(e){}
+  S.flushing=false;await qCount();render()}
+window.addEventListener('online',()=>{flushQueue();render()});window.addEventListener('offline',render);
+setInterval(flushQueue,30000);
 async function uploadPhotos(input,tag,kind,flag){
   const t=S.active,files=[...input.files];if(!t||!files.length)return;
   const perm=kind==='evidence'||kind==='proof';
   repSave();S.up={n:0,total:files.length,err:0};S.nopOk=false;render();
   for(const f of files){
     const blob=await compress(f,perm),path=t.id+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';
+    const saveLocal=async why=>{try{await qAdd({turn_id:t.id,host_id:t.host_id,path,tag:tag||'turn',kind:kind||'turn',flag:flag||null,car_id:perm?t.car_id:null,perm,blob,created:Date.now()});S.up.queued=(S.up.queued||0)+1}catch(e){S.up.err++;S.up.last=why}};
     const u=await sb.storage.from('turn-photos').upload(path,blob,{contentType:'image/jpeg'});
-    if(u.error){S.up.err++;S.up.last=u.error.message;continue}
+    if(u.error){await saveLocal(u.error.message);continue}
     const r=await sb.from('turn_photos').insert({turn_id:t.id,host_id:t.host_id,path,tag:tag||'turn',kind:kind||'turn',flag:flag||null,car_id:perm?t.car_id:null,permanent:perm});
-    if(r.error){S.up.err++;S.up.last=r.error.message;await sb.storage.from('turn-photos').remove([path]);continue}
+    if(r.error){await sb.storage.from('turn-photos').remove([path]);await saveLocal(r.error.message);continue}
     S.up.n++;const e=$('upst');if(e)e.textContent='Uploaded '+S.up.n+' of '+S.up.total+'…';
   }
-  const res=S.up;S.up=null;await loadPhotos([t.id]);render();
-
+  const res=S.up;S.up=null;await loadPhotos([t.id]);await qCount();render();
+  if(res.queued&&!res.err)return say(res.queued+' photo'+(res.queued>1?'s':'')+' saved on this phone. No signal right now, so they will upload by themselves when it returns.');
   res.err?say(res.err+' photo'+(res.err>1?'s':'')+' failed to upload'+(res.last?' ('+res.last+')':'')+'. Try those again.',1):say(res.n+' photo'+(res.n>1?'s':'')+' saved.');
 }
 async function delPhoto(id,path){
@@ -587,6 +614,9 @@ const waitCharge=t=>{const w=waitMins(t);return w>15?Math.ceil((w-15)/30)*15:0};
 const clk=sec=>{const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;return h?h+':'+pad(m)+':'+pad(x):m+':'+pad(x)};
 setInterval(()=>{if(S.active)document.querySelectorAll('.tmv').forEach(e=>e.textContent=clk(elapsed(S.active)))},1000);
 setInterval(async()=>{if(S.user&&S.profile&&S.profile.role!=='admin'&&(S.view==='bookings'||S.view==='cars'||S.view===null)){const had=S.active&&S.active.id;await loadMyBookings(true);if((S.active&&S.active.id)!==had)render()}},20000);
+const overBudget=()=>{const t=S.active;return t?Math.floor(elapsed(t)/60)-(t.budget_mins||0):0};
+function longBanner(){if(!S.active||!S.profile||S.profile.role!=='admin')return '';const o=overBudget();if(o<5)return '';const late=(S.lastP||[]).filter(p=>p.late>0&&!p.b.shop);return `<div class="card ${late.length?'alert':'warn'}" style="margin:8px 0"><b>Running ${o} min over budget</b><div class="sub" style="color:var(--ink)">${late.length?late.map(p=>esc(p.b.cars.name)+' now '+p.late+' min late').join(', ')+'. Open Today for suggested fixes. The hosts affected are alerted automatically.':'Nothing downstream is late yet.'}</div></div>`}
+setInterval(async()=>{if(S.user&&S.profile&&S.profile.role==='admin'&&S.active&&overBudget()>=5&&!document.querySelector('input:focus,textarea:focus,select:focus')){if(S.view==='today')await loadBoard(true);render()}},60000);
 function timerBar(){const t=S.active;if(!t||!S.profile)return '';const name=(t.cars&&t.cars.name)||'the car';
   return S.profile.role==='admin'
    ?`<div class="tbar"><span class="dot"></span><div class="grow"><b>Turn: ${esc(name)}</b><div class="sub">${t.paused_at?(t.pause_kind==='wait'?'Waiting on the host or guest. The first 15 minutes are free. Tap Resume when you can go.':'Paused. Tap Resume to keep timing.'):'Started '+fmtT(t.started_at)}</div></div><span class="tmv">${clk(elapsed(t))}</span>${t.paused_at?`<button class="btn ghost sm" onclick="togglePause()">Resume</button>`:`<button class="btn ghost sm" onclick="togglePause('break')">Pause</button><button class="btn ghost sm" onclick="togglePause('wait')">Waiting</button>`}<button class="btn sm" onclick="nav('turn')">Open</button></div>`
@@ -609,7 +639,7 @@ function repSave(){
   const R=S.rep;R.flags=R.flags||{};R.tasks=R.tasks||{};
   FLG.forEach((f,i)=>{const e=$('r_f'+i);if(e)R.flags[i]=e.checked});
   STD.forEach((f,i)=>{const e=$('r_t'+i);if(e)R.tasks[i]=e.checked});
-  R.ctasks=R.ctasks||{};(S.dueAct||[]).forEach(t=>{const e=$('r_ct_'+t.id);if(e)R.ctasks[t.id]=e.checked});
+  R.ctasks=R.ctasks||{};R.tk=R.tk||{};(S.dueAct||[]).forEach(t=>{const e=$('r_tk_'+t.id),w=$('r_tw_'+t.id);if(e){const x=R.tk[t.id]=R.tk[t.id]||{};x.res=e.value;if(w)x.why=w.value;R.ctasks[t.id]=e.value==='done'}});
   if($('r_eyes'))R.eyes=$('r_eyes').checked;if($('r_found'))R.found=$('r_found').checked;
   ['fuel','odo','gas','wash','paid','parked','notes','act'].forEach(k=>{const e=$('r_'+k);if(e)R[k]=e.value});
   (R.ex||[]).forEach((x,i)=>{const a=$('r_xl'+i),b=$('r_xp'+i);if(a)x.label=a.value;if(b)x.price=b.value});
@@ -617,7 +647,7 @@ function repSave(){
 function repToggle(){repSave();render()}
 function addEx(){repSave();S.rep.ex=(S.rep.ex||[]).concat([{label:'',price:''}]);render()}
 function rmEx(i){repSave();S.rep.ex.splice(i,1);repSave();render()}
-function markAll(){repSave();const R=S.rep;R.tasks=R.tasks||{};STD.forEach((f,i)=>R.tasks[i]=true);R.ctasks=R.ctasks||{};(S.dueAct||[]).forEach(t=>R.ctasks[t.id]=true);const c=(S.active&&S.active.cars)||{};if(c.eyes&&c.eyes!=='off')R.eyes=true;try{localStorage.setItem('draft_'+S.active.id,JSON.stringify(R))}catch(e){}render()}
+function markAll(){repSave();const R=S.rep;R.tasks=R.tasks||{};STD.forEach((f,i)=>R.tasks[i]=true);R.ctasks=R.ctasks||{};R.tk=R.tk||{};(S.dueAct||[]).forEach(t=>{R.ctasks[t.id]=true;R.tk[t.id]={res:'done'}});const c=(S.active&&S.active.cars)||{};if(c.eyes&&c.eyes!=='off')R.eyes=true;try{localStorage.setItem('draft_'+S.active.id,JSON.stringify(R))}catch(e){}render()}
 async function startTurn(bid){
   if(S.active)return say('Finish the turn you already have running first.',1);
   const b=S.board.find(x=>x.id===bid);if(!b)return;
@@ -637,7 +667,7 @@ function turnView(){
   <div id="repwrap" oninput="repSave()">
   <label class="chk"><input type="checkbox" id="r_found" ${R.found?'checked':''} onchange="repToggle()"> Couldn’t do it: car not found or no access (puts the turn on hold, no charge)</label>
   ${R.found?'':`<h2>1. Check-in: what did you see?</h2><div class="card">${FLG.map((f,i)=>`<label class="chk"><input type="checkbox" id="r_f${i}" ${R.flags[i]?'checked':''} onchange="repToggle()"> ${f[0]}</label>${R.flags[i]?(()=>{const ph=photosOf(t.id,p=>p.kind==='evidence'&&p.flag===f[0]);return `<div class="card ${ph.length?'':'warn'}" style="margin:4px 0 10px"><div class="sub" style="color:var(--ink)"><b>Take a photo of what you see</b> ${ph.length?'✓':'(needed to charge for it)'}. Saved to this car’s record with the date and time, and never auto-deleted.</div><label class="btn ${ph.length?'ghost':''} sm" style="cursor:pointer;display:inline-block;margin-top:6px">${ph.length?'Add another photo':'Take photo'}<input type="file" accept="image/*" capture="environment" hidden onchange="evUp(this,${i})"></label>${thumbList(ph,true)}</div>`})():''}`).join('')}<div class="sub">Pick what you found. The price attaches automatically below. Flagging damage is only a courtesy.</div></div>
-  <h2>2. Work done</h2><div class="card">${STD.map((x,i)=>`<label class="chk"><input type="checkbox" id="r_t${i}" ${R.tasks[i]?'checked':''} onchange="repToggle()"> ${x}</label>`).join('')}${(S.dueAct||[]).map(t=>`<label class="chk"><input type="checkbox" id="r_ct_${t.id}" ${(R.ctasks||{})[t.id]?'checked':''} onchange="repToggle()"> ${esc(t.label)} <span class="sub">(host’s task, ${t.mins} min${t.supply==='chance'?', you bring supplies':t.supply==='host'?', host leaves supplies':''})</span></label>`).join('')}${c.eyes&&c.eyes!=='off'?`<label class="chk"><input type="checkbox" id="r_eyes" ${R.eyes?'checked':''} onchange="repToggle()"> <span><b>Eyes &amp; Ears check</b> (tire tread and pressure, wipers, washer fluid, warning lights, and a fluid top-off if the host left fluid) +$5</span></label>`:''}<button class="btn ghost sm" onclick="markAll()">Mark all done</button><div class="hint sub" style="margin-top:6px">Anything left unchecked shows to the host as “Not done”.</div></div>
+  <h2>2. Work done</h2><div class="card">${STD.map((x,i)=>`<label class="chk"><input type="checkbox" id="r_t${i}" ${R.tasks[i]?'checked':''} onchange="repToggle()"> ${x}</label>`).join('')}${(S.dueAct||[]).map(t=>{const x=(R.tk||{})[t.id]||{res:R.ctasks&&R.ctasks[t.id]?'done':'done'},res=x.res||'done';return `<div style="border-top:1px solid var(--line);margin-top:8px;padding-top:6px"><b>${esc(t.label)}</b> <span class="sub">(host’s task, ${t.mins} min${t.supply==='chance'?', you bring supplies':t.supply==='host'?', host leaves supplies':''})</span><select id="r_tk_${t.id}" onchange="repToggle()" style="margin-top:4px"><option value="done" ${res==='done'?'selected':''}>Done</option><option value="skip" ${res==='skip'?'selected':''}>Skipped</option><option value="na" ${res==='na'?'selected':''}>Not needed</option></select>${res!=='done'?`<input id="r_tw_${t.id}" value="${esc(x.why||'')}" placeholder="${res==='skip'?'Why? e.g. no supplies in the car':'Why? e.g. tires were already at 35 PSI'}">`:''}</div>`}).join('')}${c.eyes&&c.eyes!=='off'?`<label class="chk"><input type="checkbox" id="r_eyes" ${R.eyes?'checked':''} onchange="repToggle()"> <span><b>Eyes &amp; Ears check</b> (tire tread and pressure, wipers, washer fluid, warning lights, and a fluid top-off if the host left fluid) +$5</span></label>`:''}<button class="btn ghost sm" onclick="markAll()">Mark all done</button><div class="hint sub" style="margin-top:6px">Anything left unchecked shows to the host as “Not done”. For the host’s own tasks, choose Skipped or Not needed and say why.</div></div>
   <h2>3. Fuel and costs</h2><div class="card"><div class="two"><div><label>Fuel level</label><input id="r_fuel" value="${esc(R.fuel)}" placeholder="e.g. Full"></div><div><label>Odometer</label><input id="r_odo" value="${esc(R.odo)}" placeholder="e.g. 48,212"></div></div>
   <div class="two"><div><label>Gas $</label><input id="r_gas" inputmode="decimal" value="${esc(R.gas)}" placeholder="e.g. 38.50"></div><div><label>Wash $</label><input id="r_wash" inputmode="decimal" value="${esc(R.wash)}" placeholder="e.g. 14.00"></div></div>
   <label>Paid with</label><select id="r_paid" onchange="repSave()"><option value="host" ${R.paid!=='chance'?'selected':''}>Host’s card</option><option value="chance" ${R.paid==='chance'?'selected':''}>My card (host reimburses)</option></select>
@@ -656,7 +686,7 @@ async function postTurn(){
   if(!hold&&!S.nopOk){const ph=S.photos[t.id]||[],m=[];if(!ph.some(p=>p.tag==='after'))m.push('no AFTER photos');FLG.forEach((f,i)=>{if(R.flags[i]&&!ph.some(p=>p.kind==='evidence'&&p.flag===f[0]))m.push('no photo of: '+f[0])});proofList(c).forEach(x=>{if(!ph.some(p=>p.kind==='proof'&&p.tag===x[0]))m.push('no proof photo: '+x[1])});if(m.length){S.nopOk=true;return say('Missing: '+m.join('; ')+'. Your photos are your proof if there is ever a dispute. Add them, or tap the button again to post anyway.',1)}}
   const act=Math.max(1,Math.round(elapsed(t)/60));
   const flags=hold?[]:FLG.filter((f,i)=>R.flags[i]).map(f=>f[0]);
-  const tasks=hold?[]:STD.map((x,i)=>({label:x,done:!!R.tasks[i]})).concat(c.eyes&&c.eyes!=='off'?[{label:'Eyes & Ears check',done:!!R.eyes}]:[]).concat((S.dueAct||[]).map(x=>({label:x.label,done:!!(R.ctasks||{})[x.id]})));
+  const tasks=hold?[]:STD.map((x,i)=>({label:x,done:!!R.tasks[i]})).concat(c.eyes&&c.eyes!=='off'?[{label:'Eyes & Ears check',done:!!R.eyes}]:[]).concat((S.dueAct||[]).map(x=>{const k=(R.tk||{})[x.id]||{res:'done'};return {label:x.label,done:k.res==='done',result:k.res||'done',reason:k.why||''}}));
   const taskMins=hold?0:(S.dueAct||[]).filter(x=>(R.ctasks||{})[x.id]).reduce((a,x)=>a+(+x.mins||0),0);
   const charges=hold?[]:allCharges(R,c);
   const base=Math.max(10,act-(R.eyes?5:0)-taskMins);
@@ -706,7 +736,7 @@ function histView(){
     <div class="sub" style="color:var(--ink);margin-top:8px"><b>Why:</b> ${why.length?why.map(esc).join('. ')+'.':'Everything ran close to budget.'}</div>
     <button class="btn ghost sm" style="margin-top:8px" onclick="S.recap=S.recap==='${d}'?null:'${d}';render()">${S.recap===d?'Hide recap':'Day recap'}</button>${S.recap===d?recapBox(d,days[d]):''}</div>`}).join('')||'<div class="card sub">Nothing yet. Finished turns show up here.</div>')}
 function turnCard(t){
-  const done=(t.tasks||[]).filter(x=>x.done).map(x=>x.label),nd=(t.tasks||[]).filter(x=>!x.done).map(x=>x.label),tot=(t.charges||[]).reduce((a,x)=>a+(+x.price||0),0);
+  const done=(t.tasks||[]).filter(x=>x.done).map(x=>x.label),nd=(t.tasks||[]).filter(x=>!x.done).map(x=>x.label+(x.result==='skip'?' (skipped'+(x.reason?': '+x.reason:'')+')':x.result==='na'?' (not needed'+(x.reason?': '+x.reason:'')+')':'')),tot=(t.charges||[]).reduce((a,x)=>a+(+x.price||0),0);
   return `<div class="card"><div class="row"><div class="grow"><h3>${esc((t.cars||{}).name||'Car')}</h3><div class="sub">${dlab(t.day)} · ${fmtT(t.started_at)}${t.finished_at?' to '+fmtT(t.finished_at):''}</div></div><span class="pill">${t.status==='hold'?'On hold':t.status==='working'?'Working now':'Done'}</span></div>
   ${t.status==='hold'?`<div class="sub" style="color:var(--ink);margin-top:6px">Chance couldn’t do this turn (car not found or no access). No charge.</div>`:''}
   ${nd.length?`<div class="sub late" style="margin-top:6px">Not done: ${esc(nd.join(', '))}</div>`:''}${done.length?`<div class="sub" style="margin-top:6px">Done: ${esc(done.join(', '))}</div>`:''}
@@ -869,6 +899,7 @@ async function offerAns(id,yes){const r=await sb.rpc('offer_answer',{p_id:id,p_a
 function offerCards(){return (S.offers||[]).map(o=>`<div class="card warn"><b>Chance offered another time</b><div class="sub" style="color:var(--ink)">${esc(((o.bookings||{}).cars||{}).name||'Your car')}: ${dlab(o.day)}, ready ${fmt(o.earliest)}, pick-up ${fmt(o.deadline)}${o.note?'. '+esc(o.note):''}</div><div class="btns" style="margin-top:8px"><button class="btn sm" onclick="offerAns(${o.id},true)">Accept</button><button class="btn ghost sm" onclick="offerAns(${o.id},false)">Decline</button></div></div>`).join('')}
 function offerForm(){
   const bid=S.offer;return `<div class="card"><h3>Offer another time</h3><div class="two"><div><label>Day</label><select id="of_day">${nextOpenDays(10).map(d=>`<option value="${d}">${dlab(d)}</option>`).join('')}</select></div><div><label>Ready from</label><select id="of_e">${timeOpts(480,360,1200)}</select></div></div><label>Guest pick-up by</label><select id="of_d">${timeOpts(1020,420,1380)}</select><label>Note to host</label><input id="of_n" placeholder="e.g. The 25th is full, how about the 26th?"><div class="btns" style="margin-top:8px"><button class="btn sm" onclick="sendOffer('${bid}')">Send offer</button><button class="btn ghost sm" onclick="S.offer=null;render()">Cancel</button></div></div>`}
+async function quickOffer(bid,day,e,d){const r=await sb.rpc('offer_make',{p_booking:bid,p_day:day,p_earliest:e,p_deadline:d,p_note:'Chance is running behind and can’t make your original time. This is the soonest he can do it.'});if(r.error)return say(r.error.message,1);say('Offer sent. The host sees it in My turns and gets an alert.')}
 async function sendOffer(bid){const r=await sb.rpc('offer_make',{p_booking:bid,p_day:v('of_day'),p_earliest:+v('of_e'),p_deadline:+v('of_d'),p_note:v('of_n').trim()||null});if(r.error)return say(r.error.message,1);S.offer=null;say('Offer sent. The host will see it in My turns.')}
 
 /* ---------- known damage ---------- */
@@ -1077,7 +1108,7 @@ function adminView(){
   else if(S.view==='records')b=recordsView();
   else if(S.edit)b=carForm(S.edit==='new'?null:S.cars.find(c=>c.id===S.edit));
   else b=hostsPage(byHost);
-  return head()+tabsA()+banner()+b}
+  return head()+tabsA()+banner()+longBanner()+b}
 function render(){
   const a=$('app');
   if(S.terms){a.innerHTML=termsView();return}
@@ -1086,4 +1117,6 @@ function render(){
 }
 if(location.hash==='#terms')S.terms=true;
 boot();
+qCount();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
