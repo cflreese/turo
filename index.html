@@ -19,24 +19,70 @@ input::placeholder,textarea::placeholder{color:#5d5d66}
 .msg{padding:10px 12px;border-radius:10px;margin:10px 0;font-size:14px}.msg.err{background:#3a1515;border:1px solid #7a2222}.msg.ok{background:#14301c;border:1px solid #1f6a35}
 a{color:var(--red)}.link{background:none;border:0;color:var(--red);cursor:pointer;font:inherit;padding:0}
 .kv{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:3px 0}.kv span:first-child{color:var(--mute)}
+
+.tabs{display:flex;gap:8px;margin:12px 0 0;flex-wrap:wrap}.days{display:flex;gap:6px;overflow-x:auto;padding:10px 0}.day{flex:0 0 auto;min-width:52px;text-align:center;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:6px 4px;cursor:pointer;font:inherit}.day.on{background:var(--red);border-color:var(--red)}.day.off{opacity:.4}.day b{display:block;font-size:17px}.day span{font-size:11px;color:inherit;opacity:.8}
+.late{color:#ff6b6b;font-weight:600}.good{color:#5ad17a}.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.chip{border:1px solid var(--red);color:var(--ink);background:transparent;border-radius:99px;padding:7px 12px;cursor:pointer;font:inherit;font-size:14px}
+.num{width:28px;height:28px;border-radius:50%;background:var(--red);display:inline-flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.card.warn{border-color:#7a2222;background:#241212}.card.okc{border-color:#1f6a35;background:#0f1d14}
 </style></head><body><div class="wrap" id="app"><p class="sub">Loading…</p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SUPABASE_URL='https://bkficbkyimpildowyndk.supabase.co';
 const SUPABASE_KEY='sb_publishable_B-AW8UsygTbvQ_tgbHl9hw_-dJgQcgH';
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-const S={user:null,profile:null,cars:[],hosts:[],view:'cars',edit:null,mode:'in',msg:null,err:null,recovery:false,del:null,busy:false};
+const S={user:null,profile:null,cars:[],hosts:[],view:'cars',edit:null,mode:'in',msg:null,err:null,recovery:false,del:null,
+  set:{start_min:480,end_min:1080,sedan_min:45,suv_min:60,buffer_min:15,drive_min:15,open_dows:[1,2,3,4,5]},blk:[],
+  bf:{},bk:[],board:[],day:null,estimates:{},cancel:null};
 const $=id=>document.getElementById(id), v=id=>($(id)||{}).value||'';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const say=(m,e)=>{S.msg=e?null:m;S.err=e?m:null;render()};
+const nav=(view)=>{S.view=view;S.edit=null;S.msg=S.err=null;S.cancel=null;S.del=null;if(view==='book')bfInit();render();if(view==='today')loadBoard();if(view==='bookings')loadMyBookings()};
 const banner=()=>(S.err?`<div class="msg err">${esc(S.err)}</div>`:'')+(S.msg?`<div class="msg ok">${esc(S.msg)}</div>`:'');
 const head=()=>`<div class="top"><div class="brand"><b>Reese Consulting LLC</b><div class="sub">Turo turnaround service</div></div>${S.user?`<button class="btn ghost sm" onclick="signOut()">Sign out</button>`:''}</div>`;
 
+/* ---------- dates and times ---------- */
+const pad=n=>String(n).padStart(2,'0');
+const dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pdate=s=>{const a=s.split('-');return new Date(+a[0],+a[1]-1,+a[2])};
+const addDays=(s,n)=>{const d=pdate(s);d.setDate(d.getDate()+n);return dstr(d)};
+const todayS=()=>dstr(new Date());
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dlab=s=>{const d=pdate(s);return DOW[d.getDay()]+' '+MON[d.getMonth()]+' '+d.getDate()};
+const fmt=m=>{m=Math.round(m);const h=Math.floor(m/60)%24,mm=m%60;return (h%12||12)+':'+pad(mm)+' '+(h<12?'AM':'PM')};
+const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
+const isOpen=s=>S.set.open_dows.includes(pdate(s).getDay())&&!S.blk.some(b=>b.day===s);
+const nextOpenDays=(n)=>{const out=[];let d=todayS(),guard=0;while(out.length<n&&guard++<90){if(isOpen(d))out.push(d);d=addDays(d,1)}return out};
+const dayStartT=d=>d===todayS()?Math.max(S.set.start_min,Math.ceil(nowMin()/5)*5):S.set.start_min;
+
+/* ---------- the scheduling engine (same idea as the mockup) ---------- */
+const driveBetween=(a,b)=>a.loc&&a.loc===b.loc?0:S.set.drive_min;
+function sim(seq,t0){let cur=t0,prev=null;return seq.map(b=>{
+  const drive=prev?driveBetween(prev,b):10, tr=prev?drive+S.set.buffer_min:10;
+  const ready=cur+tr, st=Math.max(ready,b.earliest||0), en=st+b.mins;
+  const r={b,st,en,drive,wait:st-ready,late:b.deadline&&en>b.deadline?en-b.deadline:0,over:Math.max(0,en-S.set.end_min),spare:b.deadline?b.deadline-en:null};
+  cur=en;prev=b;return r})}
+const cost=r=>r.reduce((a,x)=>a+x.late*1000+x.over*500+x.wait+x.drive,0);
+function perms(a){if(a.length<=1)return [a];const o=[];a.forEach((x,i)=>perms(a.slice(0,i).concat(a.slice(i+1))).forEach(p=>o.push([x].concat(p))));return o}
+function plan(list,t0){
+  if(!list.length)return [];
+  if(list.length>7)return sim(list.slice().sort((a,b)=>(a.deadline||1e9)-(b.deadline||1e9)),t0);
+  let best=null,bc=1e18;perms(list).forEach(p=>{const r=sim(p,t0),c=cost(r);if(c<bc){bc=c;best=r}});return best}
+function fitCheck(existing,nb,t0){
+  const P0=plan(existing,t0),P1=plan(existing.concat([nb]),t0);
+  const mine=P1.find(p=>p.b.id==='new');
+  const newlyLate=P1.filter(p=>p.b.id!=='new'&&p.late>0&&!((P0.find(o=>o.b.id===p.b.id)||{}).late>0));
+  const pushed=P1.filter(p=>{const o=P0.find(x=>x.b.id===p.b.id);return o&&p.st-o.st>=10});
+  const level=mine.late>0||mine.over>0||newlyLate.length||P1.some(p=>p.over>0)?'red':pushed.length?'amber':'green';
+  return {level,mine,P1,newlyLate,pushed}}
+const turnMins=c=>(c.size==='SUV'?S.set.suv_min:S.set.sedan_min)+(c.eyes&&c.eyes!=='off'?5:0);
+const workParts=c=>[['Standard turn (wash, vacuum, wipe surfaces, trash, fuel)',c.size==='SUV'?S.set.suv_min:S.set.sedan_min]].concat(c.eyes&&c.eyes!=='off'?[['Eyes & Ears check (includes tire pressure)',5]]:[]);
+
+/* ---------- loading ---------- */
 async function boot(){
   sb.auth.onAuthStateChange(async(ev,session)=>{
     if(ev==='PASSWORD_RECOVERY')S.recovery=true;
-    S.user=session?session.user:null;
-    if(S.user)await loadAll();else{S.profile=null;S.cars=[];S.hosts=[]}
+    const was=S.user&&S.user.id;S.user=session?session.user:null;
+    if(S.user){if(was!==S.user.id){S.msg=S.err=null;S.view=null}await loadAll()}else{S.profile=null;S.cars=[];S.hosts=[];S.bk=[];S.board=[]}
     render();
   });
   const {data}=await sb.auth.getSession();
@@ -48,17 +94,44 @@ async function loadAll(){
   const p=await sb.from('profiles').select('*').eq('id',S.user.id).single();
   if(p.error){S.err='Could not load your profile: '+p.error.message;return}
   S.profile=p.data;
+  const st=await sb.from('settings').select('*').eq('id',1).single();if(st.data)S.set=st.data;
+  const bl=await sb.from('blackouts').select('*').order('day');S.blk=bl.data||[];
   const c=await sb.from('cars').select('*').order('created_at');
   if(c.error)S.err='Could not load cars: '+c.error.message;else S.cars=c.data;
   if(S.profile.role==='admin'){
     const h=await sb.from('profiles').select('*').neq('role','admin').order('created_at');
     S.hosts=h.error?[]:h.data;
+    if(!S.day)S.day=nextOpenDays(1)[0]||todayS();
+    if(!S.view||S.view==='cars')S.view='today';
+    await loadBoard(true);
+  }else{
+    if(!S.view||S.view==='today')S.view='cars';
+    await loadMyBookings(true);
   }
 }
-async function signIn(){
-  S.busy=true;const r=await sb.auth.signInWithPassword({email:v('em').trim(),password:v('pw')});S.busy=false;
-  if(r.error)say(r.error.message,1)
+async function loadBoard(quiet){
+  if(!S.day)return;
+  const r=await sb.from('bookings').select('*, cars(name,addr,spot,lockbox,size,eyes,instructions,profiles(name,phone))').eq('day',S.day).eq('status','scheduled');
+  S.board=r.error?[]:r.data;if(r.error)S.err='Could not load the board: '+r.error.message;
+  if(!quiet)render();
 }
+async function loadMyBookings(quiet){
+  const r=await sb.from('bookings').select('*, cars(name,addr)').eq('status','scheduled').gte('day',todayS()).order('day');
+  S.bk=r.error?[]:r.data;if(r.error)S.err='Could not load your bookings: '+r.error.message;
+  S.estimates={};
+  for(const d of [...new Set(S.bk.map(b=>b.day))]){
+    const slots=await getSlots(d);const P=plan(slots,dayStartT(d));
+    P.forEach(p=>S.estimates[p.b.id]=p);
+  }
+  if(!quiet)render();
+}
+async function getSlots(day){
+  const r=await sb.rpc('day_slots',{d:day});
+  return (r.data||[]).map(x=>({id:x.id,loc:x.loc,mins:x.mins,earliest:x.earliest,deadline:x.deadline}));
+}
+
+/* ---------- sign in / account ---------- */
+async function signIn(){const r=await sb.auth.signInWithPassword({email:v('em').trim(),password:v('pw')});if(r.error)say(r.error.message,1)}
 async function signUp(){
   const name=v('nm').trim();if(!name)return say('Please enter your name.',1);
   if(v('pw').length<8)return say('Use a password with at least 8 characters.',1);
@@ -76,11 +149,23 @@ async function newPw(){
   const r=await sb.auth.updateUser({password:v('pw')});
   if(r.error)return say(r.error.message,1);S.recovery=false;say('Password changed.')
 }
-async function signOut(){await sb.auth.signOut();S.view='cars';S.edit=null}
+async function signOut(){await sb.auth.signOut();S.view=null;S.edit=null;S.msg=S.err=null}
 async function saveAccount(){
   const r=await sb.from('profiles').update({name:v('nm').trim(),phone:v('ph').trim()}).eq('id',S.user.id);
   if(r.error)return say(r.error.message,1);await loadAll();say('Saved.')
 }
+async function changeEmail(){
+  const e=v('ne').trim();if(!e||!e.includes('@'))return say('Type the new email address.',1);
+  const r=await sb.auth.updateUser({email:e},{emailRedirectTo:location.href.split('#')[0]});
+  r.error?say(r.error.message,1):say('Check the new address for a confirmation link. Your email changes once you tap it.')
+}
+async function changePw(){
+  if(v('np').length<8)return say('Use a password with at least 8 characters.',1);
+  const r=await sb.auth.updateUser({password:v('np')});
+  r.error?say(r.error.message,1):say('Password changed.')
+}
+
+/* ---------- cars ---------- */
 const FIELDS=[['name','Car (year, make, model)','e.g. 2021 Toyota Camry'],['plate','License plate','e.g. ABC 1234'],['addr','Where it is parked (address)','e.g. 410 Elm St, Dallas TX'],['spot','Spot / level','e.g. Level 2, spot 31'],['lockbox','Lockbox / gate code','e.g. Behind front tire, code 0000'],['gps','GPS tracker spot','e.g. Under rear seat']];
 async function saveCar(){
   const row={size:v('c_size'),eyes:v('c_eyes'),instructions:v('c_instructions').trim()};
@@ -107,7 +192,127 @@ function carForm(c){c=c||{size:'Sedan',eyes:'off'};
 function carCard(c,adm){
   return `<div class="card"><div class="row"><div class="grow"><h3>${esc(c.name)}</h3><div class="sub">${esc(c.plate||'No plate yet')} · ${esc(c.size)}</div></div><span class="pill">Eyes &amp; Ears: ${EYES[c.eyes]}</span></div>
   <div style="margin-top:8px">${[['Parked at',c.addr],['Spot',c.spot],['Lockbox / gate',c.lockbox],['GPS tracker',c.gps],['Instructions',c.instructions]].filter(x=>x[1]).map(x=>`<div class="kv"><span>${x[0]}</span><span style="text-align:right">${esc(x[1])}</span></div>`).join('')}</div>
-  ${adm?'':(S.del===c.id?`<div class="row" style="margin-top:10px"><span class="sub grow">Remove this car?</span><button class="btn sm" onclick="delCar('${c.id}')">Yes, remove</button><button class="btn ghost sm" onclick="S.del=null;render()">No</button></div>`:`<div class="row" style="margin-top:10px"><button class="btn ghost sm" onclick="S.edit='${c.id}';render()">Edit</button><button class="btn ghost sm" onclick="S.del='${c.id}';render()">Remove</button></div>`)}</div>`}
+  ${adm?'':(S.del===c.id?`<div class="row" style="margin-top:10px"><span class="sub grow">Remove this car?</span><button class="btn sm" onclick="delCar('${c.id}')">Yes, remove</button><button class="btn ghost sm" onclick="S.del=null;render()">No</button></div>`:`<div class="row" style="margin-top:10px"><button class="btn sm" onclick="bfInit('${c.id}');S.view='book';render()">Book a turn</button><button class="btn ghost sm" onclick="S.edit='${c.id}';render()">Edit</button><button class="btn ghost sm" onclick="S.del='${c.id}';render()">Remove</button></div>`)}</div>`}
+
+/* ---------- host: book a turn ---------- */
+function bfInit(carId){
+  const days=nextOpenDays(14);
+  S.bf={car:carId||(S.cars[0]&&S.cars[0].id)||'',day:days[0]||'',early:S.set.start_min,pick:Math.min(S.set.start_min+240,S.set.end_min),fit:null,alts:[],busy:false,done:null};
+  if(S.bf.car&&S.bf.day)bfFit();
+}
+function bfChange(){const b=S.bf;b.car=v('b_car');b.day=v('b_day');b.early=+v('b_early');b.pick=+v('b_pick');b.fit=null;b.alts=[];render();bfFit()}
+function bfSet(day){S.bf.day=day;S.bf.fit=null;S.bf.alts=[];render();bfFit()}
+async function bfFit(){
+  const b=S.bf;if(!b.car||!b.day)return;
+  const c=S.cars.find(x=>x.id===b.car);if(!c)return;
+  const key=b.car+b.day+b.early+b.pick;
+  const mins=turnMins(c);
+  if(b.pick<b.early+mins){b.fit={error:'The guest pick-up needs to be at least '+mins+' minutes after the earliest start. This car takes about '+mins+' minutes.'};render();return}
+  if(b.early<S.set.start_min||b.pick>S.set.end_min+240){b.fit={error:'Chance works '+fmt(S.set.start_min)+' to '+fmt(S.set.end_min)+'.'};render();return}
+  const slots=await getSlots(b.day);
+  if(key!==b.car+b.day+b.early+b.pick)return;
+  const nb={id:'new',loc:c.loc,mins,earliest:b.early,deadline:b.pick};
+  b.fit=fitCheck(slots,nb,dayStartT(b.day));
+  b.fit.mins=mins;
+  if(b.fit.level==='red'){
+    b.alts=[];
+    for(const d of nextOpenDays(14)){if(d===b.day)continue;const s=await getSlots(d);const f=fitCheck(s,nb,dayStartT(d));if(f.level!=='red')b.alts.push({day:d,st:f.mine.st,en:f.mine.en});if(b.alts.length>=5)break}
+  }
+  render();
+}
+async function bfSubmit(){
+  const b=S.bf,f=b.fit;if(!f||f.level==='red'||f.error)return;
+  b.busy=true;render();
+  const slots=await getSlots(b.day),c=S.cars.find(x=>x.id===b.car);
+  const re=fitCheck(slots,{id:'new',loc:c.loc,mins:turnMins(c),earliest:b.early,deadline:b.pick},dayStartT(b.day));
+  if(re.level==='red'){b.busy=false;b.fit=re;render();return say('Someone else just booked that time. Pick one of the open days below.',1)}
+  const r=await sb.from('bookings').insert({car_id:b.car,day:b.day,earliest:b.early,deadline:b.pick});
+  b.busy=false;
+  if(r.error)return say(r.error.message,1);
+  await loadMyBookings(true);S.view='bookings';say('Booked. Chance will see it on his board.');
+}
+const timeOpts=(sel,from,to)=>{let o='';for(let m=from;m<=to;m+=15)o+=`<option value="${m}" ${sel===m?'selected':''}>${fmt(m)}</option>`;return o};
+function bookView(){
+  const b=S.bf;
+  if(!S.cars.length)return `<h2>Book a turn</h2><div class="card sub">Add a car first, then book it here.</div><button class="btn full" onclick="nav('cars')">Go to my cars</button>`;
+  const days=nextOpenDays(14),f=b.fit;
+  let panel='<div class="sub" style="margin-top:12px">Checking Chance’s schedule…</div>';
+  if(f&&f.error)panel=`<div class="card warn"><b class="late">That won’t work</b><div class="sub" style="color:var(--ink)">${esc(f.error)}</div></div>`;
+  else if(f&&f.level==='red'){
+    panel=`<div class="card warn"><b class="late">That time is full</b><div class="sub" style="color:var(--ink);margin-top:4px">Chance can’t get this car ready by ${fmt(b.pick)} on ${dlab(b.day)} without missing a guest pick-up. Pick one of these open days instead:</div>
+    <div class="chips">${b.alts.map(a=>`<button class="chip" onclick="bfSet('${a.day}')">${dlab(a.day)}</button>`).join('')||'<span class="sub">No open days in the next two weeks fit. Try a later pick-up time.</span>'}</div></div>`}
+  else if(f){
+    panel=`<div class="card okc"><b class="good">This fits</b><div class="sub" style="color:var(--ink);margin-top:4px">Chance expects to start around <b>${fmt(f.mine.st)}</b> and finish by <b>${fmt(f.mine.en)}</b>, ${f.mine.spare} minutes before your ${fmt(b.pick)} guest pick-up. The work takes about ${f.mins} minutes.</div></div>`}
+  return `<h2>Book a turn</h2><div class="card">
+  <label>Which car</label><select id="b_car" onchange="bfChange()">${S.cars.map(c=>`<option value="${c.id}" ${b.car===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
+  <label>Day</label><select id="b_day" onchange="bfChange()">${days.map(d=>`<option value="${d}" ${b.day===d?'selected':''}>${dlab(d)}</option>`).join('')}</select>
+  <div class="two"><div><label>Car is ready / back at</label><select id="b_early" onchange="bfChange()">${timeOpts(b.early,S.set.start_min,S.set.end_min-30)}</select></div>
+  <div><label>Guest picks it up at</label><select id="b_pick" onchange="bfChange()">${timeOpts(b.pick,S.set.start_min+30,S.set.end_min+240)}</select></div></div>
+  <div class="sub" style="margin-top:6px">“Ready / back at” is the earliest Chance can start. He plans the day so it’s done before the guest pick-up.</div></div>
+  ${panel}
+  <button class="btn full" ${f&&f.level!=='red'&&!f.error&&!b.busy?'':'disabled style="opacity:.4"'} onclick="bfSubmit()">${b.busy?'Booking…':'Book this turn'}</button>`}
+function myBookingsView(){
+  const rows=S.bk.map(b=>{const e=S.estimates[b.id];
+    return `<div class="card"><div class="row"><div class="grow"><h3>${esc(b.cars.name)}</h3><div class="sub">${dlab(b.day)} · ready ${fmt(b.earliest)} · pick-up ${fmt(b.deadline)}</div></div></div>
+    ${e?`<div class="sub" style="color:var(--ink);margin-top:6px">Chance expects to start about <b>${fmt(e.st)}</b> and finish by <b>${fmt(e.en)}</b>${e.late>0?`. <span class="late">That’s ${e.late} min after your pick-up, so Chance will contact you.</span>`:'.'}</div>`:''}
+    ${S.cancel===b.id?`<div class="row" style="margin-top:10px"><span class="sub grow">Cancel this turn? Free before Chance starts.</span><button class="btn sm" onclick="cancelBooking('${b.id}')">Yes, cancel</button><button class="btn ghost sm" onclick="S.cancel=null;render()">No</button></div>`:`<div class="row" style="margin-top:10px"><button class="btn ghost sm" onclick="S.cancel='${b.id}';render()">Cancel</button></div>`}</div>`}).join('');
+  return `<h2>Your upcoming turns</h2>${rows||'<div class="card sub">Nothing booked yet.</div>'}<button class="btn full" onclick="nav('book')">+ Book a turn</button>`}
+async function cancelBooking(id){
+  const r=await sb.from('bookings').update({status:'cancelled'}).eq('id',id);
+  if(r.error)return say(r.error.message,1);S.cancel=null;await loadMyBookings(true);if(S.profile.role==='admin')await loadBoard(true);say('Cancelled.')
+}
+
+/* ---------- admin: today board ---------- */
+const mapsNav=a=>'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+encodeURIComponent(a);
+function routeUrl(P){const a=[];P.forEach(p=>{const ad=p.b.cars.addr;if(ad&&a[a.length-1]!==ad)a.push(ad)});if(!a.length)return '';
+  return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+encodeURIComponent(a[a.length-1])+(a.length>1?'&waypoints='+a.slice(0,-1).slice(0,8).map(encodeURIComponent).join('|'):'')}
+function boardView(){
+  const days=[];for(let i=0;i<7;i++)days.push(addDays(todayS(),i));
+  const list=S.board.map(b=>({id:b.id,loc:b.loc,mins:b.mins,earliest:b.earliest,deadline:b.deadline,cars:b.cars,raw:b}));
+  const P=plan(list,dayStartT(S.day));
+  const late=P.filter(p=>p.late>0);
+  const strip=`<div class="days">${days.map(d=>`<button class="day ${S.day===d?'on':''} ${isOpen(d)?'':'off'}" onclick="S.day='${d}';S.board=[];render();loadBoard()"><span>${DOW[pdate(d).getDay()]}</span><b>${pdate(d).getDate()}</b><span>${isOpen(d)?'':'closed'}</span></button>`).join('')}</div>`;
+  const total=P.reduce((a,p)=>a+p.b.mins,0),drive=P.reduce((a,p,i)=>a+(i?p.drive:0),0);
+  let h=strip+`<h1>${dlab(S.day)}</h1><div class="sub">${P.length} stop${P.length===1?'':'s'} · ${Math.round(total/6)/10} hrs of work · about ${drive} min driving${P.length?' · done around '+fmt(P[P.length-1].en):''}</div>`;
+  if(late.length)h+=`<div class="card warn"><b class="late">${late.length} car${late.length>1?'s':''} would miss a guest pick-up</b><div class="sub" style="color:var(--ink)">${late.map(p=>esc(p.b.cars.name)+' by '+p.late+' min').join(', ')}. Contact the host.</div></div>`;
+  if(P.length){const u=routeUrl(P);if(u)h+=`<div class="btns" style="margin:10px 0"><a class="btn sm" href="${u}" target="_blank" rel="noopener" style="text-decoration:none">Open the whole day in Google Maps</a></div>`}
+  h+=P.map((p,i)=>{const c=p.b.cars,prev=P[i-1],parts=workParts(c);
+    return `<div class="card ${p.late>0?'warn':''}"><div class="row"><span class="num">${i+1}</span><div class="grow"><h3>${esc(c.name)}</h3><div class="sub">${esc((c.profiles||{}).name||'Host')}${(c.profiles||{}).phone?' · '+esc(c.profiles.phone):''}</div></div><b>${fmt(p.st)}</b></div>
+    <div class="sub" style="color:var(--ink);margin-top:8px"><b>Getting there:</b> ${prev?`${p.drive} min drive${p.drive===0?' (same lot)':''} + ${S.set.buffer_min} min buffer = ${p.drive+S.set.buffer_min} min`:'10 min to get going at the start of the day'}${p.wait>=5?`. Then ${p.wait} min of waiting because the car isn’t ready until ${fmt(p.b.earliest)}`:''}.</div>
+    <div class="sub" style="color:var(--ink);margin-top:4px"><b>What needs doing:</b></div>
+    ${parts.map(x=>`<div class="kv" style="padding:1px 0"><span style="color:var(--ink)">• ${esc(x[0])}</span><span>${x[1]} min</span></div>`).join('')}
+    <div class="kv" style="border-top:1px solid var(--line);margin-top:3px;padding-top:3px"><b>Total work</b><b>${p.b.mins} min</b></div>
+    <div class="sub" style="color:var(--ink);margin-top:4px"><b>Timing:</b> ${fmt(p.st)} to ${fmt(p.en)}. Guest picks it up at ${fmt(p.b.deadline)}, ${p.late>0?`<span class="late">${p.late} min too late</span>`:`${p.spare} min to spare`}.</div>
+    <div class="kv" style="margin-top:6px"><span>Parked at</span><span style="text-align:right">${esc(c.addr||'No address')}${c.spot?', '+esc(c.spot):''}</span></div>
+    ${c.lockbox?`<div class="kv"><span>Lockbox / gate</span><span>${esc(c.lockbox)}</span></div>`:''}${c.instructions?`<div class="kv"><span>Instructions</span><span style="text-align:right">${esc(c.instructions)}</span></div>`:''}
+    <div class="row" style="margin-top:10px">${c.addr?`<a class="btn sm" href="${mapsNav(c.addr)}" target="_blank" rel="noopener" style="text-decoration:none">Navigate</a>`:''}${S.cancel===p.b.id?`<span class="sub grow">Cancel it?</span><button class="btn sm" onclick="cancelBooking('${p.b.id}')">Yes</button><button class="btn ghost sm" onclick="S.cancel=null;render()">No</button>`:`<button class="btn ghost sm" onclick="S.cancel='${p.b.id}';render()">Cancel</button>`}</div></div>`}).join('')||`<div class="card sub">${isOpen(S.day)?'Nothing booked for this day yet.':'Closed this day.'}</div>`;
+  return h+`<p class="sub">Drive times are estimates (${S.set.drive_min} min between different locations, 0 in the same lot). Live Google Maps times come later.</p>`}
+
+/* ---------- admin: settings ---------- */
+async function saveSettings(){
+  const dows=[0,1,2,3,4,5,6].filter(d=>$('dow'+d)&&$('dow'+d).checked);
+  const row={start_min:+v('s_start'),end_min:+v('s_end'),sedan_min:+v('s_sedan')||45,suv_min:+v('s_suv')||60,buffer_min:+v('s_buf')||0,drive_min:+v('s_drive')||15,open_dows:dows};
+  if(row.end_min<=row.start_min+60)return say('Finish time must be later than the start time.',1);
+  const r=await sb.from('settings').update(row).eq('id',1);
+  if(r.error)return say(r.error.message,1);await loadAll();say('Saved. Hosts see the new schedule right away.')
+}
+async function addBlackout(){
+  const d=v('s_bd');if(!d)return say('Pick a date.',1);
+  const r=await sb.from('blackouts').insert({day:d,reason:v('s_br').trim()});
+  if(r.error)return say(r.error.message,1);await loadAll();say('Day blocked.')
+}
+async function rmBlackout(d){const r=await sb.from('blackouts').delete().eq('day',d);if(r.error)return say(r.error.message,1);await loadAll();say('Day reopened.')}
+function settingsView(){
+  const s=S.set;
+  return `<h2>Schedule</h2><div class="card"><div class="two"><div><label>Start</label><select id="s_start">${timeOpts(s.start_min,360,720)}</select></div><div><label>Finish by</label><select id="s_end">${timeOpts(s.end_min,840,1260)}</select></div></div>
+  <div class="two"><div><label>Sedan turn (min)</label><input id="s_sedan" inputmode="numeric" value="${s.sedan_min}"></div><div><label>SUV turn (min)</label><input id="s_suv" inputmode="numeric" value="${s.suv_min}"></div></div>
+  <div class="two"><div><label>Buffer between stops (min)</label><input id="s_buf" inputmode="numeric" value="${s.buffer_min}"></div><div><label>Drive between locations (min)</label><input id="s_drive" inputmode="numeric" value="${s.drive_min}"></div></div>
+  <label>Days you work</label><div class="row" style="flex-wrap:wrap;gap:12px">${[1,2,3,4,5,6,0].map(d=>`<label style="display:flex;gap:6px;align-items:center;margin:4px 0;color:var(--ink)"><input type="checkbox" id="dow${d}" style="width:auto" ${s.open_dows.includes(d)?'checked':''}>${DOW[d]}</label>`).join('')}</div>
+  <button class="btn full" onclick="saveSettings()">Save schedule</button></div>
+  <h2>Days off</h2><div class="card">${S.blk.map(b=>`<div class="row" style="margin:4px 0"><div class="grow">${dlab(b.day)}${b.reason?' · '+esc(b.reason):''}</div><button class="btn ghost sm" onclick="rmBlackout('${b.day}')">Reopen</button></div>`).join('')||'<div class="sub">No days off set.</div>'}
+  <label>Block a day</label><div class="two"><input id="s_bd" type="date"><input id="s_br" placeholder="e.g. Christmas"></div><button class="btn ghost full" onclick="addBlackout()">Block this day</button></div>`}
+
+/* ---------- views ---------- */
 function authView(){
   if(S.recovery)return head()+banner()+`<h1>Choose a new password</h1><label>New password</label><input id="pw" type="password" placeholder="At least 8 characters"><button class="btn full" onclick="newPw()">Save password</button>`;
   const up=S.mode==='up';
@@ -117,20 +322,31 @@ function authView(){
   <label>Password</label><input id="pw" type="password" autocomplete="${up?'new-password':'current-password'}" placeholder="${up?'At least 8 characters':'Your password'}">
   <button class="btn full" onclick="${up?'signUp()':'signIn()'}">${up?'Create account':'Sign in'}</button>
   <p class="sub" style="text-align:center;margin-top:14px">${up?'Already have an account? <button class="link" onclick="S.mode=\'in\';S.err=S.msg=null;render()">Sign in</button>':'New here? <button class="link" onclick="S.mode=\'up\';S.err=S.msg=null;render()">Create an account</button> · <button class="link" onclick="forgot()">Forgot password</button>'}</p>`}
+function acctView(){
+  return `<h2>Your account</h2><div class="card"><div class="kv"><span>Email</span><span>${esc(S.profile.email)}</span></div><label>Name or company</label><input id="nm" value="${esc(S.profile.name)}" placeholder="e.g. Marcus Webb"><label>Phone</label><input id="ph" value="${esc(S.profile.phone)}" placeholder="e.g. 214-555-0142"><button class="btn full" onclick="saveAccount()">Save</button></div>
+  <h2>Change email</h2><div class="card"><label>New email</label><input id="ne" type="email" placeholder="new@example.com"><div class="sub" style="margin-top:6px">We send a confirmation link to the new address. It changes once you tap it.</div><button class="btn ghost full" onclick="changeEmail()">Send confirmation</button></div>
+  <h2>Change password</h2><div class="card"><label>New password</label><input id="np" type="password" placeholder="At least 8 characters"><button class="btn ghost full" onclick="changePw()">Change password</button></div>`}
+function tabs(list){return `<div class="tabs">${list.map(t=>`<button class="btn ${S.view===t[0]?'':'ghost'} sm" onclick="nav('${t[0]}')">${t[1]}</button>`).join('')}</div>`}
 function hostView(){
-  const tabs=`<div class="row" style="margin:12px 0 0"><button class="btn ${S.view==='cars'?'':'ghost'} sm" onclick="S.view='cars';S.edit=null;S.err=S.msg=null;render()">My cars</button><button class="btn ${S.view==='acct'?'':'ghost'} sm" onclick="S.view='acct';S.err=S.msg=null;render()">Account</button></div>`;
   let b='';
-  if(S.view==='acct')b=`<h2>Your account</h2><div class="card"><div class="kv"><span>Email</span><span>${esc(S.profile.email)}</span></div><label>Name or company</label><input id="nm" value="${esc(S.profile.name)}" placeholder="e.g. Marcus Webb"><label>Phone</label><input id="ph" value="${esc(S.profile.phone)}" placeholder="e.g. 214-555-0142"><button class="btn full" onclick="saveAccount()">Save</button></div>`;
+  if(S.view==='acct')b=acctView();
+  else if(S.view==='book')b=bookView();
+  else if(S.view==='bookings')b=myBookingsView();
   else if(S.edit)b=carForm(S.edit==='new'?null:S.cars.find(c=>c.id===S.edit));
-  else b=`<h2>Your cars</h2>${S.cars.map(c=>carCard(c)).join('')||'<div class="card sub">No cars yet. Add the first one and Chance will see it.</div>'}<button class="btn full" onclick="S.edit='new';S.err=S.msg=null;render()">+ Add a car</button>`;
-  return head()+tabs+banner()+`<p class="sub" style="margin-top:10px">Signed in as ${esc(S.profile.name||S.profile.email)}</p>`+b}
+  else b=`<h2>Your cars</h2>${S.cars.map(c=>carCard(c)).join('')||'<div class="card sub">No cars yet. Add the first one, then book a turn.</div>'}<button class="btn full" onclick="S.edit='new';S.err=S.msg=null;render()">+ Add a car</button>`;
+  return head()+tabs([['cars','My cars'],['bookings','My turns'],['book','Book a turn'],['acct','Account']])+banner()+`<p class="sub" style="margin-top:10px">Signed in as ${esc(S.profile.name||S.profile.email)}</p>`+b}
 function adminView(){
   const byHost={};S.cars.forEach(c=>(byHost[c.host_id]=byHost[c.host_id]||[]).push(c));
-  return head()+banner()+`<h1>Hosts and cars</h1><p class="sub">Signed in as Chance (admin). ${S.hosts.length} host${S.hosts.length===1?'':'s'}, ${S.cars.length} car${S.cars.length===1?'':'s'}.</p>
-  ${S.hosts.map(h=>`<h2>${esc(h.name||h.email)}</h2><div class="sub" style="margin:-4px 0 6px">${esc(h.email)}${h.phone?' · '+esc(h.phone):''}</div>${(byHost[h.id]||[]).map(c=>carCard(c,1)).join('')||'<div class="card sub">No cars added yet.</div>'}`).join('')||'<div class="card sub">No hosts have signed up yet.</div>'}`}
+  let b='';
+  if(S.view==='today')b=boardView();
+  else if(S.view==='settings')b=settingsView();
+  else if(S.view==='acct')b=acctView();
+  else b=`<h1>Hosts and cars</h1><p class="sub">${S.hosts.length} host${S.hosts.length===1?'':'s'}, ${S.cars.length} car${S.cars.length===1?'':'s'}.</p>
+  ${S.hosts.map(h=>`<h2>${esc(h.name||h.email)}</h2><div class="sub" style="margin:-4px 0 6px">${esc(h.email)}${h.phone?' · '+esc(h.phone):''}</div>${(byHost[h.id]||[]).map(c=>carCard(c,1)).join('')||'<div class="card sub">No cars added yet.</div>'}`).join('')||'<div class="card sub">No hosts have signed up yet.</div>'}`;
+  return head()+tabs([['today','Today'],['hosts','Hosts'],['settings','Schedule'],['acct','Account']])+banner()+b}
 function render(){
   const a=$('app');
-  a.innerHTML=!S.user?authView():!S.profile?head()+banner()+'<p class="sub">Loading…</p>':S.profile.role==='admin'?adminView():hostView();
+  a.innerHTML=!S.user?authView():S.recovery?authView():!S.profile?head()+banner()+'<p class="sub">Loading…</p>':S.profile.role==='admin'?adminView():hostView();
 }
 boot();
 </script></body></html>
