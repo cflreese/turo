@@ -817,6 +817,8 @@ function plannerView(){
   const PZ=puzzleView(day,P);
   if(PZ.P)PZ.P.forEach(p=>{if(!meta[p.b.id]){const c=p.b.cars||{};meta[p.b.id]={car:c.name,addr:c.addr,host:(c.profiles||{}).name}}});
   const showP=PZ.P||P;
+  const nLate=showP.filter(p=>p.late>0).length,drv=showP.reduce((a,p)=>a+(p.drive||0),0);
+  const strip2=showP.length?`<div class="card" style="border-left:4px solid ${nLate?'#e5484d':'#2fa866'}"><div class="row"><div class="grow"><b>${showP.length} stop${showP.length>1?'s':''} · done ${fmt(showP[showP.length-1].en)}</b><div class="sub">${drv} min driving · ${nLate?'<span class="late">'+nLate+' running late</span>':'nobody late'}${PZ.P?' · includes your picks':''}</div></div><span class="pill ${nLate?'red':'grn'}">${nLate?'Conflicts':'On track'}</span></div></div>`:'';
   const chart=showP.length?`<div class="card"><b>Your day${PZ.P?' with your picks':''}</b>${head1}${dayLine(showP,PZ.P?PZ.base:null,PZ.P?PZ.ids:null,meta,'',day)}</div>`:'<div class="card sub">No stops on this day.</div>';
   const map=P.length?`<div id="bmap" style="height:200px;border-radius:12px;margin:10px 0;overflow:hidden;background:#161616"></div>`:'';
   // best order
@@ -827,7 +829,7 @@ function plannerView(){
     best=`<h2>Best order</h2><div class="card sub" style="padding:6px 12px">Same stops, different order. Tap to use one.</div>`+rs.map((o,i)=>{const L=o.r.filter(x=>x.late>0).length,dr=o.r.reduce((a,x)=>a+(x.drive||0),0),cur=o.p.map(b=>b.id).join()===P.map(p=>p.b.id).join();
       return `<div class="card pdec ${L?'r':i===0?'g':'a'}"><div class="row"><div class="grow"><b>${i===0?'Best: ':'Option '+(i+1)+': '}${o.p.map(nm).join(' → ')}</b><div class="sub">Done ${fmt(o.r[o.r.length-1].en)} · ${dr} min driving · ${L?L+' late':'nobody late'}</div></div>${cur?'<span class="pill grn">In use</span>':`<button class="btn sm" onclick="S.order=${JSON.stringify(o.p.map(b=>b.id)).replace(/"/g,"'")};render()">Use</button>`}</div></div>`}).join('')}
   const offerBox=S.offer?offerForm():'';
-  return `${strip}${hereCard()}${offerBox}${S.sp?spCard():''}${dec}${tryP}${PZ.html}<h2>Your day</h2>${chart}${map}${best}`}
+  return `${strip}${strip2}${hereCard()}${offerBox}${S.sp?spCard():''}${dec}${tryP}${PZ.html}<h2>Your day</h2>${chart}${map}${best}`}
 
 /* ---------- planner puzzle ---------- */
 function reqItem(r){
@@ -843,11 +845,11 @@ function candList(day){
   (S.reqs||[]).filter(r=>r.status==='new'&&r.day===day&&r.time_min!=null&&['special','shop','runner','photos'].includes(r.kind)).forEach(r=>C.push({key:'r'+r.id,id:'cand'+r.id,type:'req',r,name:KIND[r.kind]+' · '+((r.cars||{}).name||''),sub:((r.profiles||{}).name||'Host')+' · '+reqWhen(r),u:urgKey(r.ret_day,r.ret_min)}));
   return C.sort((a,b)=>a.u<b.u?-1:a.u>b.u?1:0)}
 const _pm={};
-function puzzleEval(day,keys,C){
-  const sig=day+'|'+keys.slice().sort().join()+'|'+S.board.map(b=>b.id+b.status+(b.dropped_at?1:0)+b.earliest+b.deadline).join()+'|'+(S.reqs||[]).map(r=>r.id+r.status).join()+'|'+Object.keys(S.drv||{}).length+'|'+(S.hereAt||0)+'|'+(S.firstId||'')+'|'+(S.active?1:0)+'|'+Math.floor(nowMin()/10);
+function puzzleEval(day,keys,C,ov){
+  const sig=day+'|'+keys.slice().sort().join()+'|'+S.board.map(b=>b.id+b.status+(b.dropped_at?1:0)+b.earliest+b.deadline).join()+'|'+(S.reqs||[]).map(r=>r.id+r.status).join()+'|'+Object.keys(S.drv||{}).length+'|'+(S.hereAt||0)+'|'+(S.firstId||'')+'|'+(S.active?1:0)+'|'+Math.floor(nowMin()/10)+(ov?'|'+JSON.stringify(ov):'');
   if(_pm[sig])return _pm[sig];
   const list=plannerList();
-  C.forEach(c=>{if(!keys.includes(c.key))return;if(c.type==='early'){const b=list.find(x=>x.id===c.id);if(b)b.earliest=Math.min(b.earliest||0,nowMin())}else list.push(reqItem(c.r))});
+  C.forEach(c=>{if(!keys.includes(c.key))return;if(c.type==='early'){const b=list.find(x=>x.id===c.id);if(b)b.earliest=Math.min(b.earliest||0,nowMin())}else{const it=reqItem(c.r);if(ov&&ov[c.key]!=null){const sh=ov[c.key]-it.earliest;it.earliest+=sh;it.deadline=Math.max(it.deadline,it.earliest+it.mins)}list.push(it)}});
   let t0=dayStartT(day);
   if(S.active&&S.active.day===day){const sd=new Date(S.active.started_at);t0=Math.max(t0,Math.ceil(nowMin()/5)*5,sd.getHours()*60+sd.getMinutes()+(S.active.budget_mins||45))}
   const keepO=S.order,keepF=S.firstId;S.order=null;S.useHere=!!(S.hereD&&day===todayS()&&!S.active);
@@ -860,6 +862,8 @@ function puzzle(day,C,inc){
   const idOf=k=>(C.find(c=>c.key===k)||{}).id,nameOf=id=>{const p=cur.P.find(x=>x.b.id===id);return p?((p.b.cars&&p.b.cars.name)||'Stop'):'Stop'};
   const newLate=ev=>[...ev.late].filter(id=>!base.late.has(id));
   const solo={};C.forEach(c=>{const e=puzzleEval(day,[c.key],C);solo[c.key]={nl:newLate(e),self:e.late.has(c.id),e}});
+  const sugg={};C.forEach(c=>{if(c.type!=='req')return;const z=solo[c.key];if(!z.self&&!z.nl.length)return;const it=reqItem(c.r),lim=Math.min(S.set.end_min-it.mins,it.deadline-it.mins+90);
+    for(let T=Math.ceil(it.earliest/15)*15+15;T<=lim;T+=15){const e=puzzleEval(day,[c.key],C,{[c.key]:T});if(![...e.late].some(id=>!base.late.has(id))){sugg[c.key]=T;break}}});
   const clash=[];
   for(let i=0;i<C.length;i++)for(let j=i+1;j<C.length;j++){const a=C[i],b=C[j],e=puzzleEval(day,[a.key,b.key],C),nl=newLate(e),u=new Set([...solo[a.key].nl,...solo[b.key].nl,...(solo[a.key].self?[a.id]:[]),...(solo[b.key].self?[b.id]:[])]),extra=[...nl].filter(x=>!u.has(x));if(extra.length)clash.push({a,b,who:extra})}
   // causes in current picks
@@ -868,7 +872,7 @@ function puzzle(day,C,inc){
   let bestC=null;const n=C.length;
   if(n&&n<=6){for(let m=(1<<n)-1;m>=1;m--){const ks=C.filter((c,i)=>m&(1<<i)).map(c=>c.key),e=puzzleEval(day,ks,C);
       if([...e.late].every(id=>base.late.has(id))&&!ks.some(k=>e.late.has(idOf(k)))){const sz=ks.length;if(!bestC||sz>bestC.ks.length||(sz===bestC.ks.length&&e.cost<bestC.e.cost))bestC={ks,e}}}}
-  return {base,cur,solo,clash,causes,bestC,nameOf,newLate}}
+  return {base,cur,solo,clash,causes,bestC,nameOf,newLate,sugg}}
 function pzToggle(k){S.inc=S.inc||{};const a=S.inc[S.day]||[];S.inc[S.day]=a.includes(k)?a.filter(x=>x!==k):a.concat(k);render()}
 function pzSet(ks){S.inc=S.inc||{};S.inc[S.day]=ks;render()}
 async function pzAccept(){
@@ -882,7 +886,7 @@ function puzzleView(day,P0){
   const inc=((S.inc&&S.inc[day])||[]).filter(k=>C.some(c=>c.key===k));
   const Z=puzzle(day,C,inc),idOf=k=>C.find(c=>c.key===k).id;
   const dotOf=c=>{const z=Z.solo[c.key];return z.self?'r':z.nl.length?'a':'g'};
-  const txtOf=c=>{const z=Z.solo[c.key];const fx=[...Z.base.late].filter(id=>!z.e.late.has(id));return (z.self?'Too late on its own':z.nl.length?'Alone, it makes '+z.nl.map(Z.nameOf).join(', ')+' late':'Fits by itself')+(fx.length?' · fixes '+fx.map(Z.nameOf).join(', ')+' being late':'')};
+  const txtOf=c=>{const z=Z.solo[c.key];const fx=[...Z.base.late].filter(id=>!z.e.late.has(id));return (z.self?'Too late on its own':z.nl.length?'Alone, it makes '+z.nl.map(Z.nameOf).join(', ')+' late':'Fits by itself')+(fx.length?' · fixes '+fx.map(Z.nameOf).join(', ')+' being late':'')+(Z.sugg[c.key]?' · would fit if it started at '+fmt(Z.sugg[c.key]):'')};
   const rows=C.map(c=>{const on=inc.includes(c.key),why=on&&Z.cur.late.has(c.id)?`<div class="why">With your other picks, this one would be ${Math.round((Z.cur.P.find(p=>p.b.id===c.id)||{}).late||0)} min late.</div>`:'';
     return `<div class="card pdec ${dotOf(c)}${on?' pon':''}"><div class="row"><div class="grow"><b>${esc(c.name)}</b><div class="sub">${esc(c.sub)}</div><div class="sub" style="margin-top:2px"><span class="pd ${dotOf(c)}" style="display:inline-block;margin-right:5px"></span>${txtOf(c)}</div></div><button class="btn ${on?'':'ghost'} sm" onclick="pzToggle('${c.key}')">${on?'\u2713 In':'+ Add'}</button></div>${why}</div>`}).join('');
   const lateIds=[...Z.cur.late];
