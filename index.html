@@ -1005,7 +1005,7 @@ function weekView2(){
     const keepDay=S.day,kf=S.firstId,ko=S.order;S.day=d;S.firstId=null;S.order=null;const P=plan(list,dayStartT(d));S.day=keepDay;S.firstId=kf;S.order=ko;
     const open=isOpen(d),work=P.reduce((x,p)=>x+p.b.mins+(p.drive||0),0),free=Math.max(0,span-work),late=P.filter(p=>p.late>0).length;
     const wait=(S.reqs||[]).filter(r=>r.status==='new'&&r.day===d).length;
-    const bar=P.map(p=>`<i style="left:${Math.max(0,(p.st-lo)/span*100)}%;width:${Math.max(2,p.b.mins/span*100)}%;background:${p.late>0?'#e5484d':'#2fa866'}"></i>`).join('');
+    const bar=P.map(p=>{const L=Math.max(0,Math.min(96,(p.st-lo)/span*100));return `<i style="left:${L}%;width:${Math.min(100-L,Math.max(2,p.b.mins/span*100))}%;background:${p.late>0?'#e5484d':'#2fa866'}"></i>`}).join('');
     const fr=`${Math.floor(free/60)}h ${free%60?String(free%60).padStart(2,'0')+'m':''}`;
     return `<button class="wkrow ${open?'':'off'}" onclick="S.day='${d}';S.wk=false;S.sel=null;S.board=[];render();loadBoard();plLoad('${d}')"><div class="wkd"><b>${DOW[pdate(d).getDay()]} ${pdate(d).getDate()}</b><small>${open?(P.length?P.length+' stops':'open'):'closed'}</small></div><div class="wkb"><div class="wkbar">${bar}</div><div class="wkt">${open?`${free>=45?'<span class="g">'+fr.trim()+' free</span>':'<span class="late">full</span>'}`:''}${late?` <span class="late">${late} late</span>`:''}${wait?` <span class="v">${wait} waiting</span>`:''}</div></div></button>`}).join('');
   return `<div class="card sub" style="padding:8px 12px">Next 7 days. Tap a day to open it. Green bars are booked work, red means a stop would be late.</div>${rows}`}
