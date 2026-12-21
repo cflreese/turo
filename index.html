@@ -189,6 +189,38 @@ h2{border-bottom-color:#2a2b31;color:#a8abb5}
 .chk input,input[type=checkbox],input[type=radio]{accent-color:#e0373b}
 input:focus,select:focus,textarea:focus{border-color:#e0373b;box-shadow:0 0 0 3px #e0373b33}
 body{background:#09090b}
+
+/* ROUND 4: room to breathe, clear sections, red/white/black like the brochures */
+body{line-height:1.5}
+.wrap{padding:12px 16px 90px}
+h1{font-size:26px;font-weight:800;color:#fff;margin:10px 0 4px}
+h1::after{content:'';display:block;width:34px;height:4px;background:#e0373b;margin-top:8px}
+.ctop h1::after{margin:8px auto 0}
+h1+.sub,h1+p.sub{margin:10px 0 14px}
+h2{display:flex;align-items:center;gap:9px;margin:32px 0 12px;padding:0 0 8px;border-bottom:1px solid #2a2b31;color:#fff;font-size:13px;font-weight:800;letter-spacing:.09em}
+h2::before{content:'';flex:none;width:9px;height:9px;background:#e0373b}
+.card{background:#151618;border:1px solid #26272c;border-left-width:3px;padding:14px 14px;margin:12px 0}
+.card .card,.acc .card,.cc,.plnote{background:#1b1c1f;border:0;border-left:3px solid #4a4b52;margin:12px 0;padding:10px 12px}
+.card.pnl{background:#111214;padding:8px 14px 14px}
+.drow{background:#151618;padding:12px 14px;margin:10px 0;gap:12px}
+.drow b{font-size:15px}.drow .sub{display:block;margin-top:3px;line-height:1.45}
+.acc{margin:10px 0;background:#151618}
+.accin{padding:4px 14px 14px}
+.sub{line-height:1.5}
+.card .sub{margin-top:3px}
+.card .kv,.card .pkv{padding:8px 0}
+.card .kv+.kv{border-top:1px solid #232428}
+.btns{gap:10px;margin-top:14px}
+.btn.full{margin-top:14px}
+.row{gap:12px}
+hr,.lrow{border-color:#26272c}
+.days{padding:8px 0 4px}
+.plsum{padding:10px 12px;margin:10px 0}
+label{margin:14px 0 5px}
+.chips{gap:10px;margin-top:12px}
+.top{padding:6px 0 12px}
+.sws{margin:12px 0 14px}
+.tabs{margin-bottom:10px}
 </style></head><body><div class="wrap" id="app"><p class="sub">Loading…</p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -1603,7 +1635,7 @@ function reqFitAll(){(S.reqs||[]).filter(r=>(S.view!=='requests'||S.rqOpen===r.i
 function requestsView(){
   const adm=S.profile.role==='admin',rs=S.reqs||[];
   if(adm){if(!S.rqInit&&(S.reqs||[]).length){S.rqInit=1;const f=(S.reqs||[]).filter(r=>r.status==='new').sort((x,y)=>reqDue(x)-reqDue(y))[0];S.rqOpen=f?f.id:null}setTimeout(reqFitAll,60);const n=rs.filter(r=>r.status==='new').sort((x,y)=>reqDue(x)-reqDue(y)),a=rs.filter(r=>r.status==='accepted').sort((x,y)=>reqDue(x)-reqDue(y)),o=rs.filter(r=>!['new','accepted'].includes(r.status)).slice(0,15);
-    const byDue=(x,y)=>reqDue(x)-reqDue(y),BAR={shop:'#35c9b8',runner:'#a58bff',intake:'#5ad17a',photos:'#e0373b',special:'#e0a63a',change:'#8b8f9a'},rrow=r=>{const on=S.rqOpen===r.id,hd=drow(`S.rqOpen=S.rqOpen===${r.id}?null:${r.id};render()`,esc(KIND[r.kind]+(r.service&&(r.kind==='shop'||r.kind==='change')?': '+r.service:''))+' \u00b7 '+esc((r.cars||{}).name||''),(r.day&&r.status!=='done'&&r.status!=='declined'&&r.status!=='cancelled'?`<span class="${reqDue(r)<Date.now()/6e4+1440?'late':''}">${esc(dueTxt(r))}</span> \u00b7 `:'')+esc(((r.profiles||{}).name||'').split(' ')[0])+' \u00b7 '+esc(reqWhen(r)),`<span class="pill ${({new:'amb',accepted:'vio',declined:'red',done:'grn',cancelled:'sl'})[r.status]||''}">${stPill(r).replace('Waiting for Chance','Waiting')}</span>`,BAR[r.kind],'',on);return `<div class="acc ${on?'on':''}" style="border-left-color:${BAR[r.kind]||'#4a4b52'}">${hd}${on?reqCard(r,1,1):''}</div>`},list=(arr,k)=>arr.map(rrow).join('');
+    const byDue=(x,y)=>reqDue(x)-reqDue(y),BAR={shop:'#35c9b8',runner:'#a58bff',intake:'#5ad17a',photos:'#e0373b',special:'#e0a63a',change:'#8b8f9a'},rrow=r=>{const on=S.rqOpen===r.id,hd=drow(`S.rqOpen=S.rqOpen===${r.id}?null:${r.id};render()`,esc(KIND[r.kind]+(r.service&&(r.kind==='shop'||r.kind==='change')?': '+r.service:''))+' \u00b7 '+esc((r.cars||{}).name||''),(r.day&&r.status!=='done'&&r.status!=='declined'&&r.status!=='cancelled'?`<span class="${reqDue(r)<Date.now()/6e4+1440?'late':''}">${esc(dueTxt(r))}</span><br>`:'')+esc(((r.profiles||{}).name||'').split(' ')[0])+' \u00b7 '+esc(reqWhen(r)),`<span class="pill ${({new:'amb',accepted:'vio',declined:'red',done:'grn',cancelled:'sl'})[r.status]||''}">${stPill(r).replace('Waiting for Chance','Waiting')}</span>`,BAR[r.kind],'',on);return `<div class="acc ${on?'on':''}" style="border-left-color:${BAR[r.kind]||'#4a4b52'}">${hd}${on?reqCard(r,1,1):''}</div>`},list=(arr,k)=>arr.map(rrow).join('');
     return head()+tabsA()+banner()+`<h1>Requests</h1><h2>New (${n.length})</h2>${list(n)||'<div class="card sub">Nothing waiting.</div>'}<h2>Accepted, to do (${a.length})</h2>${list(a)||'<div class="card sub">Nothing accepted yet.</div>'}${disc('rq_recent','Recent',o.length,list(o))}`}
   return head()+tabsH()+banner()+`<h1>Requests</h1>${S.rqk?reqForm():`<div class="card"><div class="sub" style="color:var(--ink)">Ask Chance for something beyond a normal turn.</div><div class="chips"><button class="chip" onclick="S.rqk='shop';render()">Shop run</button><button class="chip" onclick="S.rqk='runner';render()">Runner</button><button class="chip" onclick="S.rqk='intake';render()">New car intake</button><button class="chip" onclick="S.rqk='photos';render()">Listing photos</button><button class="chip" onclick="S.rqk='special';render()">Special request</button><button class="chip" onclick="S.rqk='change';render()">Change request</button></div></div>`}${rs.map(r=>reqCard(r,0)).join('')}`}
 
