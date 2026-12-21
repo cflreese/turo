@@ -1692,23 +1692,25 @@ const jobStageAt=(t,label)=>((t.data||{}).stages||[]).find(s=>s.label===label);
 function jobMins(t){const a=jobStageAt(t,'Left with the car'),b=((t.data||{}).stages||[]).slice().reverse().find(s=>/Parked back|Back with the car/.test(s.label));if(!a||!b)return 0;return Math.max(1,Math.round((new Date(b.t)-new Date(a.t))/60000))}
 const JA=(a,b)=>Object.assign({},a,b);
 function jobPick(key){const R=S.rep;R.jb=R.jb||{};return `<div class="fsel">${FLV.map(x=>`<button type="button" class="${R.jb[key]===x[0]?'on':''}" onclick="repSave();S.rep.jb['${key}']='${x[0]}';render()">${x[1]}</button>`).join('')}</div>`}
+const noTrk=(t,c,sfx)=>{const v=((S.rep||{}).jb||{})['notrk'+sfx];return v===undefined?!c.gps:!!v};
 function jobSections(t){
   const d=t.data||{},k=t.kind,R=S.rep;R.jb=R.jb||{};
   const ph=(tag,label,hint,o)=>JA({type:'ph',tag,label,hint,req:true},o),fld=(key,label,pl,o)=>JA({type:'fld',key,label,pl,req:false},o),ta=(key,label,pl,o)=>JA({type:'ta',key,label,pl,req:false},o),tick=(key,label,o)=>JA({type:'tick',key,label},o),lvl=(key,label,o)=>JA({type:'lvl',key,label,req:true},o),stage=l=>({type:'stage',label:l}),txt=h=>({type:'txt',h});
   const before=(sfx,c)=>[ph('jb_ext'+sfx,'Exterior, before','All four sides, wheels, roof, glass',{multi:1}),ph('jb_int'+sfx,'Interior, before','Seats, floors, dash, trunk',{multi:1}),ph('jb_odo'+sfx,'Odometer photo','In focus, in frame, no glare'),fld('odo_s'+sfx,'Odometer','e.g. 48,213',{req:true}),ph('jb_fuel'+sfx,'Fuel gauge photo','In focus, in frame, no glare'),lvl('fuel_s'+sfx,'Fuel level')];
   const after=(sfx)=>[ph('ja_ext'+sfx,'Exterior, after','All four sides, wheels, roof, glass',{multi:1}),ph('ja_int'+sfx,'Interior, after','Seats, floors, dash, trunk',{multi:1}),ph('ja_odo'+sfx,'Odometer photo, final','In focus, in frame, no glare'),fld('odo_e'+sfx,'Final odometer','e.g. 48,219',{req:true}),ph('ja_fuel'+sfx,'Fuel gauge photo, final','In focus, in frame, no glare'),lvl('fuel_e'+sfx,'Fuel level')];
-  const lock=(c,sfx,carId)=>[{type:'notrk'}].concat(proofList(c).map(x=>({type:'proof',tag:x[0]+sfx,base:x[0],label:x[1],hint:x[2]+(x[0]==='trk'&&c.gps?'. The host says: '+c.gps:''),req:true,carId}))).concat([fld('parked'+sfx,'Parked at',c.spot||'e.g. Level 2, spot 31',{req:true})]);
+  const lock=(c,sfx,carId)=>[tick('notrk'+sfx,'This car has no GPS tracker',{def:!c.gps})].concat(PROOF.filter(x=>x[0]==='spot'||(x[0]==='trk'&&!noTrk(t,c,sfx))||(['key','lock','loc'].includes(x[0])&&c.lockbox)).map(x=>({type:'proof',tag:x[0]+sfx,base:x[0],label:x[1],hint:x[2]+(x[0]==='trk'&&c.gps?'. The host says: '+c.gps:''),req:true,carId}))).concat([fld('parked'+sfx,'Parked at',c.spot||'e.g. Level 2, spot 31',{req:true})]);
+  const dgSec=n=>({h:n+'. Diagnostic check',it:[ph('dg_plug','Code reader plugged in','The reader in the OBD port'),ph('dg_scr','Reader results','Every code on the screen, in focus, no glare',{multi:1}),ta('dg_codes','Codes and what the reader says','e.g. P0420. Or: No codes stored.',{req:true}),tick('dg_unplug','I unplugged the reader and put the cover back',{req:true})]});
   const S0=[],c=t.cars||{};
   if(k==='shop'){
     S0.push({h:'1. At the car',it:[txt('Before you leave with the car.')].concat(before('',c),[stage('Left with the car')])});
     S0.push({h:'2. At the shop',it:[stage('Arrived at the shop'),fld('shop_name','Shop name','',{req:true,def:d.shop_name}),fld('shop_addr','Shop address','',{def:d.shop_addr}),ph('sh_est','Estimate or work order','The paper the shop gave you before they started'),tick('extra_called','The shop called with extra work'),ta('extra_note','Who called, what they asked, and what the host answered','e.g. Called about a $180 brake job. Host said no.',{showIf:'extra_called'}),ph('sh_inv','Final invoice','All lines and the total'),fld('bill','Shop bill ($)','e.g. 142.50',{req:true}),{type:'paid'},ph('sh_stk','Next-service sticker','Only if the shop put one on',{req:false}),ta('shop_did','What the shop did or found','e.g. Oil and filter changed. Said front brakes are at 4 mm.',{req:true}),stage('Left the shop')]});
-    if(d.addon_diag)S0.push({h:'3. Diagnostic check',it:[ph('dg_plug','Code reader plugged in','The reader in the OBD port'),ph('dg_scr','Reader results','Every code on the screen, in focus, no glare',{multi:1}),ta('dg_codes','Codes and what the reader says','e.g. P0420. Or: No codes stored.',{req:true}),tick('dg_unplug','I unplugged the reader and put the cover back',{req:true})]});
+    if(d.addon_diag)S0.push(dgSec(3));
     S0.push({h:d.addon_diag?'4. Back at the car':'3. Back at the car',it:[stage('Parked back')].concat(after(''),lock(c,'',null))});
   }
   else if(k==='runner'){
     S0.push({h:'1. At the car',it:[fld('purpose','What and where',(d.detail||'').slice(0,60),{def:d.detail}),stage('Left with the car')].concat(before('',c))});
     S0.push({h:'2. The errand',it:[stage('Arrived'),ph('rn_item','Pickup or drop-off photos','The item, and where it ended up',{multi:1}),ph('rn_rcpt','Receipts','Anything you bought',{multi:1,req:false}),fld('spent','Spent for the host ($, billed at cost)','0',{req:false}),stage('Done with the errand')]});
-    if(d.addon_diag)S0.push({h:'3. Diagnostic check',it:[ph('dg_plug','Code reader plugged in','The reader in the OBD port'),ph('dg_scr','Reader results','Every code on the screen',{multi:1}),ta('dg_codes','Codes and what the reader says','',{req:true}),tick('dg_unplug','I unplugged the reader and put the cover back',{req:true})]});
+    if(d.addon_diag)S0.push(dgSec(3));
     S0.push({h:'Back at the car',it:[stage('Parked back')].concat(after(''),lock(c,'',null))});
   }
   else if(k==='intake'){
@@ -1716,10 +1718,12 @@ function jobSections(t){
     S0.push({h:'2. Existing condition',it:[txt('Every dent, scratch, stain or tear that is already there. This is your record that you did not cause it.'),ph('in_dmg_w','Existing damage, wide shots','Show where on the car',{multi:1,req:false}),ph('in_dmg_c','Existing damage, close-ups','Close enough to see it',{multi:1,req:false}),ta('dmg_where','Where each one is, or write "None found"','e.g. Scratch on rear bumper, left side. Stain on rear seat.',{req:true})]});
     S0.push({h:'3. The work',it:[stage('Work done')].concat(after('',c))});
     if(d.addon_photos)S0.push({h:'4. Listing photos',it:[ph('lp','Listing photos','Front 3/4, side, rear 3/4, interior front, dash, rear seat, trunk, wheels',{multi:1}),fld('lp_loc','Where you shot them','e.g. Lot behind the building',{req:true}),fld('lp_time','Time of day','e.g. 10 AM, overcast',{req:true})]});
+    if(d.addon_diag)S0.push(dgSec(d.addon_photos?5:4));
     S0.push({h:'Park and lock up',it:[ph('in_lbx','Lockbox setup','Where it is and how it works',{multi:1,req:false})].concat(lock(c,'',null))});
   }
   else if(k==='photos'){
     S0.push({h:'1. The shoot',it:[stage('Started shooting'),ph('lp','Listing photos','Front 3/4, side, rear 3/4, interior front, dash, rear seat, trunk, wheels',{multi:1}),fld('lp_loc','Where you shot them','e.g. Lot behind the building',{req:true}),fld('lp_time','Time of day','e.g. 10 AM, overcast',{req:true}),ta('lp_note','Anything the host should know about the photos','',{req:false}),stage('Done shooting')]});
+    if(d.addon_diag)S0.push(dgSec(2));
   }
   else if(k==='diag'){
     (d.reqs||[]).forEach((q,i)=>{const cc=q.car||{},sfx='__'+String(q.car_id).slice(0,8),ph1=(tag,l,h,o)=>ph(tag+sfx,l,h,Object.assign({carId:q.car_id},o));
@@ -1735,10 +1739,10 @@ function jobRender(t){
     if(x.type==='stage'){const st=jobStageAt(t,x.label);return st?`<div class="kv"><span>${esc(x.label)}</span><b>${fmtT(st.t)}${st.geo?' <span class="sub">GPS</span>':''}</b></div>`:`<button class="btn full" style="margin:6px 0" onclick="jobStage('${x.label}')">${esc(x.label)}</button>`}
     if(x.type==='ph'){const ph=photosOf(t.id,p=>p.tag===x.tag);return `<div style="margin-top:8px">${phBtn(t.id,x.tag,x.label,x.multi,x.req,x.hint)}${x.req?'':''}</div>`.replace('class="lb"','class="lb"')}
     if(x.type==='proof'){const ph=photosOf(t.id,p=>p.kind==='proof'&&p.tag===x.tag);return `<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:8px"><b>${x.label}</b> ${ph.length?'\u2713':'<span style="color:var(--red)">*</span>'}<div class="sub">${esc(x.hint)}</div>${thumbList(ph,true)}${clipBtn('Take photo',`uploadPhotos(this,'${x.tag}','proof',null,${x.carId?`'${x.carId}'`:'null'})`)}</div>`}
-    if(x.type==='notrk')return `<label class="chk"><input type="checkbox" id="r_notrk" ${R.notrk?'checked':''} onchange="repToggle()"> This car has no GPS tracker</label>`;
+    
     if(x.type==='fld'){const v0=R.jb[x.key]!==undefined?R.jb[x.key]:(x.def||'');return `<label>${x.label}${x.req?' <span class="rq">*</span>':''}</label><input id="jb_${x.key}" value="${esc(v0)}" placeholder="${esc(x.pl||'')}">`}
     if(x.type==='ta'){if(x.showIf&&!R.jb[x.showIf])return '';return `<label>${x.label}${x.req?' <span class="rq">*</span>':''}</label><textarea id="jb_${x.key}" rows="3" placeholder="${esc(x.pl||'')}">${esc(R.jb[x.key]||'')}</textarea>`}
-    if(x.type==='tick')return `<label class="chk"><input type="checkbox" id="jb_${x.key}" ${R.jb[x.key]?'checked':''} onchange="repToggle()"> ${x.label}</label>`;
+    if(x.type==='tick')return `<label class="chk"><input type="checkbox" id="jb_${x.key}" ${(R.jb[x.key]===undefined?x.def:R.jb[x.key])?'checked':''} onchange="repToggle()"> ${x.label}</label>`;
     if(x.type==='lvl')return `<div class="lb">${x.label} ${R.jb[x.key]?'<span class="okc">\u2713</span>':'<span class="rq">*</span>'}</div>${jobPick(x.key)}`;
     if(x.type==='paid')return `<label>Who paid the shop</label><select id="jb_paid" onchange="repSave()"><option value="host" ${(R.jb.paid||d.pay)!=='chance'?'selected':''}>Host paid the shop</option><option value="chance" ${(R.jb.paid||d.pay)==='chance'?'selected':''}>I paid, bill the host at cost</option></select>`;
     return ''}).join('')}</div>`).join('')}
@@ -1747,6 +1751,7 @@ function jobView(){
   const mins=jobMins(t);
   return `<h1>${JOBK[t.kind]}</h1><div class="sub">${esc((d.reqs||[]).map(x=>(x.car||{}).name).filter(Boolean).join(', ')||c.name||'')} \u00b7 ${esc(((c.profiles||{}).name)||'')} \u00b7 started ${fmtT(t.started_at)}</div>
   <div class="card" style="padding:8px 12px"><div class="row"><div class="grow sub">${esc(c.addr||'')}${c.spot?' \u00b7 '+esc(c.spot):''}${c.lockbox?' \u00b7 '+esc(c.lockbox):''}</div><span class="tmv" style="font-size:20px">${clk(elapsed(t))}</span></div></div>
+  ${(d.service||d.detail||d.addon_diag||d.addon_photos)?`<div class="card"><div class="lb" style="margin-top:0">What the host asked for</div>${d.service?`<div><b>${esc(d.service)}</b></div>`:''}${d.detail?`<div class="sub" style="color:var(--ink)">${esc(d.detail)}</div>`:''}${d.addon_diag?'<div class="sub" style="color:var(--ink)">Plus a diagnostic check</div>':''}${d.addon_photos?'<div class="sub" style="color:var(--ink)">Plus listing photos</div>':''}</div>`:''}
   <div id="repwrap" oninput="repSave()"><label class="chk"><input type="checkbox" ${S.geo!==false?'checked':''} onchange="S.geo=this.checked;try{localStorage.setItem('geo',this.checked?'1':'0')}catch(e){}"> Stamp my photos and times with my location</label>
   ${jobRender(t)}
   <h2>Notes</h2><div class="card"><label>Notes for the host</label><textarea id="r_notes" rows="3" placeholder="Anything else the host should know">${esc(R.notes)}</textarea>${jobCharges(t,mins)}</div></div>
@@ -1776,7 +1781,7 @@ async function postJob(){
   if(!S.nopOk){const m=jobMissing(t);if(m.length){S.nopOk=true;return say('Missing: '+m.join('; ')+'. Your photos are your proof if there is ever a dispute. Add them, or tap the button again to post anyway.',1)}}
   const mins=jobMins(t),act=Math.max(1,Math.round(elapsed(t)/60)),jb=R.jb||{},pay=jb.paid||d.pay;
   const tl=(t.timeline||[]).concat([{t:new Date().toISOString(),label:'Report posted, timer stopped ('+act+' min)'}]);
-  const dd=Object.assign({},d,{jb,notrk:!!R.notrk,paid:pay});
+  const dd=Object.assign({},d,{jb:Object.assign({},jb),paid:pay});(d.reqs||[{car:t.cars,car_id:t.car_id}]).forEach(q=>{const sf=k==='diag'?'__'+String(q.car_id).slice(0,8):'';dd.jb['notrk'+sf]=noTrk(t,q.car||t.cars||{},sf)});
   const row={status:'done',finished_at:new Date().toISOString(),actual_mins:act,notes:(R.notes||'').trim()||null,timeline:tl,data:dd,odo:jb.odo_s||null,odo_end:jb.odo_e||null,fuel_start:jb.fuel_s||null,fuel_left:jb.fuel_e||null,parked_at:jb.parked||null,wait_secs:t.wait_secs||0};
   const r=await sb.from('turns').update(row).eq('id',t.id);if(r.error)return say('Could not post: '+r.error.message,1);
   let err=null;
@@ -2304,9 +2309,11 @@ async function turnPdf(t,photos,prog){
   if(t.status==='hold'){sec('Result');para('Chance could not do this turn (car not found or no access). No charge.',11)}
   else if(t.kind&&t.kind!=='turn'){
     const d=t.data||{},jb=d.jb||{},st=d.stages||[],R0=d.reqs||[];
-    sec('Car and trip');
-    [['Plate',c.plate],['Color',c.color],['VIN, last 4',c.vin4],['Parked at',c.addr?c.addr+(c.spot?', '+c.spot:''):null],['Host',((c.profiles||{}).name||'')+((c.profiles||{}).phone?'  '+c.profiles.phone:'')]].filter(x=>x[1]).forEach(x=>kv(x[0],x[1]));
-    if(t.kind==='diag'&&R0.length)R0.forEach((q,i)=>kv('Vehicle '+(i+1),(q.car||{}).name||''));
+    sec('What the host asked for');kv('Job',JOBK[t.kind]);if(d.service)kv('Service',d.service);if(d.detail)para(d.detail,11);if(d.addon_diag&&t.kind!=='diag')kv('Plus','Diagnostic check');if(d.addon_photos)kv('Plus','Listing photos');
+    sec(t.kind==='diag'&&R0.length>1?'Vehicles':'Car');
+    if(t.kind==='diag'&&R0.length)R0.forEach((q,i)=>{const z=q.car||{};para('Vehicle '+(i+1)+': '+(z.name||''),11.5,1);[['Plate',z.plate],['Color',z.color],['VIN, last 4',z.vin4],['Location',z.addr?z.addr+(z.spot?', '+z.spot:''):null]].filter(x=>x[1]).forEach(x=>kv(x[0],x[1]));y+=3});
+    else [['Plate',c.plate],['Color',c.color],['VIN, last 4',c.vin4],['Parked at',c.addr?c.addr+(c.spot?', '+c.spot:''):null]].filter(x=>x[1]).forEach(x=>kv(x[0],x[1]));
+    kv('Host',((c.profiles||{}).name||'')+((c.profiles||{}).phone?'  '+c.profiles.phone:''));
     sec('Time');
     [['Started',t.started_at?fmtT(t.started_at):null],['Finished',t.finished_at?fmtT(t.finished_at):null],['Total time',dur]].filter(x=>x[1]).forEach(x=>kv(x[0],x[1]));
     st.forEach(x=>kv(x.label,fmtT(x.t)+(x.geo?'   GPS '+x.geo:''),0));
@@ -2318,9 +2325,9 @@ async function turnPdf(t,photos,prog){
     if(t.kind==='photos'||jb.lp_loc){sec('Listing photos');if(jb.lp_loc)kv('Shot at',jb.lp_loc);if(jb.lp_time)kv('Time of day',jb.lp_time);if(jb.lp_note)para(jb.lp_note,11)}
     if(t.kind==='diag'||d.addon_diag){sec('Diagnostic check (code reader)');
       const vl=t.kind==='diag'?R0.map(q=>({n:(q.car||{}).name||'Vehicle',s:'__'+String(q.car_id).slice(0,8)})):[{n:c.name||'',s:''}];
-      vl.forEach(v=>{para(v.n,11.5,1);if(jb['vin_txt'+v.s])kv('VIN',jb['vin_txt'+v.s]);para(jb['dg_codes'+v.s]||'',11);kv('Reader unplugged and cover back',jb['dg_unplug'+v.s]?'Yes':'No');if(t.kind==='diag')kv('Doors locked, windows up',jb['dg_locked'+v.s]?'Yes':'No');y+=4})}
+      vl.forEach(v=>{para(v.n,11.5,1);if(t.kind==='diag'){kv('GPS tracker',jb['notrk'+v.s]?'This car has none':'Photo in this report');if(jb['parked'+v.s])kv('Left parked at',jb['parked'+v.s])}if(jb['vin_txt'+v.s])kv('VIN',jb['vin_txt'+v.s]);para(jb['dg_codes'+v.s]||'',11);kv('Reader unplugged and cover back',jb['dg_unplug'+v.s]?'Yes':'No');if(t.kind==='diag')kv('Doors locked, windows up',jb['dg_locked'+v.s]?'Yes':'No');y+=4})}
     const fr=[['Odometer, start',jb.odo_s],['Odometer, final',jb.odo_e],['Fuel, start',jb.fuel_s?flab(jb.fuel_s):null],['Fuel, final',jb.fuel_e?flab(jb.fuel_e):null],['Parked at',jb.parked]].filter(x=>x[1]);if(fr.length){sec('Fuel, miles and parking');fr.forEach(x=>kv(x[0],x[1]))}
-    if(d.notrk)para('This car has no GPS tracker.',10.5);
+    if(t.kind!=='diag')para(jb.notrk?'This car has no GPS tracker.':'GPS tracker photo is in this report.',10.5);
     sec('Charges');(t.charges||[]).forEach(x=>kv(x.label,money(+x.price)));kv('Total',money(tot),1)}
   else{
     const bk=t.bookings||{},tripEnd=bk.ret_day&&bk.ret_min!=null?{day:bk.ret_day,min:bk.ret_min}:null;
