@@ -1068,6 +1068,20 @@ async function loadPhotos(ids){
   rows.forEach(x=>nw[x.turn_id].push({id:x.id,path:x.path,tag:x.tag,kind:x.kind,flag:x.flag,permanent:x.permanent,at:x.created_at,so:x.sort_order,geo:x.geo,url:map[x.path]}));
   Object.assign(S.photos,nw);
 }
+let pxP=null;const loadPiexif=()=>window.piexif?Promise.resolve():(pxP=pxP||new Promise(res=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/piexifjs@1.0.6/piexif.js';s.onload=()=>res();s.onerror=()=>res();document.head.appendChild(s)}));
+const blobUrl=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.onerror=()=>r(null);f.readAsDataURL(b)});
+async function exifFix(blob,orig,geo){try{await loadPiexif();if(!window.piexif)return blob;const X=piexif;
+  const out=await blobUrl(blob);if(!out||!/^data:image\/jpeg/.test(out))return blob;
+  const ex={'0th':{},'Exif':{},'GPS':{}};
+  try{const o=await blobUrl(orig);if(o&&/^data:image\/jpeg/.test(o)){const old=X.load(o);
+    if(old.Exif&&old.Exif[X.ExifIFD.DateTimeOriginal])ex.Exif[X.ExifIFD.DateTimeOriginal]=old.Exif[X.ExifIFD.DateTimeOriginal];
+    if(S.geo!==false&&old.GPS&&old.GPS[X.GPSIFD.GPSLatitude]&&old.GPS[X.GPSIFD.GPSLongitude])[X.GPSIFD.GPSLatitudeRef,X.GPSIFD.GPSLatitude,X.GPSIFD.GPSLongitudeRef,X.GPSIFD.GPSLongitude].forEach(k=>{ex.GPS[k]=old.GPS[k]})}}catch(e){}
+  const d=new Date(),pad=n=>String(n).padStart(2,'0'),stamp=d.getFullYear()+':'+pad(d.getMonth()+1)+':'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
+  if(!ex.Exif[X.ExifIFD.DateTimeOriginal])ex.Exif[X.ExifIFD.DateTimeOriginal]=stamp;
+  ex.Exif[X.ExifIFD.DateTimeDigitized]=ex.Exif[X.ExifIFD.DateTimeOriginal];ex['0th'][X.ImageIFD.DateTime]=ex.Exif[X.ExifIFD.DateTimeOriginal];ex['0th'][X.ImageIFD.Software]='Reese Consulting LLC';
+  if(!ex.GPS[X.GPSIFD.GPSLatitude]&&geo&&S.geo!==false){const q=String(geo).split(',').map(Number);if(q.length===2&&isFinite(q[0])&&isFinite(q[1])){ex.GPS[X.GPSIFD.GPSLatitudeRef]=q[0]>=0?'N':'S';ex.GPS[X.GPSIFD.GPSLatitude]=X.GPSHelper.degToDmsRational(Math.abs(q[0]));ex.GPS[X.GPSIFD.GPSLongitudeRef]=q[1]>=0?'E':'W';ex.GPS[X.GPSIFD.GPSLongitude]=X.GPSHelper.degToDmsRational(Math.abs(q[1]))}}
+  const bytes=X.dump(ex),res=X.insert(bytes,out);return await (await fetch(res)).blob()}catch(e){return blob}}
+async function compressX(file,stamp,geo){const b=await compress(file,stamp);return exifFix(b,file,geo)}
 function compress(file,stamp){return new Promise(res=>{const img=new Image(),url=URL.createObjectURL(file);
   img.onload=()=>{const m=1600,sc=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);const g=c.getContext('2d');g.drawImage(img,0,0,c.width,c.height);if(stamp){const tx=new Date().toLocaleString([], {dateStyle:'medium',timeStyle:'short'}),fs=Math.max(16,Math.round(c.width/38));g.font='bold '+fs+'px sans-serif';const w=g.measureText(tx).width;g.fillStyle='rgba(0,0,0,.6)';g.fillRect(8,c.height-fs-18,w+16,fs+12);g.fillStyle='#fff';g.fillText(tx,16,c.height-14)}c.toBlob(b=>{URL.revokeObjectURL(url);res(b||file)},'image/jpeg',.82)};
   img.onerror=()=>{URL.revokeObjectURL(url);res(file)};img.src=url})}
@@ -1098,7 +1112,7 @@ async function uploadPhotos(input,tag,kind,flag,carId){
   const perm=kind==='evidence'||kind==='proof';
   repSave();S.up={n:0,total:files.length,err:0};S.nopOk=false;render();const geo=await getPos();
   for(const f of files){
-    const blob=await compress(f,perm),path=t.id+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';
+    const blob=await compressX(f,perm,geo),path=t.id+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';
     const saveLocal=async why=>{try{await qAdd({geo,turn_id:t.id,host_id:t.host_id,path,tag:tag||'turn',kind:kind||'turn',flag:flag||null,car_id:perm?(carId||t.car_id):null,perm,blob,created:Date.now()});S.up.queued=(S.up.queued||0)+1}catch(e){S.up.err++;S.up.last=why}};
     const u=await sb.storage.from('turn-photos').upload(path,blob,{contentType:'image/jpeg'});
     if(u.error){await saveLocal(u.error.message);continue}
