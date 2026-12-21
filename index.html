@@ -312,8 +312,8 @@ async function loadMyBookings(quiet){
 async function getSlots(day){
   await loadBusy(day);
   const r=await sb.rpc('day_slots',{d:day});let rc={};
-  if(S.profile&&S.profile.role==='admin'){try{const q=await sb.from('bookings').select('id,ret_day,ret_min').eq('day',day).eq('status','scheduled');(q.data||[]).forEach(x=>rc[x.id]=x)}catch(e){}}
-  return (r.data||[]).map(x=>{const o={id:x.id,loc:x.loc,mins:x.mins,earliest:x.earliest,deadline:x.deadline},c=rc[x.id];if(c){o.ret_day=c.ret_day;o.ret_min=c.ret_min;o.deadline=effDL(o,day)}return o});
+  if(S.profile&&S.profile.role==='admin'){try{const q=await sb.from('bookings').select('id,ret_day,ret_min,dropped_at').eq('day',day).eq('status','scheduled');(q.data||[]).forEach(x=>rc[x.id]=x)}catch(e){}}
+  return (r.data||[]).map(x=>{const o={id:x.id,loc:x.loc,mins:x.mins,earliest:x.earliest,deadline:x.deadline},c=rc[x.id];if(c){o.ret_day=c.ret_day;o.ret_min=c.ret_min;o.dropped_at=c.dropped_at;o.deadline=effDL(o,day);o.earliest=effEarly(o,day)}return o});
 }
 
 /* ---------- sign in / account ---------- */
@@ -517,7 +517,9 @@ async function bfSubmit(){
 const addD=(d,n)=>{const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)};
 const claimT=(rd,rm,hrs)=>{if(!rd||rm==null||rm==='')return null;const t=+rm+hrs*60;return {day:addD(rd,Math.floor(t/1440)),min:t%1440}};
 const effDL=(b,day)=>{const raw=+b.pickup>0?+b.pickup:+b.deadline;if(!raw)return b.deadline;let m=raw-120;if(b.ret_day&&b.ret_min!=null&&b.ret_min!==''){const t=claimT(b.ret_day,b.ret_min,22),dd=Math.round((new Date(t.day+'T12:00:00Z')-new Date(day+'T12:00:00Z'))/864e5);m=Math.min(m,dd*1440+t.min)}return m};
-const withDL=(b,day)=>{if(b.pickup==null)b.pickup=b.deadline;b.deadline=effDL(b,day||b.day);return b};
+const effEarly=(b,day)=>{if(b.dropped_at){const d=new Date(b.dropped_at);return dstr(d)===day?d.getHours()*60+d.getMinutes():(dstr(d)<day?0:b.earliest)}
+  if(b.ret_day&&b.ret_min!=null&&b.ret_min!==''){return b.ret_day===day?+b.ret_min:(b.ret_day<day?0:b.earliest)}return b.earliest};
+const withDL=(b,day)=>{if(b.pickup==null){b.pickup=b.deadline;b.hostEarly=b.earliest}b.deadline=effDL(b,day||b.day);b.earliest=effEarly(b,day||b.day);return b};
 const effPick=(it,day)=>{const c=claimT(it.rd,it.rm,22);return c&&c.day===day?Math.min(it.pick,c.min):it.pick};
 function chiMs(d,m){const [y,mo,da]=d.split('-').map(Number),g=Date.UTC(y,mo-1,da,0,m);const f=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}).formatToParts(new Date(g)).reduce((a,p)=>(a[p.type]=+p.value,a),{});return g-(Date.UTC(f.year,f.month-1,f.day,f.hour,f.minute)-g)}
 const hm=ms=>{const m=Math.max(0,Math.floor(ms/60000)),h=Math.floor(m/60);return h>=48?Math.floor(h/24)+'d '+(h%24)+'h':h+'h '+String(m%60).padStart(2,'0')+'m'};
@@ -894,7 +896,7 @@ function reqItem(r){
   return {id:'cand'+r.id,want:r.want_by||null,hard:Math.max(hd,dl),loc:car.loc,mins:m,earliest:e,deadline:dl,cars:{name:KIND[r.kind]+' · '+(car.name||''),addr:car.addr,size:car.size||'Sedan',profiles:r.profiles},cand:r}}
 function candList(day){
   const C=[];
-  if(day===todayS()&&!S.active)S.board.forEach(b=>{if(b.dropped_at&&b.status==='scheduled')C.push({key:'b'+b.id,id:b.id,type:'early',name:b.cars.name,sub:'Arrived '+fmtT(b.dropped_at)+' · start now instead of waiting',u:urgKey(b.ret_day,b.ret_min)})});
+  if(false)S.board.forEach(b=>{if(b.dropped_at&&b.status==='scheduled')C.push({key:'b'+b.id,id:b.id,type:'early',name:b.cars.name,sub:'Arrived '+fmtT(b.dropped_at)+' · start now instead of waiting',u:urgKey(b.ret_day,b.ret_min)})});
   (S.reqs||[]).filter(r=>r.status==='new'&&r.day===day&&r.time_min!=null&&['special','shop','runner','photos'].includes(r.kind)).forEach(r=>C.push({key:'r'+r.id,id:'cand'+r.id,type:'req',r,name:KIND[r.kind]+' · '+((r.cars||{}).name||''),sub:((r.profiles||{}).name||'Host')+' · '+reqWhen(r),u:urgKey(r.ret_day,r.ret_min)}));
   return C.sort((a,b)=>a.u<b.u?-1:a.u>b.u?1:0)}
 const _pm={};
