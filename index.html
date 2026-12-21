@@ -106,7 +106,7 @@ const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
 const isOpen=s=>S.set.open_dows.includes(pdate(s).getDay())&&!S.blk.some(b=>b.day===s);
 const nextOpenDays=(n)=>{const out=[];let d=todayS(),guard=0;while(out.length<n&&guard++<90){if(isOpen(d))out.push(d);d=addDays(d,1)}return out};
 S.busy=S.busy||{};
-const dayStartT=d=>d===todayS()?Math.max(S.set.start_min,Math.ceil(nowMin()/5)*5,(S.busy||{})[d]||0):S.set.start_min;
+const dayStartT=d=>(S.leave||{})[d]!=null?(d===todayS()?Math.max(S.leave[d],Math.ceil(nowMin()/5)*5):S.leave[d]):d===todayS()?Math.max(S.set.start_min,Math.ceil(nowMin()/5)*5,(S.busy||{})[d]||0):S.set.start_min;
 async function loadBusy(d){try{const r=await sb.rpc('day_busy',{d});S.busy=S.busy||{};S.busy[d]=r.error?0:(r.data||0)}catch(e){}}
 
 /* ---------- Google Maps (live drive times and route map) ---------- */
@@ -219,8 +219,8 @@ async function homeCalc(){
   }catch(e){}
   S.homeBusy=0;render()}
 async function saveHome(){const v2=(v('hm_addr')||'').trim();const r=await sb.from('admin_prefs').upsert({id:1,home_addr:v2||null,updated_at:new Date().toISOString()});if(r.error)return say(r.error.message,1);S.home=v2||null;S.homeD=null;S.homeBusy=0;try{localStorage.removeItem('homeD2')}catch(e){}say(v2?'Saved. Working out drive times from home…':'Home address removed.');if(v2)homeCalc();else render()}
-function sim(seq,t0){let cur=t0,prev=null;return seq.map(b=>{
-  const bk=!!b.isBreak,hd=(!bk&&!prev&&S.useHere&&S.hereD)?S.hereD[b.id]:null,hm=(!bk&&!prev&&hd==null)?homeFor(b):null,drive=bk?0:prev?driveBetween(prev,b):(hd!=null?hd:hm!=null?hm:10), tr=bk?0:prev?drive+S.set.buffer_min:(hd!=null?hd:hm!=null?0:10);
+function sim(seq,t0){const lvOn=(S.leave||{})[S.day]!=null&&t0===S.leave[S.day];let cur=t0,prev=null;return seq.map(b=>{
+  const bk=!!b.isBreak,hd=(!bk&&!prev&&S.useHere&&S.hereD)?S.hereD[b.id]:null,hm=(!bk&&!prev&&hd==null)?homeFor(b):null,drive=bk?0:prev?driveBetween(prev,b):(hd!=null?hd:hm!=null?hm:10), tr=bk?0:prev?drive+S.set.buffer_min:(hd!=null?hd:hm!=null?(lvOn?hm:0):10);
   const ready=cur+tr, st=Math.max(ready,b.earliest||0), en=st+b.mins;
   const r={b,fromHere:hd!=null,fromHome:hm!=null,st,en,drive,wait:st-ready,late:b.deadline&&en>b.deadline?en-b.deadline:0,over:Math.max(0,en-S.set.end_min),spare:b.deadline?b.deadline-en:null};
   cur=en;if(!bk)prev=b;return r})}
@@ -993,7 +993,8 @@ function puzzleView(day,P0){
 
 /* ---------- planner v2: clean editable timeline ---------- */
 try{S.pin=JSON.parse(localStorage.getItem('pins1')||'{}')}catch(e){S.pin={}}
-const pinSave=()=>{try{localStorage.setItem('pins1',JSON.stringify(S.pin))}catch(e){}};
+try{S.leave=JSON.parse(localStorage.getItem('leave1')||'{}')}catch(e){S.leave={}}
+const pinSave=()=>{try{localStorage.setItem('pins1',JSON.stringify(S.pin));localStorage.setItem('leave1',JSON.stringify(S.leave))}catch(e){}};
 S.lock=S.lock||{};S.brk=S.brk||{};S.hist=[];S.redo=[];S.inc=S.inc||{};
 function plCalc(day){
   const C=candList(day),inc=((S.inc&&S.inc[day])||[]).filter(k=>C.some(c=>c.key===k));
@@ -1010,21 +1011,23 @@ const shortN=b=>{const n=((b.cars&&b.cars.name)||'Stop').trim(),w=n.split(/\s+/)
 
 /* ---- planner state: snapshots, undo/redo, save ---- */
 const plD=()=>{const d=S.day;S.pin[d]=S.pin[d]||{};S.lock[d]=S.lock[d]||{};S.brk[d]=S.brk[d]||[];S.inc[d]=S.inc[d]||[];return d};
-const plSnapNow=()=>{const d=plD();return JSON.stringify({d,pin:S.pin[d],lock:S.lock[d],brk:S.brk[d],inc:S.inc[d],first:S.firstId||null})};
+const plSnapNow=()=>{const d=plD();return JSON.stringify({d,pin:S.pin[d],lock:S.lock[d],brk:S.brk[d],inc:S.inc[d],first:S.firstId||null,lv:(S.leave||{})[d]!=null?S.leave[d]:null})};
 function plSnap(){S.hist.push(plSnapNow());if(S.hist.length>60)S.hist.shift();S.redo=[]}
-function plApply(j){const x=JSON.parse(j);if(x.d!==S.day)return;S.pin[x.d]=x.pin;S.lock[x.d]=x.lock;S.brk[x.d]=x.brk;S.inc[x.d]=x.inc;S.firstId=x.first}
+function plApply(j){const x=JSON.parse(j);if(x.d!==S.day)return;S.pin[x.d]=x.pin;S.lock[x.d]=x.lock;S.brk[x.d]=x.brk;S.inc[x.d]=x.inc;S.firstId=x.first;if(x.lv==null)delete S.leave[x.d];else S.leave[x.d]=x.lv}
 function plUndo(){if(!S.hist.length)return;S.redo.push(plSnapNow());plApply(S.hist.pop());plRender()}
 function plRedo(){if(!S.redo.length)return;S.hist.push(plSnapNow());plApply(S.redo.pop());plRender()}
 let _plT=null;
 function plRender(){pinSave();clearTimeout(_plT);_plT=setTimeout(plSave,700);render()}
 async function plSave(){const d=S.day;if(!S.user||S.profile.role!=='admin')return;
-  const data={pin:S.pin[d]||{},lock:S.lock[d]||{},brk:S.brk[d]||[],inc:S.inc[d]||[],first:S.firstId||null};
+  const data={pin:S.pin[d]||{},lock:S.lock[d]||{},brk:S.brk[d]||[],inc:S.inc[d]||[],first:S.firstId||null,leave:(S.leave||{})[d]!=null?S.leave[d]:null};
   const r=await sb.from('plan_state').upsert({day:d,data,updated_at:new Date().toISOString()});S.plSaved=r.error?null:Date.now()}
 async function plLoad(d){
   const r=await sb.from('plan_state').select('data').eq('day',d).maybeSingle();if(r.error||!r.data||S.day!==d)return;
-  const x=r.data.data||{};S.pin[d]=x.pin||{};S.lock[d]=x.lock||{};S.brk[d]=x.brk||[];S.inc[d]=x.inc||[];S.firstId=x.first||null;S.hist=[];S.redo=[];render()}
+  const x=r.data.data||{};S.pin[d]=x.pin||{};S.lock[d]=x.lock||{};S.brk[d]=x.brk||[];S.inc[d]=x.inc||[];S.firstId=x.first||null;if(x.leave!=null)S.leave[d]=x.leave;else delete S.leave[d];S.hist=[];S.redo=[];render()}
 function plPin(id,dl){plSnap();const d=plD();const p=(S.lastP||[]).find(x=>x.b.id===id);const cur=S.pin[d][id]!=null?S.pin[d][id]:Math.round(p?p.st:480);S.pin[d][id]=Math.max(0,Math.min(1380,Math.round((cur+dl)/5)*5));plRender()}
 function plPinSet(id,t){plSnap();const d=plD();S.pin[d][id]=Math.max(0,Math.min(1380,t));plRender()}
+function plLeave(dl){plSnap();const d=plD(),p=(S.lastP||[]).find(x=>!x.b.isBreak);const cur=S.leave[d]!=null?S.leave[d]:Math.round(p?p.st-(p.drive||0):420);S.leave[d]=Math.max(0,Math.min(1200,Math.round((cur+dl)/5)*5));plRender()}
+function plLeaveClear(){plSnap();const d=plD();delete S.leave[d];plRender()}
 function plPinClear(id){plSnap();const d=plD();delete S.pin[d][id];delete S.lock[d][id];plRender()}
 function plFirst(id){plSnap();S.firstId=S.firstId===id?null:id;plRender()}
 function plLock(id){plSnap();const d=plD();if(S.lock[d][id]){delete S.lock[d][id];delete S.pin[d][id]}else{const p=(S.lastP||[]).find(x=>x.b.id===id);S.lock[d][id]=1;if(S.pin[d][id]==null)S.pin[d][id]=Math.round(p?p.st:480)}plRender()}
@@ -1120,6 +1123,7 @@ function plannerView2(){
   const ovr=(p,h)=>{const r=p.b.raw||(p.b.cand||{});const t=r.ret_day?claimT(r.ret_day,r.ret_min,h):null;return !!t&&!p.b.isBreak&&(t.day<day||(t.day===day&&p.en>t.min))};
   const miss=P.filter(p=>ovr(p,22)).length,hardN=P.filter(p=>ovr(p,23)).length;
   const RP=P.filter(p=>!p.b.isBreak);const sum=RP.length?`<div class="plsum ${late.length||miss||hardN?'bad':'ok'}"><b>${RP.length} stop${RP.length>1?'s':''} · done ${fmt(RP[RP.length-1].en)}</b><span>${P.reduce((a,p)=>a+(p.drive||0),0)} min driving</span>${(()=>{const lp=RP[RP.length-1],hb=S.homeD&&lp&&lp.b.loc&&S.homeD[lp.b.loc];return hb?`<span>home about ${fmt(lp.en+hb)}</span>`:''})()}${late.length?`<span class="late">${late.length} late</span>`:'<span>on time</span>'}${miss?`<span class="late">${miss} past 22 hrs</span>`:''}${hardN?`<span class="late">\u26d4 ${hardN} past the 23-hour limit</span>`:''}</div>`:'';
+  const lvBar=(()=>{const f=RP[0];if(!f||!f.fromHome)return '';const set=S.leave[day]!=null,L=set?S.leave[day]:Math.round(f.st-f.drive);return `<div class="card" style="padding:10px 12px"><div class="row"><div class="grow"><small style="color:var(--mut)">Leave home${set?' (you set this)':''}</small><div style="font-weight:700;font-size:17px">${fmt(L)} <span class="sub" style="font-weight:400">\u00b7 ${f.drive} min drive</span></div>${set&&f.wait>=5?`<div class="sub" style="color:#ffcc66">The first car is not ready until ${fmt(Math.round(f.st))}, so you would wait ${Math.round(f.wait)} min.</div>`:''}</div><button class="btn ghost sm" onclick="plLeave(-15)">\u2212 15</button><button class="btn ghost sm" onclick="plLeave(15)">+ 15</button>${set?'<button class="btn ghost sm" onclick="plLeaveClear()">Auto</button>':''}</div></div>`})();
   // problems
   const prob=late.length?`<div class="plprob">${late.map(p=>`<button onclick="plSel('${p.b.id}')"><i></i>${nm(p)} ${Math.round(p.late)} min late${ovr(p,23)?' \u26d4 past the 23-hour limit':ovr(p,22)?' (past 22 hrs)':''}<span>Fix</span></button>`).join('')}</div>`:'';
   // pending chips
@@ -1166,7 +1170,7 @@ function plannerView2(){
   const anyEdits=Object.keys(pins).length||S.firstId||X.inc.length||((S.brk&&S.brk[day])||[]).length;
   const bot=`<div class="btns" style="margin:10px 0">${anyEdits?`<button class="btn ghost sm" onclick="plReset()">Reset my changes</button>`:''}${P.some(p=>p.b.raw)?`<button class="btn sm" onclick="plPublish()">Send plan to hosts</button>`:''}${X.inc.some(k=>k[0]==='r')?`<button class="btn sm" onclick="pzAccept()">Accept the ${X.inc.filter(k=>k[0]==='r').length} added request${X.inc.filter(k=>k[0]==='r').length>1?'s':''}</button>`:''}</div>`;
   const loc=S.here?'':`<button class="link" style="margin:6px 0" onclick="hereOn()">\ud83d\udccd Use my location for drive times</button>`;
-  return `${strip}${plToolbar()}${sum}${trafficNote(day)}${prob}${chips}${S.offer?offerForm():''}${S.sp?spCard():''}${grid}${ed}${bot}${loc}`}
+  return `${strip}${plToolbar()}${sum}${lvBar}${trafficNote(day)}${prob}${chips}${S.offer?offerForm():''}${S.sp?spCard():''}${grid}${ed}${bot}${loc}`}
 function startAsk(bid){
   if(S.active)return say('Finish the turn you already have running first.',1);
   const i=(S.lastP||[]).findIndex(p=>p.b.id===bid),p=(S.lastP||[])[i];
