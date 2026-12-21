@@ -1807,17 +1807,48 @@ function jobMissing(t){const R=S.rep,d0=t.data||{};R.jb=R.jb||{};const ph=S.phot
     if(x.type==='stage'&&['Left with the car','Parked back','Arrived at the location','Finished and left','Started shooting','Done shooting'].includes(x.label)&&!jobStageAt(t,x.label))m.push('tap: '+x.label)});
   return m}
 
-const invSubject=(i,car)=>'Invoice #'+i.id+' and report'+(car?': '+car:'')+' | Reese Consulting LLC';
-function invBody(i,car){const nm=((i.profiles||{}).name||'there').split(' ')[0],lines=i.lines.map(l=>'  '+l.label+': '+(l.amount<0?'-':'')+money(Math.abs(l.amount))).join('\n');
-  const pay=S.set.pay_info?'\n\nHow to pay:\n'+S.set.pay_info:'\n\nReply to this email or call 940-358-2252 to arrange payment.';
-  return 'Hi '+nm+',\n\nAttached are invoice #'+i.id+' and the full report with photos'+(car?' for '+car:'')+'.\n\n'+lines+'\n  Total: '+money(i.total)+pay+'\n\nPlease pay within 14 days. Questions about a charge? Please tell me within 10 days.'+SIGN}
+const EM_SUB="Invoice #{invoice_number} and service report: {car} | Reese Consulting LLC";
+const EM_BODY=`Hi {first_name},
+
+Thank you for trusting Reese Consulting LLC with your {car}. Your {job_type} on {job_date} is finished, and everything is attached to this email:
+
+1. Invoice #{invoice_number}, itemized, with the total and how to pay.
+2. The service report (PDF). It has the time I arrived and left, every step I did, the photos, and anything I found or want you to know about.
+
+What is on the invoice:
+{charges}
+Total due: {total}
+
+{notes}
+How to pay:
+{pay_info}
+
+Payment is due within 14 days of today ({due_date}). If you have any question about a charge, please tell me within 10 days of getting this email and I will go over it with you and fix anything that is wrong.
+
+The report PDF stays saved to your job in the app and you can download it any time. The original photos stay available to download for 3 days after the job. If you need them for a Turo claim, please download them in that time.
+
+Thank you again for your business.
+
+Chance Reese
+Reese Consulting LLC
+940-358-2252`;
+const EM_VARS=['first_name','name','car','job_type','job_date','invoice_number','total','charges','pay_info','due_date','notes'];
+function fillTpl(tpl,v){return String(tpl||'').replace(/\{(\w+)\}/g,(m,k)=>k in v?v[k]:m).replace(/\n{3,}/g,'\n\n').trim()}
+function emVars(i,car,t){const pr=i.profiles||{},issued=new Date(i.sent_at||Date.now()),due=new Date(issued.getTime()+14*864e5);
+  const kind=t&&t.kind&&t.kind!=='turn'?(JOBK[t.kind]||'job').toLowerCase():'turn';
+  return {first_name:(pr.name||'there').split(' ')[0],name:pr.name||'there',car:car||'car',job_type:kind,job_date:t&&t.day?dlab(t.day):dlab(dstr(issued)),invoice_number:String(i.id),total:money(i.total),
+    charges:i.lines.map(l=>'  '+l.label+': '+(l.amount<0?'-':'')+money(Math.abs(l.amount))).join('\n'),
+    pay_info:S.set.pay_info||'Reply to this email or call 940-358-2252 to arrange payment.',due_date:dlab(dstr(due)),
+    notes:t&&t.notes?'A note from me about this job: '+t.notes+'\n':''}}
+const invSubject=(i,car,t)=>fillTpl(S.set.email_subject||EM_SUB,emVars(i,car,t));
+function invBody(i,car,t){return fillTpl(S.set.email_body||EM_BODY,emVars(i,car,t))}
 async function finishSend(hostId,turns,reqs,t){
   S.sendPack={state:'building',car:(t.cars||{}).name};render();
   try{const r=await sb.rpc('create_invoice_for',{p_host:hostId,p_turns:turns,p_reqs:reqs});if(r.error)throw new Error(r.error.message);
     await loadBills(true);const inv=(S.inv||[]).find(x=>x.id===r.data);if(!inv)throw new Error('The invoice was made but could not be loaded.');
     await loadPdf();const ib=invDoc(inv).output('blob');
     await turnAll(t,{pdfOnly:true});const rep=S.pdfJob&&S.pdfJob.pdf;if(!rep)throw new Error('The report did not build.');
-    S.pdfJob=null;S.sendPack={state:'ready',inv,invBlob:ib,repBlob:rep,repName:pdfFileOf(t),car:(t.cars||{}).name}}
+    S.pdfJob=null;S.sendPack={state:'ready',inv,invBlob:ib,repBlob:rep,repName:pdfFileOf(t),car:(t.cars||{}).name,t}}
   catch(e){S.sendPack={state:'error',err:String(e&&e.message||e).slice(0,160)}}
   render()}
 const sendBar=()=>{const j=S.sendPack;if(!j)return '';
@@ -1825,7 +1856,7 @@ const sendBar=()=>{const j=S.sendPack;if(!j)return '';
   if(j.state==='error')return `<div class="msg err">Could not finish the invoice and report (${esc(j.err||'')}). The job itself is posted. You can invoice from Billing. <button class="link" onclick="S.sendPack=null;render()">Close</button></div>`;
   const pr=j.inv.profiles||{};
   return `<div class="card" style="border-left:4px solid #1f8a4c"><b>Ready to send to ${esc(pr.name||'the host')}</b><div class="sub">Invoice #${j.inv.id} \u00b7 ${money(j.inv.total)} and the report PDF, in one email.</div>${pr.email?`<div class="kv"><span>Send to</span><b>${esc(pr.email)}</b></div><button class="btn ghost sm" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(pr.email)}');say('Email address copied.')">Copy the address</button>`:`<div class="sub late">No email on file for this host.</div>`}<div class="btns" style="margin-top:8px"><button class="btn" onclick="sendPackGo()">Email the invoice and report</button><button class="btn ghost sm" onclick="S.sendPack=null;render()">Close</button></div><div class="sub" style="font-size:12px;margin-top:6px">Your email app opens with both PDFs attached. Paste the address in To, then send.</div></div>`};
-async function sendPackGo(){const j=S.sendPack;if(!j||j.state!=='ready')return;const pr=j.inv.profiles||{},sub=invSubject(j.inv,j.car),body=invBody(j.inv,j.car);
+async function sendPackGo(){const j=S.sendPack;if(!j||j.state!=='ready')return;const pr=j.inv.profiles||{},sub=invSubject(j.inv,j.car,j.t),body=invBody(j.inv,j.car,j.t);
   const files=[new File([j.invBlob],invFile(j.inv),{type:'application/pdf'}),new File([j.repBlob],j.repName,{type:'application/pdf'})];
   try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:sub,text:body});return}}catch(e){if(e&&e.name==='AbortError')return}
   saveBlob(files[0].name,j.invBlob);setTimeout(()=>saveBlob(files[1].name,j.repBlob),400);say('Both PDFs saved. Opening your email. Attach them from your Files.');setTimeout(()=>{location.href=mailto(pr.email,sub,body)},900)}
@@ -2647,6 +2678,17 @@ async function savePrices(){
     S.pmail='mailto:?bcc='+encodeURIComponent(to.join(','))+'&subject='+encodeURIComponent('Reese Consulting: price change')+'&body='+encodeURIComponent('Hi,\n\n'+when+', these prices change:\n\n'+d.join('\n')+'\n\nWork done before then keeps the old prices. You can see everything under the Pricing tab in the portal.\n\nChance\nReese Consulting LLC\n940-358-2252')}catch(e){}
   say(r.data==='applied'?'New prices are on. Hosts were alerted.':'Price change saved for '+dlab(date)+'. Hosts were alerted. Until then the old prices apply.')}
 async function cancelPrices(){const r=await sb.rpc('cancel_price_change');if(r.error)return say(r.error.message,1);await loadSet();say('Cancelled. Hosts were told prices stay as they are.')}
+
+function emailEdit(){const P=S.set,open=!!S.open.em;
+  const prev=S.emPrev?(()=>{const smp={id:1042,sent_at:new Date().toISOString(),total:57.5,profiles:{name:'Demo Alex'},lines:[{label:'2020 Toyota Camry turn, '+dlab(todayS()).replace(/^\w+ /,''),amount:20},{label:'Smoke smell or other odor (30 min ozone reset), 2020 Toyota Camry',amount:15},{label:'Gas, at cost with receipt',amount:22.5}]};return `<div class="card" style="background:#f6f6f8"><div class="sub">Preview with sample data. Subject:</div><b>${esc(fillTpl($('e_sub')?$('e_sub').value:(P.email_subject||EM_SUB),emVars(smp,'2020 Toyota Camry',{day:todayS(),notes:'Rear seat stain came out.'})))}</b><div style="white-space:pre-wrap;margin-top:8px">${esc(fillTpl($('e_body')?$('e_body').value:(P.email_body||EM_BODY),emVars(smp,'2020 Toyota Camry',{day:todayS(),notes:'Rear seat stain came out.'})))}</div></div>`})():'';
+  return drow("tog('em')",'Email to the host','The message that opens when you tap Finish, invoice and email','',null,'',open)+(open?`<div class="card pnl"><div class="sub" style="color:var(--ink)">This is the email that opens when you finish a job. The invoice and the report PDF for that job are attached for you. Fill-ins in curly brackets are replaced with that job\u2019s real details.</div>
+  <label>Subject</label><input id="e_sub" value="${esc(P.email_subject||EM_SUB)}">
+  <label>Message</label><textarea id="e_body" rows="22">${esc(P.email_body||EM_BODY)}</textarea>
+  <div class="sub" style="font-size:12px;margin-top:6px">Fill-ins you can use: ${EM_VARS.map(k=>'<b>{'+k+'}</b>').join(', ')}. The {charges} fill-in lists every line on the invoice. {notes} is your note from the job and disappears if you wrote none.</div>
+  <label>How hosts pay you (shown on invoices and in this email)</label><textarea id="e_pay" rows="3" placeholder="e.g. Zelle to 940-358-2252, or Venmo @yourname">${esc(P.pay_info||'')}</textarea>
+  <div class="btns" style="margin-top:10px"><button class="btn" onclick="saveEmailTpl()">Save</button><button class="btn ghost" onclick="S.emPrev=!S.emPrev;render()">${S.emPrev?'Hide preview':'Preview'}</button><button class="btn ghost" onclick="if(confirm('Put back the original wording?')){$('e_sub').value=EM_SUB;$('e_body').value=EM_BODY;say('Original wording is back. Tap Save to keep it.')}">Use the original wording</button></div>${prev}</div>`:'')}
+async function saveEmailTpl(){const sub=v('e_sub').trim(),body=v('e_body').trim();if(!sub||!body)return say('The subject and the message cannot be empty.',1);
+  const r=await sb.from('settings').update({email_subject:sub,email_body:body,pay_info:v('e_pay').trim()||null}).eq('id',1);if(r.error)return say(r.error.message,1);await loadAll();say('Saved. Your next email uses this wording.')}
 function pricingView(){
   const P=S.set,h=+P.price_hour||50,mn=+P.price_run_min||20,step=h/10,kv=(a,b,c)=>`<div class="pkv"><span>${a}${c?`<div class="sub">${c}</div>`:''}</span><b>${b}</b></div>`;
   const chart=prChart();
@@ -2654,7 +2696,7 @@ function pricingView(){
   const sec=(k,t,sub,html)=>drow(`tog('${k}')`,t,sub,'',null,'',!!S.open[k])+(S.open[k]?`<div class="card pnl">${html}</div>`:'');
   const sn=P.shop_notice_hours===undefined?48:P.shop_notice_hours;
   const adm=S.profile&&S.profile.role==='admin';if(adm&&S.open.pe===undefined)S.open.pe=1;
-  return head()+(adm?tabsA():tabsH())+banner()+(adm?'<h1>Pricing</h1>'+priceEdit():'<h1>Pricing</h1>'+pricePend())+(adm?'<h2>What hosts see</h2>':'')+`<div class="sub" style="margin:${adm?0:'0 0 8px'} 0 8px">What everything costs, how it works, and when it is billed. Tap a line to open it.</div>`
+  return head()+(adm?tabsA():tabsH())+banner()+(adm?'<h1>Pricing</h1>'+priceEdit()+emailEdit():'<h1>Pricing</h1>'+pricePend())+(adm?'<h2>What hosts see</h2>':'')+`<div class="sub" style="margin:${adm?0:'0 0 8px'} 0 8px">What everything costs, how it works, and when it is billed. Tap a line to open it.</div>`
   +sec('pr_turn','Your turns','Flat price, everything included',kv('Sedan or compact',money(P.price_sedan),'Wash, vacuum, wipe surfaces, trash, fuel check, and photos of the finished car.')+kv('SUV, truck or 3-row',money(P.price_suv))+`<div class="sub" style="margin-top:6px">Ordinary stains and ordinary mud are included. Gas, wash and shop costs Chance pays are billed at cost with a receipt photo.</div>`)
   +sec('pr_extra','Extras Chance may find','Added after, with photos and the price',kv('Severe mess reset',money(PRICES.sev),'Major stain, spill or waste in vents, extreme caked mud or dirt, or heavy pet hair.')+kv('Vomit or bodily fluids',money(PRICES.sevfl),'Billed once per turn at the highest level that applies.')+kv('30-minute ozone odor reset','+'+money(PRICES.odor),'For smoke or strong odor.')+kv('Diagnostic check','+'+money(PRICES.diag),'Chance plugs a code reader into the OBD port and reports the codes. Add it to any booking. As the only work it is '+money(PRICES.diagmin)+' for up to four vehicles, then '+money(PRICES.diag)+' for each more.')+kv('Check-over on every turn','Included','Wipers, warning lights, glass chips, tires and the oil change sticker are checked and photographed every turn and reported to you. Chance does not repair cars. If something needs fixing, book a Shop run and the shop does the work.')+`<div class="sub" style="margin-top:6px">Chance takes a photo or writes a note for each one, and you see it on the turn report.</div>`)
   +sec('pr_run','Shop runs and errands','By time: '+money(h)+' an hour',`<div class="sub" style="color:var(--ink)">Oil change, inspection, tire visit, parts pickup, or any errand in your car. You pay for Chance\u2019s time, from the moment he starts driving to the shop until he parks the car back where it was.</div>${kv('Rate',money(h)+' / hr','Billed in tenths of an hour (6-minute steps of '+money(step)+' each).')}${kv('Minimum',money(mn))}${kv('Shop bill','At cost','If Chance pays the shop, it goes on your invoice with no markup and a receipt photo. If you pay the shop yourself, nothing is added.')}${kv('Notice',sn>0?sn+' hours':'Any time',(sn>0?'Usual notice. Shorter is okay if there is room. ':'If there is room. ')+'Chance checks his schedule and accepts or declines.')}<div class="ssh">Billing chart</div>${bar}${chart}`)
