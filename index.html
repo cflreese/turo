@@ -1121,7 +1121,7 @@ async function plAccept(rid,yes){await rpc2('request_decide',{p_id:rid,p_accept:
 function plannerView2(){
   const day=S.day,today=todayS(),days=[];for(let i=0;i<7;i++)days.push(addDays(today,i));
   const strip=`<div class="days">${days.map(d=>`<button class="day ${S.day===d?'on':''} ${isOpen(d)?'':'off'}" onclick="S.day='${d}';S.board=[];S.sel=null;S.sp=null;S.order=null;S.hist=[];S.redo=[];S.firstId=null;render();loadBoard();plLoad('${d}')"><span>${DOW[pdate(d).getDay()]}</span><b>${pdate(d).getDate()}</b><span>${isOpen(d)?'':'closed'}</span></button>`).join('')}</div>`;
-  if(S.wk)return plToolbar()+weekView2()+'';
+  if(S.wk)return '<h1>Planner</h1>'+plToolbar()+weekView2()+'';
   const X=plCalc(day),P=X.P;S.lastP=P;
   const pins=(S.pin&&S.pin[day])||{};
   const old={};X.P0.forEach(p=>old[p.b.id]=p);
@@ -1176,7 +1176,7 @@ function plannerView2(){
   const anyEdits=Object.keys(pins).length||S.firstId||X.inc.length||((S.brk&&S.brk[day])||[]).length;
   const bot=`<div class="btns" style="margin:10px 0">${anyEdits?`<button class="btn ghost sm" onclick="plReset()">Reset my changes</button>`:''}${P.some(p=>p.b.raw)?`<button class="btn sm" onclick="plPublish()">Send plan to hosts</button>`:''}${X.inc.some(k=>k[0]==='r')?`<button class="btn sm" onclick="pzAccept()">Accept the ${X.inc.filter(k=>k[0]==='r').length} added request${X.inc.filter(k=>k[0]==='r').length>1?'s':''}</button>`:''}</div>`;
   const loc=S.here?'':`<button class="link" style="margin:6px 0" onclick="hereOn()">\ud83d\udccd Use my location for drive times</button>`;
-  return `${strip}${plToolbar()}${sum}${lvBar}${trafficNote(day)}${prob}${chips}${S.offer?offerForm():''}${S.sp?spCard():''}${grid}${ed}${bot}${loc}`}
+  return `<h1>Planner</h1>${strip}${plToolbar()}${sum}${lvBar}${trafficNote(day)}${prob}${chips}${S.offer?offerForm():''}${S.sp?spCard():''}${grid}${ed}${bot}${loc}`}
 function startAsk(bid){
   if(S.active)return say('Finish the turn you already have running first.',1);
   const i=(S.lastP||[]).findIndex(p=>p.b.id===bid),p=(S.lastP||[])[i];
