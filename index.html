@@ -196,10 +196,32 @@ async function drawMap(){
 
 /* ---------- the scheduling engine (same idea as the mockup) ---------- */
 const driveBetween=(a,b)=>{if(a.loc&&a.loc===b.loc)return 0;const k=a.loc+'>'+b.loc;const tk=S.drvT&&S.drvT[S.day+'|'+k];if(tk!=null)return tk;return S.drv&&S.drv[k]!=null?S.drv[k]:(S.drvO&&S.drvO[k]!=null?S.drvO[k]:S.set.drive_min)};
+
+/* ---------- home base (start and end of every day) ---------- */
+S.home=null;S.homeD=null;
+const homeOn=()=>!!(S.homeD&&S.profile&&S.profile.role==='admin')&&(S.day!==todayS()||nowMin()<=S.set.start_min+30);
+const homeFor=b=>homeOn()&&b.loc&&S.homeD[b.loc]!=null?S.homeD[b.loc]:null;
+async function homeLoad(){
+  if(!S.profile||S.profile.role!=='admin'||S.homeTry)return;S.homeTry=1;
+  try{const r=await sb.from('admin_prefs').select('home_addr').eq('id',1).maybeSingle();S.home=r.data&&r.data.home_addr||null}catch(e){}
+  if(!S.home)return;
+  try{const c=JSON.parse(localStorage.getItem('homeD2')||'null');if(c&&c.addr===S.home&&Date.now()-c.t<864e5&&Object.keys(c.D).length){S.homeD=c.D;return render()}}catch(e){}
+  homeCalc()}
+async function homeCalc(){
+  if(!S.home||S.homeBusy)return;S.homeBusy=1;
+  try{await loadMaps();const D={},seen={};
+    for(const c of (S.cars||[])){if(!c.loc||!c.addr||seen[c.loc])continue;seen[c.loc]=1;
+      const when=new Date(Date.now()+864e5*(S.day===todayS()?1:0)+90000),r=await dirLeg(S.home,c.addr,when),L=r&&r.routes&&r.routes[0]&&r.routes[0].legs&&r.routes[0].legs[0],sec=L&&(L.duration_in_traffic||L.duration)&&(L.duration_in_traffic||L.duration).value;
+      let m=sec?Math.max(3,Math.ceil(sec/60*1.1/5)*5):null;if(m==null){m=await osmDrive(S.home,c.addr)}
+      if(m!=null)D[c.loc]=m;await sleep(150)}
+    if(Object.keys(D).length){S.homeD=D;try{localStorage.setItem('homeD2',JSON.stringify({addr:S.home,t:Date.now(),D}))}catch(e){}}
+  }catch(e){}
+  S.homeBusy=0;render()}
+async function saveHome(){const v2=(v('hm_addr')||'').trim();const r=await sb.from('admin_prefs').upsert({id:1,home_addr:v2||null,updated_at:new Date().toISOString()});if(r.error)return say(r.error.message,1);S.home=v2||null;S.homeD=null;S.homeBusy=0;try{localStorage.removeItem('homeD2')}catch(e){}say(v2?'Saved. Working out drive times from home…':'Home address removed.');if(v2)homeCalc();else render()}
 function sim(seq,t0){let cur=t0,prev=null;return seq.map(b=>{
-  const bk=!!b.isBreak,hd=(!bk&&!prev&&S.useHere&&S.hereD)?S.hereD[b.id]:null,drive=bk?0:prev?driveBetween(prev,b):(hd!=null?hd:10), tr=bk?0:prev?drive+S.set.buffer_min:(hd!=null?hd:10);
+  const bk=!!b.isBreak,hd=(!bk&&!prev&&S.useHere&&S.hereD)?S.hereD[b.id]:null,hm=(!bk&&!prev&&hd==null)?homeFor(b):null,drive=bk?0:prev?driveBetween(prev,b):(hd!=null?hd:hm!=null?hm:10), tr=bk?0:prev?drive+S.set.buffer_min:(hd!=null?hd:hm!=null?0:10);
   const ready=cur+tr, st=Math.max(ready,b.earliest||0), en=st+b.mins;
-  const r={b,fromHere:hd!=null,st,en,drive,wait:st-ready,late:b.deadline&&en>b.deadline?en-b.deadline:0,over:Math.max(0,en-S.set.end_min),spare:b.deadline?b.deadline-en:null};
+  const r={b,fromHere:hd!=null,fromHome:hm!=null,st,en,drive,wait:st-ready,late:b.deadline&&en>b.deadline?en-b.deadline:0,over:Math.max(0,en-S.set.end_min),spare:b.deadline?b.deadline-en:null};
   cur=en;if(!bk)prev=b;return r})}
 const cost=r=>r.reduce((a,x)=>a+x.late*1000+x.over*500+x.wait+x.drive+(x.b.want&&x.en>x.b.want?(x.en-x.b.want)*20:0),0);
 function perms(a){if(a.length<=1)return [a];const o=[];a.forEach((x,i)=>perms(a.slice(0,i).concat(a.slice(i+1))).forEach(p=>o.push([x].concat(p))));return o}
@@ -1081,7 +1103,7 @@ function plannerView2(){
   const late=P.filter(p=>p.late>0),nm=p=>esc(shortN(p.b));
   const ovr=(p,h)=>{const r=p.b.raw||(p.b.cand||{});const t=r.ret_day?claimT(r.ret_day,r.ret_min,h):null;return !!t&&!p.b.isBreak&&(t.day<day||(t.day===day&&p.en>t.min))};
   const miss=P.filter(p=>ovr(p,22)).length,hardN=P.filter(p=>ovr(p,23)).length;
-  const RP=P.filter(p=>!p.b.isBreak);const sum=RP.length?`<div class="plsum ${late.length||miss||hardN?'bad':'ok'}"><b>${RP.length} stop${RP.length>1?'s':''} · done ${fmt(RP[RP.length-1].en)}</b><span>${P.reduce((a,p)=>a+(p.drive||0),0)} min driving</span>${late.length?`<span class="late">${late.length} late</span>`:'<span>on time</span>'}${miss?`<span class="late">${miss} past 22 hrs</span>`:''}${hardN?`<span class="late">\u26d4 ${hardN} past the 23-hour limit</span>`:''}</div>`:'';
+  const RP=P.filter(p=>!p.b.isBreak);const sum=RP.length?`<div class="plsum ${late.length||miss||hardN?'bad':'ok'}"><b>${RP.length} stop${RP.length>1?'s':''} · done ${fmt(RP[RP.length-1].en)}</b><span>${P.reduce((a,p)=>a+(p.drive||0),0)} min driving</span>${(()=>{const lp=RP[RP.length-1],hb=S.homeD&&lp&&lp.b.loc&&S.homeD[lp.b.loc];return hb?`<span>home about ${fmt(lp.en+hb)}</span>`:''})()}${late.length?`<span class="late">${late.length} late</span>`:'<span>on time</span>'}${miss?`<span class="late">${miss} past 22 hrs</span>`:''}${hardN?`<span class="late">\u26d4 ${hardN} past the 23-hour limit</span>`:''}</div>`:'';
   // problems
   const prob=late.length?`<div class="plprob">${late.map(p=>`<button onclick="plSel('${p.b.id}')"><i></i>${nm(p)} ${Math.round(p.late)} min late${ovr(p,23)?' \u26d4 past the 23-hour limit':ovr(p,22)?' (past 22 hrs)':''}<span>Fix</span></button>`).join('')}</div>`:'';
   // pending chips
@@ -1103,12 +1125,14 @@ function plannerView2(){
       const cls=p.b.isBreak?(p.late>0?'r':'b'):ovr(p,23)?'x':p.late>0?'r':(p.b.want&&p.en>p.b.want)?'a':cand?'n':moved>=10?'a':'g',lk=!!((S.lock&&S.lock[day])||{})[p.b.id];
       const pv=i?P[i-1]:null;if(pv&&!pv.b.isBreak&&!p.b.isBreak){const gap=p.st-pv.en;if(gap>=14&&(p.drive||0)>0)h+=`<div class="pldr" style="top:${y(pv.en)}px;height:${Math.min(gap,p.drive||gap)*PX}px"><span>${p.drive} min drive</span></div>`}
       else if(!pv&&p.fromHere&&p.drive>0)h+=`<div class="pldr" style="top:${y(p.st-p.drive)}px;height:${p.drive*PX}px"><span>${p.drive} min from you</span></div>`;
+      else if(!pv&&p.fromHome&&p.drive>0)h+=`<div class="pldr" style="top:${y(p.st-p.drive)}px;height:${p.drive*PX}px"><span>Leave home ${fmt(p.st-p.drive).replace(':00','')} \u00b7 ${p.drive} min drive</span></div>`;
       const hgt=Math.max(p.b.isBreak?38:72,p.b.mins*PX-2),car=(p.b.cars||{}),host=((car.profiles||{}).name||'').split(' ')[0];
       h+=`<button class="plb ${cls} ${S.sel===p.b.id?'sel':''} ${pins[p.b.id]!=null?'pin':''}" data-id="${p.b.id}" data-lock="${lk?1:0}" data-st="${Math.round(p.st)}" style="top:${y(p.st)}px;height:${hgt}px" onclick="plSel('${p.b.id}')"><b>${lk?'\ud83d\udd12 ':''}${cand?'<span class="plus">+</span>':''}${esc(shortN(p.b))}${host?' · '+esc(host):''}</b><small>${fmt(p.st).replace(' ','')}\u2013${fmt(p.en).replace(' ','')}${cls==='x'?' \u00b7 \u26d4 past 23h':p.late>0?' \u00b7 '+Math.round(p.late)+' min late':''}${pins[p.b.id]!=null&&!lk?' \u00b7 set by you':''}${lk?' \u00b7 locked':''}</small>${p.b.isBreak?'':`<small>${(p.b.cand&&p.b.cand.kind==='special')?(p.b.want?'Host wants '+fmt(p.b.want).replace(':00','').replace(' ','')+' \u00b7 ':'')+'deadline '+fmt(p.b.deadline).replace(':00','').replace(' ',''):'Deadline '+fmt(p.b.deadline).replace(':00','').replace(' ','')+(p.b.want&&p.en>p.b.want&&!(p.late>0)?' \u00b7 host wanted '+fmt(p.b.want).replace(':00','').replace(' ',''):'')}</small>${(()=>{const rr=p.b.raw||p.b.cand||{},t2=rr.ret_day?claimT(rr.ret_day,rr.ret_min,22):null,bits=[];if(t2)bits.push('22-hr target '+(t2.day===day?'':dlab(t2.day)+' ')+fmt(t2.min).replace(':00','').replace(' ',''));if(rr.dropped_at)bits.push('dropped off '+fmtT(rr.dropped_at).replace(' ',''));if((p.b.cars||{}).addr&&!p.b.isCand)bits.push(((p.b.cars||{}).addr||'').split(',')[0]);return bits.length?'<small>'+esc(bits.join(' \u00b7 '))+'</small>':''})()}`}</button>`;
       if(!p.b.isBreak&&p.b.deadline&&p.b.deadline>=lo&&p.b.deadline<=hi){const k=p.b.deadline;fl[k]=fl[k]==='r'||cls==='r'?'r':cls}});
     /* flags removed: details live inside the blocks */
     false&&Object.keys(fl).forEach(k=>{h+=`<div class="plf ${fl[k]}" style="top:${y(+k)-6}px"><i>\u2691</i><small>${fmt(+k).replace(':00','').replace(' ','')}</small></div>`});
-    h+='</div></div><div class="plkey"><span class="k" style="background:#3a3f4a"></span>done <span class="k g"></span>fits <span class="k a"></span>pushed <span class="k r"></span>late <span class="k n"></span>+ not booked yet<br>Deadline = the latest time the car must be finished, which is the host's guest pick-up. Special requests: 2 hours before pick-up. The 22-hour target is separate.</div>';
+    {const R2=P.filter(p=>!p.b.isBreak),lp=R2[R2.length-1],hb=lp&&S.homeD&&lp.b.loc&&S.homeD[lp.b.loc];if(hb)h+=`<div class="pldr" style="top:${y(lp.en)}px;height:${hb*PX}px"><span>${hb} min home \u00b7 there about ${fmt(lp.en+hb).replace(':00','')}</span></div>`}
+    h+='</div></div><div class="plkey"><span class="k" style="background:#3a3f4a"></span>done <span class="k g"></span>fits <span class="k a"></span>pushed <span class="k r"></span>late <span class="k n"></span>+ not booked yet<br>Deadline = the latest time the car must be finished, which is the guest pick-up time. Special requests: 2 hours before pick-up. The 22-hour target is separate.</div>';
     grid=h}
   // editor
   let ed='';
@@ -1278,6 +1302,7 @@ function settingsView(){
   return `<h2>Schedule</h2><div class="card"><div class="two"><div><label>Start</label><select id="s_start">${timeOpts(s.start_min,360,720)}</select></div><div><label>Finish by</label><select id="s_end">${timeOpts(s.end_min,840,1260)}</select></div></div>
   <div class="two"><div><label>Sedan turn (min)</label><input id="s_sedan" inputmode="numeric" value="${s.sedan_min}"></div><div><label>SUV turn (min)</label><input id="s_suv" inputmode="numeric" value="${s.suv_min}"></div></div>
   <div class="two"><div><label>Buffer between stops (min)</label><input id="s_buf" inputmode="numeric" value="${s.buffer_min}"></div><div><label>Drive between locations (min)</label><input id="s_drive" inputmode="numeric" value="${s.drive_min}"></div></div><div><label>Short-notice protection (hours)</label><input id="s_lead" inputmode="decimal" value="${(s.lead_min===undefined?240:s.lead_min)/60}"><div class="sub">A same-day booking that starts sooner than this is refused when you already have work lined up. If your next hours are clear, it is allowed.</div></div>
+  <div class="card" style="margin:12px 0 0"><b>Home address</b><div class="sub">Where you start and end your day. Only you can see it. The planner times your first drive from here and shows when you would get home.</div><input id="hm_addr" value="${esc(S.home||'')}" placeholder="Street, city, state, ZIP" style="margin-top:6px"><div class="btns" style="margin-top:8px"><button class="btn sm" onclick="saveHome()">Save home address</button></div>${S.homeD?`<div class="sub" style="margin-top:6px">Drive times from home are loaded for ${Object.keys(S.homeD).length} car location${Object.keys(S.homeD).length>1?'s':''}.</div>`:S.home?'<div class="sub" style="margin-top:6px">Working out drive times…</div>':''}</div>
   <div class="card" style="margin:12px 0 0"><b>Learned from your timers</b><div class="sub">Once 3 or more normal turns are logged, the average of your real times replaces the numbers above. Turns with ozone or severe mess aren’t counted, so one bad day doesn’t skew it.</div>
   <div class="kv"><span>Sedan turn</span><span>${s.sedan_learned?s.sedan_learned+' min ('+s.sedan_learned_n+' turns)':'not enough turns yet ('+(s.sedan_learned_n||0)+')'}</span></div><div class="kv"><span>SUV turn</span><span>${s.suv_learned?s.suv_learned+' min ('+s.suv_learned_n+' turns)':'not enough turns yet ('+(s.suv_learned_n||0)+')'}</span></div>
   <label class="chk"><input type="checkbox" id="s_learn" ${s.use_learned===false?'':'checked'}> Use my learned times when I have them</label></div>
@@ -1754,6 +1779,7 @@ function render(){
   const a=$('app');
   if(S.terms){a.innerHTML=termsView();return}
   a.innerHTML=(!S.user?authView():S.recovery?authView():!S.profile?head()+banner()+'<p class="sub">Loading…</p>':S.profile.role==='admin'?adminView():hostView())+(S.user&&!S.recovery?timerBar():'');
+  if(S.user&&S.profile&&S.profile.role==='admin'&&!S.homeTry)homeLoad();
   if(S.user&&S.profile&&S.profile.role==='admin'&&(S.view==='today'||S.view==='planner')){drawMap();fetchDrives();if(S.here)hereCalc(false);if(S.view==='planner'){if(S.scrDay!==S.day+'|'+S.wk){const k=S.day+'|'+S.wk;setTimeout(()=>{const e=document.getElementById('plnow')||document.querySelector('.plb[data-id]');if(e){S.scrDay=k;e.scrollIntoView({block:'center'})}},250)}setTimeout(altAll,300);setTimeout(trafficCheck,700);if(S.pt&&S.pt.k==='r')setTimeout(()=>reqFit(S.pt.id),80)}}
 }
 if(location.hash==='#terms')S.terms=true;
