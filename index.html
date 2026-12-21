@@ -2032,7 +2032,7 @@ async function ledInvoice(host,key){const r=(S.ledger||[]).find(x=>x.key===key);
 async function ledPaid(invId){const m=v('lp_'+invId);if(!m)return say('Pick how they paid first.',1);
   const a=await sb.rpc('invoice_method',{p_id:invId,p_method:m});if(a.error)return say(a.error.message,1);
   const b=await sb.rpc('invoice_paid',{p_id:invId});if(b.error)return say(b.error.message,1);
-  await loadBills(true);await loadLedger(true);render();say('Marked paid with '+m+'. Receipt buttons are ready.')}
+  S.invMade=null;await loadBills(true);await loadLedger(true);render();say('Marked paid with '+m+'. Receipt buttons are ready.')}
 function ledRow(r,adm){const {st,i}=ledState(r),due=addDays(r.date,DUE_DAYS()),over=st!=='paid'&&due<todayS(),
   pill=st==='paid'?'<span class="pill" style="background:#1f8a4c;color:#fff">Paid</span>':st==='unpaid'?`<span class="pill ${over?'late':''}">${over?'Overdue':'Not paid'}</span>`:'<span class="pill late" style="opacity:.85">Not billed</span>';
   const others=i?i.lines.length-1:0;
@@ -2055,7 +2055,7 @@ function ledgerHtml(host,adm){
   ${host?'':`<div class="sws" style="margin:8px 0;flex-wrap:wrap">${chip('all','All')}${chip('unbilled','Not billed')}${chip('unpaid','Not paid')}${chip('overdue','Past due')}${chip('paid','Paid')}</div>`}
   ${rows.map(r=>ledRow(r,adm)).join('')||'<div class="card sub">Nothing here.</div>'}<div class="sub">Due date is ${DUE_DAYS()} days after the job is done.</div>`}
 function jobsView(){setTimeout(()=>loadPdf().catch(()=>{}),200);if(!S.inv)loadBills(true);
-  return head()+tabsA()+banner()+`<h1>Jobs</h1>`+invBar()+ledgerHtml(null,true)}
+  return head()+tabsA()+banner()+`<h1>Jobs</h1>`+ledgerHtml(null,true)}
 async function loadBills(quiet){
   S.ledger=null;
   const iv=await sb.from('invoices').select('*, profiles(name,email,phone)').order('id',{ascending:false}).limit(100);S.inv=iv.data||[];
