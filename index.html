@@ -441,9 +441,9 @@ h2{border-bottom:2px solid #0b0b0c!important}
 /* BUTTON LAYOUT: every group is a tidy grid, one button is full width, same height everywhere */
 #app .btn{min-height:46px}#app .btn.sm{min-height:44px}
 .bgrp{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px!important;margin-top:10px}
-.bgrp>.btn,.bgrp>select{width:100%!important;min-height:46px;margin:0!important;justify-content:flex-start;text-align:left}
+.bgrp>.btn,.bgrp>select{width:100%!important;min-height:46px;margin:0!important;justify-content:center;text-align:center}
 .bgrp>select{padding:0 12px}
-.bone{display:flex!important;width:100%;justify-content:flex-start;margin-top:10px}
+.bone{display:flex!important;width:100%;justify-content:center;margin-top:10px}
 .bgrp>.btn+.btn,.btn.dec+.btn.dec{margin-left:0!important}
 </style></head><body><div class="wrap" id="app"><p class="sub">Loading…</p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -829,7 +829,7 @@ const tog=k=>{S.open[k]=!S.open[k];render()};
 const disc=(k,title,n,html)=>n?`<button class="drow" onclick="tog('${k}')"><span class="grow"><b>${title} (${n})</b></span><span class="chev">${S.open[k]?'\u2304':'\u203a'}</span></button>${S.open[k]?html:''}`:'';
 const more=(k,total,step,shown)=>total>shown?`<button class="btn ghost full" style="margin:8px 0" onclick="S.open['${k}']=(S.open['${k}']||${step})+${step};render()">Show more (${total-shown} left)</button>`:'';
 function carCard(c,adm){
-  return `<div class="card"><div class="row">${coverImg(c,56)}<div class="grow"><h3>${esc(c.name)}</h3><div class="sub">${esc(c.plate||'No plate yet')} · ${esc(c.size)}${[c.color,c.fuel_type,c.vin4?'VIN …'+c.vin4:''].filter(Boolean).map(x=>' · '+esc(x)).join('')}</div></div><span class="pill">Eyes &amp; Ears: ${EYES[c.eyes]}</span></div>${expNotes(c)}
+  return `<div class="card"><div class="row">${coverImg(c,56)}<div class="grow"><h3>${esc(c.name)}</h3><div class="sub">${esc(c.plate||'No plate yet')} · ${esc(c.size)}${[c.color,c.fuel_type,c.vin4?'VIN …'+c.vin4:''].filter(Boolean).map(x=>' · '+esc(x)).join('')}</div></div></div>${expNotes(c)}
   <div style="margin-top:8px">${[['Parked at',c.addr],['Spot',c.spot],['Lockbox / gate',c.lockbox],['GPS tracker',c.gps],['Instructions',c.instructions]].filter(x=>x[1]).map(x=>`<div class="kv"><span>${x[0]}</span><span style="text-align:right">${esc(x[1])}</span></div>`).join('')}</div>
   ${(c.tasks||[]).length?`<div style="margin-top:8px" class="sub"><b style="color:var(--ink)">Extra tasks</b>${c.tasks.map(t=>`<div class="kv"><span>${esc(t.label)}</span><span>${t.mins} min · ${FREQ[t.freq||'every']}</span></div>`).join('')}</div>`:''}
   ${dmgBox(c)}
