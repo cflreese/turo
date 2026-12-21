@@ -2141,10 +2141,10 @@ function pdfGroups(a){
   add('Exterior, came back',by(p=>p.tag==='ret_ext'));add('Interior, came back',by(p=>p.tag==='ret_int'));add('Came back, before cleaning',by(p=>p.tag==='ret'));
   add('Fuel gauge and odometer, came back',by(p=>['fuelb','odop'].includes(p.tag)));
   [...new Set(by(p=>p.kind==='evidence').map(p=>p.flag||'Other'))].forEach(f=>add('What I found: '+f,by(p=>p.kind==='evidence'&&(p.flag||'Other')===f)));
-  add('Eyes & Ears proof',by(p=>p.tag==='eyes'));add('Gas and wash receipts',by(p=>['gasr','washr'].includes(p.tag)));
+  add('Check-over',by(p=>String(p.tag).startsWith('co_')));add('Eyes & Ears proof',by(p=>p.tag==='eyes'));add('Gas and wash receipts',by(p=>['gasr','washr'].includes(p.tag)));
   add('Exterior, finished',by(p=>p.tag==='clean_ext'));add('Interior, finished',by(p=>p.tag==='clean_int'));add('Finished photos',by(p=>p.tag==='clean'||p.tag==='after'));
   add('Fuel gauge and odometer, left it',by(p=>['fuell','odoe'].includes(p.tag)));
-  add('Park and lock up',['key','rcode','lock','loc','spot'].flatMap(k=>by(p=>p.kind==='proof'&&p.tag===k)));
+  add('Park and lock up',['key','rcode','lock','loc','trk','spot'].flatMap(k=>by(p=>p.kind==='proof'&&p.tag===k)));
   const used=new Set(g.flatMap(x=>x.items));add('Other photos',a.filter(p=>!used.has(p)));
   return g}
 async function turnPdf(t,photos,prog){
@@ -2163,10 +2163,22 @@ async function turnPdf(t,photos,prog){
   const tot=(t.charges||[]).reduce((a,x)=>a+(+x.price||0),0),miles=(()=>{const a=parseFloat(String(t.odo||'').replace(/,/g,'')),b=parseFloat(String(t.odo_end||'').replace(/,/g,''));return !isNaN(a)&&!isNaN(b)&&b>=a?String(Math.round((b-a)*10)/10):null})();
   if(t.status==='hold'){sec('Result');para('Chance could not do this turn (car not found or no access). No charge.',11)}
   else{
-    const fr=[['Fuel came back',t.fuel_back?flab(t.fuel_back):null],['Fuel left at',t.fuel_left?flab(t.fuel_left):t.fuel],['Gas, at cost with receipt',+t.gas>0?money(+t.gas):null],['Wash, at cost with receipt',+t.wash>0?money(+t.wash):null],['Odometer on arrival',t.odo],['Final odometer',t.odo_end],['Miles driven',miles],['Lockbox code reset to',t.reset_to],['Parked at',t.parked_at]].filter(x=>x[1]);
+    const bk=t.bookings||{},tripEnd=bk.ret_day&&bk.ret_min!=null?{day:bk.ret_day,min:bk.ret_min}:null;
+    const co=((t.checkover||{}).items||[]).filter(x=>x.bad),inc=(t.flags||[]).filter(f=>flagKey(f)==='incident');
+    const know=[].concat(co.map(x=>x.label+(x.psi?' ('+x.psi+' PSI)':'')+(x.note?': '+x.note:'')+(x.fix?'  [fixed, '+x.fix+' min]':'')),(t.checkover||{}).oil?['Next oil change due: '+t.checkover.oil]:[]);
+    if(know.length){sec('Host should know');know.forEach(x=>para('- '+x,11))}
+    sec('Car and trip');
+    [['Plate',c.plate],['Color',c.color],['VIN, last 4',c.vin4],['Parked at',c.addr?c.addr+(c.spot?', '+c.spot:''):null],['Host',((c.profiles||{}).name||'')+((c.profiles||{}).phone?'  '+c.profiles.phone:'')]].filter(x=>x[1]).forEach(x=>kv(x[0],x[1]));
+    if(tripEnd){kv('Guest trip ended',dlab(tripEnd.day)+' '+fmt(tripEnd.min));const d24=claimT(tripEnd.day,tripEnd.min,24),d72=claimT(tripEnd.day,tripEnd.min,72);kv('Damage must be reported by (24 hours)',dlab(d24.day)+' '+fmt(d24.min));kv('Fuel, extra miles and cleaning by (72 hours)',dlab(d72.day)+' '+fmt(d72.min));kv('Tickets and tolls by (90 days)',dlab(addDays(tripEnd.day,90)))}else kv('Guest trip ended','Not logged. Deadlines run from the trip end.');
+    sec('Time');
+    [['Arrived',t.started_at?fmtT(t.started_at):null],['Finished',t.finished_at?fmtT(t.finished_at):null],['Time on the car',dur],['Budgeted',t.budget_mins?t.budget_mins+' min':null],['Waiting',(+t.wait_secs>0)?Math.round(t.wait_secs/60)+' min':null],['Paused',(+t.paused_secs>0)?Math.round(t.paused_secs/60)+' min':null]].filter(x=>x[1]).forEach(x=>kv(x[0],x[1]));
+    const fr=[['Fuel at the start (where I left it last time)',t.fuel_start?flab(t.fuel_start):null],['Fuel came back',t.fuel_back?flab(t.fuel_back):null],['Fuel left at',t.fuel_left?flab(t.fuel_left):t.fuel],['Gas, at cost with receipt',+t.gas>0?money(+t.gas)+(t.paid_with==='chance'?'  (paid with my card)':'  (paid with host card)'):null],['Wash, at cost with receipt',+t.wash>0?money(+t.wash)+(t.paid_with==='chance'?'  (paid with my card)':'  (paid with host card)'):null],['Odometer on arrival',t.odo],['Final odometer',t.odo_end],['Miles driven',miles],['Lockbox code reset to',t.reset_to],['Parked at',t.parked_at]].filter(x=>x[1]);
     if(fr.length){sec('Fuel, miles and parking');fr.forEach(x=>kv(x[0],x[1]))}
-    if(t.fuel_back&&t.fuel_start&&FLN[t.fuel_back]<FLN[t.fuel_start]){y+=4;para('The car came back lower on fuel than it started ('+flab(t.fuel_start)+' to '+flab(t.fuel_back)+'). Turo gives hosts 72 hours after the trip ends to submit a fuel claim. The gauge photos are in this report.',10.5,1)}
-    if((t.flags||[]).length){sec('What I found');(t.flags||[]).forEach(f=>{const n=photos.filter(p=>p.kind==='evidence'&&p.flag===f).length,nt=(t.flag_notes||{})[f];para(f+(n?'  ('+n+' photo'+(n>1?'s':'')+')':''),11.5,1);if(nt)para(nt,10.5);y+=3})}
+    if(t.fuel_back&&t.fuel_start&&FLN[t.fuel_back]<FLN[t.fuel_start]){y+=4;para('The car came back lower on fuel than it started ('+flab(t.fuel_start)+' to '+flab(t.fuel_back)+'). The gauge photos are in this report.',10.5,1)}
+    if((t.checkover||{}).items){sec('Check-over');(t.checkover.items||[]).forEach(x=>kv(x.label,x.bad?'Needs attention':'OK',x.bad));if((t.checkover||{}).oil)kv('Next oil change due',t.checkover.oil)}
+    sec('What I found');
+    if((t.flags||[]).length){(t.flags||[]).forEach(f=>{const n=photos.filter(p=>p.kind==='evidence'&&p.flag===f).length,nt=(t.flag_notes||{})[f];para(f+(n?'  ('+n+' photo'+(n>1?'s':'')+')':''),11.5,1);if(nt)para(nt,10.5);y+=3})}
+    if(!inc.length)para('Nothing happened to the car while I had it.',11);
     const nd=(t.tasks||[]).filter(x=>!x.done);if(nd.length){sec('Not done');nd.forEach(x=>para('- '+x.label+(x.result==='skip'?' (skipped'+(x.reason?': '+x.reason:'')+')':x.result==='na'?' (not needed'+(x.reason?': '+x.reason:'')+')':''),11))}
     const dn=(t.tasks||[]).filter(x=>x.done).map(x=>x.label);if(dn.length){sec('Done');para(dn.join(', '),11)}
     sec('Charges');if(t.base_price!=null)kv('Turn, '+String(c.size||'sedan').toLowerCase(),money(+t.base_price));(t.charges||[]).forEach(x=>kv(x.label,money(+x.price)));kv('Total',money((+t.base_price||0)+tot),1)}
@@ -2181,13 +2193,13 @@ async function turnPdf(t,photos,prog){
       const x=M+col*(CWc+GAP);D.setFillColor(43,46,54);D.rect(x,y,CWc,CH,'F');
       const im=await pdfLoadImg(p.url,720);done++;if(prog)prog(done,total);
       if(im){const ar=im.w/im.h;let w=CWc,h=CWc/ar;if(h>CH){h=CH;w=CH*ar}D.addImage(im.d,'JPEG',x+(CWc-w)/2,y+(CH-h)/2,w,h)}else{D.setTextColor(255,255,255);D.setFontSize(9);D.text('Photo not available',x+CWc/2,y+CH/2,{align:'center'})}
-      D.setFillColor(11,11,12);D.rect(x,y+CH-13,CWc,13,'F');D.setTextColor(255,255,255);D.setFont('helvetica','bold');D.setFontSize(7.5);
-      const lab=pc((p.flag||PLAB[p.tag]||'Photo')+' | '+(p.at?fmtT(p.at):''));D.text(lab.length>40?lab.slice(0,39)+'...':lab,x+4,y+CH-4);ink();
+      const sh=p.geo?22:13;D.setFillColor(11,11,12);D.rect(x,y+CH-sh,CWc,sh,'F');D.setTextColor(255,255,255);D.setFont('helvetica','bold');D.setFontSize(7.5);
+      const lab=pc((p.flag||PLAB[p.tag]||'Photo')+' | '+(p.at?fmtT(p.at):''));D.text(lab.length>40?lab.slice(0,39)+'...':lab,x+4,y+CH-(p.geo?13:4));if(p.geo){D.setFont('helvetica','normal');D.setFontSize(6.5);D.text('GPS '+pc(p.geo),x+4,y+CH-4)}ink();
       col++;if(col===3){col=0;y+=CH+GAP}}
     if(col>0)y+=CH+GAP;y+=4}
   if((t.timeline||[]).length){need(60);sec('Timeline');(t.timeline||[]).forEach(x=>kv(fmtT(x.t),x.label))}
   need(40);y+=6;D.setFont('helvetica','normal');D.setFontSize(10);ink();D.text('Questions about a charge? Please tell me within 10 days.',M,y);
-  const n=D.getNumberOfPages();for(let i=1;i<=n;i++){D.setPage(i);D.setFont('helvetica','normal');D.setFontSize(9);D.setTextColor(40,40,44);D.text('Reese Consulting LLC  |  Turn report  |  '+pc(c.name||''),M,H-22);D.setFont('helvetica','bold');D.text('Page '+i+' of '+n,W-M,H-22,{align:'right'})}
+  const n=D.getNumberOfPages();for(let i=1;i<=n;i++){D.setPage(i);D.setFont('helvetica','normal');D.setFontSize(9);D.setTextColor(40,40,44);D.text('Reese Consulting LLC  |  Turn report '+String(t.id||'').slice(0,8).toUpperCase()+'  |  Made '+new Date().toLocaleString([], {dateStyle:'medium',timeStyle:'short'})+'  |  '+pc(c.name||''),M,H-22);D.setFont('helvetica','bold');D.text('Page '+i+' of '+n,W-M,H-22,{align:'right'})}
   return D.output('blob')}
 const pdfFileOf=t=>'Reese-Turn-Report-'+String((t.cars||{}).name||'car').replace(/[^A-Za-z0-9]+/g,'-')+'-'+(t.day||'')+'.pdf';
 async function turnReportPdf(tidOrT,fromPost){
@@ -2195,6 +2207,7 @@ async function turnReportPdf(tidOrT,fromPost){
   if(S.pdfJob&&S.pdfJob.state==='building')return say('A report PDF is already being built.',1);
   S.pdfJob={tid:t.id,state:'building',n:0,total:0,name:pdfFileOf(t),car:(t.cars||{}).name};render();
   try{await loadPhotos([t.id]);const ph=S.photos[t.id]||[];S.pdfJob.total=ph.length;
+    try{const cr=await sb.from('cars').select('name,size,plate,color,vin4,addr,spot,gps,profiles(name,phone)').eq('id',t.car_id).single();if(cr.data)t.cars=Object.assign({},t.cars||{},cr.data);if(t.booking_id&&!t.bookings){const br=await sb.from('bookings').select('ret_day,ret_min').eq('id',t.booking_id).single();if(br.data)t.bookings=br.data}}catch(e){}
     const blob=await turnPdf(t,ph,(n,tot)=>{S.pdfJob.n=n;S.pdfJob.total=tot;const e=$('pdfn');if(e)e.textContent=n+' of '+tot});
     S.pdfJob.blob=blob;S.pdfJob.state='ready';S.pdfJob.mb=(blob.size/1048576).toFixed(1)}
   catch(e){S.pdfJob.state='error';S.pdfJob.err=String(e&&e.message||e).slice(0,120)}
