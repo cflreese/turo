@@ -492,14 +492,17 @@ const effPick=(it,day)=>{const c=claimT(it.rd,it.rm,22);return c&&c.day===day?Ma
 function chiMs(d,m){const [y,mo,da]=d.split('-').map(Number),g=Date.UTC(y,mo-1,da,0,m);const f=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}).formatToParts(new Date(g)).reduce((a,p)=>(a[p.type]=+p.value,a),{});return g-(Date.UTC(f.year,f.month-1,f.day,f.hour,f.minute)-g)}
 const hm=ms=>{const m=Math.max(0,Math.floor(ms/60000)),h=Math.floor(m/60);return h>=48?Math.floor(h/24)+'d '+(h%24)+'h':h+'h '+String(m%60).padStart(2,'0')+'m'};
 function ccBody(r0,now,m){
-  const d22=r0+792e5,d24=r0+864e5,d72=r0+2592e5;
+  const d22=r0+792e5,d23=r0+828e5,d24=r0+864e5;
   if(now<r0)return {cls:'n',html:'<div class="c1">Claim clock starts when the trip ends</div>'};
-  let cls,l1,l2='';const pct=Math.min(100,(now-r0)/864e5*100);
-  if(now>=d24){cls='x';l1='Damage claim window closed'}
-  else if(now>=d22){cls='x';l1='Damage claims: '+hm(d24-now)+' left';l2=m==='a'?'Past the 22-hour target':'Chance’s 22-hour target has passed'}
-  else{cls=(d22-now<108e5)?'w':'g';l1='Damage claims: '+hm(d24-now)+' left';l2=m==='a'?'Finish and send the update within '+hm(d22-now):'Chance’s target to finish: '+hm(d22-now)}
-  const l3=now<d72?'Cleaning, fuel, smoking invoices: '+hm(d72-now)+' left':'Invoice window closed';
-  return {cls,html:'<div class="c1">'+esc(l1)+'</div>'+(now<d24?'<div class="cbar"><i style="width:'+pct+'%"></i><s></s></div>':'')+(l2?'<div class="c2">'+esc(l2)+'</div>':'')+'<div class="c3">'+esc(l3)+'</div>'}}
+  let cls,l1;const pct=Math.min(100,(now-r0)/864e5*100);
+  if(now>=d24){cls='x';l1='Host\u2019s 24-hour claim window closed'}
+  else if(m==='a'){
+    if(now>=d23){cls='x';l1='\u26d4 Past the 23-hour limit \u00b7 host\u2019s window closes in '+hm(d24-now)}
+    else if(now>=d22){cls='x';l1='Late: 22-hr target passed \u00b7 23-hr limit in '+hm(d23-now)}
+    else{cls=(d22-now<108e5)?'w':'g';l1='22-hr target in '+hm(d22-now)+' \u00b7 23-hr limit '+new Date(d23).toLocaleTimeString('en-US',{timeZone:'America/Chicago',hour:'numeric',minute:'2-digit'})}
+  }else{
+    cls=now>=d22?'x':(d22-now<108e5)?'w':'g';l1=now>=d22?'Past Chance\u2019s 22-hour target \u00b7 claims close in '+hm(d24-now):'Damage claims: '+hm(d24-now)+' left \u00b7 Chance\u2019s target in '+hm(d22-now)}
+  return {cls,html:'<div class="c1">'+esc(l1)+'</div>'+(now<d24?'<div class="cbar"><i style="width:'+pct+'%"></i><s></s></div>':'')}}
 function claimClock(b,m,finMs){
   if(!b||!b.ret_day||b.ret_min==null||b.status==='cancelled')return '';
   m=m||(S.profile&&S.profile.role==='admin'?'a':'h');
