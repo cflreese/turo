@@ -414,9 +414,6 @@ input[type=checkbox]{width:20px;height:20px}
 /* LOOK UPDATE: more color, no white label chips, aligned buttons */
 html,body{background:#ececef}
 .card,.drow,.acc,.wkrow{box-shadow:0 1px 3px rgba(11,11,12,.08)}
-#app .btn:not(.ghost):not(.dec):not(.sm.ghost){background:#d3252b!important;color:#fff!important;border:1px solid #a81a20!important}
-#app .btn:not(.ghost):not(.dec) .bt{background:rgba(255,255,255,.22)!important;color:#fff!important}
-#app .btn:not(.ghost):not(.dec) .bt svg{stroke:#fff}
 #app .btn.ghost{border:1.5px solid #0b0b0c!important}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
 .btns>.btn,.btns>select{flex:1 1 140px;min-width:0}
@@ -440,6 +437,14 @@ h2{border-bottom:2px solid #0b0b0c!important}
 .fchip{flex:none;border:1.5px solid #0b0b0c;background:#fff;color:#0b0b0c;border-radius:999px;padding:7px 14px;font-weight:600;font-size:14px}
 .fchip.on{background:#d3252b;border-color:#d3252b;color:#fff}
 .two{align-items:end}
+
+/* BUTTON LAYOUT: every group is a tidy grid, one button is full width, same height everywhere */
+#app .btn{min-height:46px}#app .btn.sm{min-height:44px}
+.bgrp{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px!important;margin-top:10px}
+.bgrp>.btn,.bgrp>select{width:100%!important;min-height:46px;margin:0!important;justify-content:flex-start;text-align:left}
+.bgrp>select{padding:0 12px}
+.bone{display:flex!important;width:100%;justify-content:flex-start;margin-top:10px}
+.bgrp>.btn+.btn,.btn.dec+.btn.dec{margin-left:0!important}
 </style></head><body><div class="wrap" id="app"><p class="sub">Loading…</p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -2890,7 +2895,14 @@ function decoBtns(root){(root||document).querySelectorAll('button.btn,a.btn').fo
   const raw=b.textContent.trim();if(!raw||raw.length>46)return;
   const ic=btnIcon(raw);b.dataset.dec='1';if(!ic)return;
   const label=raw.replace(/^\+\s*/,'');
-  b.innerHTML=`<span class="bt ${ic[1]}">${biSvg(ic[0])}</span><span>${label.replace(/</g,'&lt;')}</span>`})}
+  b.innerHTML=`<span class="bt ${ic[1]}">${biSvg(ic[0])}</span><span>${label.replace(/</g,'&lt;')}</span>`});groupBtns(root||document)}
+function groupBtns(root){const seen=new Set();
+  root.querySelectorAll('.btn').forEach(b=>{const par=b.parentElement;if(!par||seen.has(par)||par.closest('.top,.tabs,.sws,.pltool,.seg,.days,.cact,.tbar,.fchips'))return;seen.add(par);
+    const kids=[...par.children].filter(e=>e.offsetParent!==null||e.tagName==='SELECT'||e.classList.contains('btn'));
+    const bt=kids.filter(e=>e.classList.contains('btn')||e.tagName==='SELECT');
+    if(kids.length&&bt.length===kids.length){
+      if(bt.filter(e=>e.classList.contains('btn')).length>=2||(bt.length>=2)){par.classList.add('bgrp')}
+      else if(bt.length===1&&par.matches('.card,.btns,.pnl,.lcard,#app')&&!bt[0].classList.contains('sm-keep'))bt[0].classList.add('bone')}})}
 function render(){
   const a=$('app');
   if(S.terms){a.innerHTML=termsView();return}
