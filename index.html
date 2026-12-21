@@ -1108,7 +1108,7 @@ function plannerView2(){
       if(!p.b.isBreak&&p.b.deadline&&p.b.deadline>=lo&&p.b.deadline<=hi){const k=p.b.deadline;fl[k]=fl[k]==='r'||cls==='r'?'r':cls}});
     /* flags removed: details live inside the blocks */
     false&&Object.keys(fl).forEach(k=>{h+=`<div class="plf ${fl[k]}" style="top:${y(+k)-6}px"><i>\u2691</i><small>${fmt(+k).replace(':00','').replace(' ','')}</small></div>`});
-    h+='</div></div><div class="plkey"><span class="k" style="background:#3a3f4a"></span>done <span class="k g"></span>fits <span class="k a"></span>pushed <span class="k r"></span>late <span class="k n"></span>+ not booked yet<br>Deadline = the guest pick-up, or the 22-hour mark if that comes first. Special requests: 2 hours before pick-up.</div>';
+    h+='</div></div><div class="plkey"><span class="k" style="background:#3a3f4a"></span>done <span class="k g"></span>fits <span class="k a"></span>pushed <span class="k r"></span>late <span class="k n"></span>+ not booked yet<br>Deadline = the latest time the car must be finished, which is the host's guest pick-up. Special requests: 2 hours before pick-up. The 22-hour target is separate.</div>';
     grid=h}
   // editor
   let ed='';
