@@ -434,6 +434,11 @@ html,body{background:#ececef}
 .pill{font-weight:700}
 .kv b{color:#0b0b0c}
 h2{border-bottom:2px solid #0b0b0c!important}
+
+.sws{display:flex!important;gap:4px;padding:4px!important}.sws .sw2{flex:1 1 0!important;text-align:center;margin:0!important}
+.fchips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;margin:6px 0;-webkit-overflow-scrolling:touch}
+.fchip{flex:none;border:1.5px solid #0b0b0c;background:#fff;color:#0b0b0c;border-radius:999px;padding:7px 14px;font-weight:600;font-size:14px}
+.fchip.on{background:#d3252b;border-color:#d3252b;color:#fff}
 </style></head><body><div class="wrap" id="app"><p class="sub">Loading…</p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -2078,9 +2083,9 @@ function ledgerHtml(host,adm){
   const cnt=k=>all.filter(r=>ledState(r).st===k).length,overN=all.filter(r=>ledState(r).st!=='paid'&&addDays(r.date,DUE_DAYS())<todayS()).length;
   const owed=all.filter(r=>ledState(r).st!=='paid').reduce((a,r)=>a+r.amt,0);
   if(f!=='all')rows=rows.filter(r=>f==='overdue'?(ledState(r).st!=='paid'&&addDays(r.date,DUE_DAYS())<todayS()):ledState(r).st===f);
-  const chip=(k,t)=>`<button class="sw2${f===k?' on':''}" style="flex:none" onclick="S.ledF='${k}';render()">${t}</button>`;
+  const chip=(k,t)=>`<button class="fchip${f===k?' on':''}" onclick="S.ledF='${k}';render()">${t}</button>`;
   return `<div class="card"><div class="kv"><span>Not billed yet</span><b>${cnt('unbilled')}</b></div><div class="kv"><span>Billed, not paid</span><b>${cnt('unpaid')}</b></div><div class="kv"><span>Past due</span><b style="${overN?'color:#d3252b':''}">${overN}</b></div><div class="kv"><span>Still owed (all not paid)</span><b>${money(owed)}</b></div><div class="kv"><span>Paid</span><b>${cnt('paid')}</b></div></div>
-  ${host?'':`<div class="sws" style="margin:8px 0;flex-wrap:wrap">${chip('all','All')}${chip('unbilled','Not billed')}${chip('unpaid','Not paid')}${chip('overdue','Past due')}${chip('paid','Paid')}</div>`}
+  ${host?'':`<div class="fchips">${chip('all','All')}${chip('unbilled','Not billed')}${chip('unpaid','Not paid')}${chip('overdue','Past due')}${chip('paid','Paid')}</div>`}
   ${rows.map(r=>ledRow(r,adm)).join('')||'<div class="card sub">Nothing here.</div>'}<div class="sub">Due date is ${DUE_DAYS()} days after the job is done.</div>`}
 function jobsView(){setTimeout(()=>loadPdf().catch(()=>{}),200);if(!S.inv)loadBills(true);
   return head()+tabsA()+banner()+`<h1>Jobs</h1>`+ledgerHtml(null,true)}
