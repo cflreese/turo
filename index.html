@@ -347,6 +347,13 @@ input[type=checkbox],input[type=radio]{accent-color:#1f8a4c}
 .prog .ptl svg{width:18px;height:18px}
 .prog .ps.d{color:#0b0b0c}.prog .ps.d .ptl{background:#dff3e8;color:#1f8a4c}
 .prog .ps.c{color:#0b0b0c;font-weight:600}.prog .ps.c .ptl{background:#dff3e8;color:#1f8a4c;outline:2px solid #1f8a4c}
+
+/* HOST: expiry notice + tabs */
+.expn{background:#fff;border:1px solid #cfcfd4;border-radius:12px;margin:10px 0;padding:0 12px;font-size:14px}
+.expb{all:unset;box-sizing:border-box;display:flex;width:100%;align-items:center;justify-content:space-between;padding:11px 0;cursor:pointer;color:#0b0b0c;font-size:14px}
+.exd{width:8px;height:8px;border-radius:50%;background:#a16a00;display:inline-block;margin-right:8px}.exd.bad{background:#d3252b}
+.expv{border:1px solid #cfcfd4;border-radius:8px;padding:3px 9px;font-size:13px}
+.expl{border-top:1px solid #e6e6ea;padding:8px 0 10px;font-size:13px}
 </style></head><body><div class="wrap" id="app"><p class="sub">Loading…</p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -684,6 +691,10 @@ function carForm(c){c=c||{size:'Sedan',eyes:'off'};
   <div class="row" style="margin-top:14px"><button class="btn grow" onclick="saveCar()">Save car</button><button class="btn ghost" onclick="S.edit=null;S.cstash=null;S.ctFor=null;render()">Cancel</button></div></div>`}
 S.covers={};S.partners=[];S.pHosts=[];S.hs=null;
 const daysTo=d=>d?Math.round((new Date(d+'T00:00:00')-new Date(todayS()+'T00:00:00'))/864e5):null;
+function expItems(){const o=[];S.cars.filter(c=>c.host_id===S.user.id).forEach(c=>[['registration',c.reg_exp],['insurance',c.ins_exp]].forEach(x=>{const n=daysTo(x[1]);if(n!=null&&n<=30)o.push({c:c.name,w:x[0],n})}));return o.sort((a,b)=>a.n-b.n)}
+function expSummary(){const it=expItems();if(!it.length)return '';const bad=it.some(x=>x.n<0),open=S.expOpen;
+  const list=open?`<div class="expl">${it.map(x=>`<div class="kv"><span>${esc(x.c)}: ${x.w}</span><span>${x.n<0?'expired '+(-x.n)+' day'+(x.n===-1?'':'s')+' ago':x.n===0?'expires today':x.n+' day'+(x.n===1?'':'s')}</span></div>`).join('')}<div class="sub" style="margin-top:6px">Update it in My cars so Chance knows the car is legal to drive.</div></div>`:'';
+  return `<div class="expn"><button class="expb" onclick="S.expOpen=!S.expOpen;render()"><span><i class="exd${bad?' bad':''}"></i>${it.length} item${it.length===1?'':'s'} need${it.length===1?'s':''} attention</span><span class="expv">${open?'Hide':'View'}</span></button>${list}</div>`}
 function expNotes(c){return [['Registration',c.reg_exp],['Insurance',c.ins_exp]].map(x=>{const n=daysTo(x[1]);return n==null||n>30?'':`<div class="note" style="margin:6px 0"><b style="color:${n<0?'var(--red)':'inherit'}">${x[0]} ${n<0?'expired '+(-n)+' day'+(n===-1?'':'s')+' ago':n===0?'expires today':'expires in '+n+' day'+(n===1?'':'s')}</b> (${esc(x[1])}). ${S.profile.role==='admin'?'Remind the host.':'Update it so Chance knows the car is legal to drive.'}</div>`}).join('')}
 async function loadCovers(){const ps=S.cars.filter(c=>c.cover_path).map(c=>c.cover_path);if(!ps.length)return;const u=await sb.storage.from('damage-photos').createSignedUrls(ps,3600);(u.data||[]).forEach(x=>S.covers[x.path]=x.signedUrl)}
 const coverImg=(c,sz)=>c.cover_path&&S.covers[c.cover_path]?`<img src="${S.covers[c.cover_path]}" alt="" style="width:${sz}px;height:${sz}px;border-radius:10px;object-fit:cover;flex:none">`:'';
@@ -713,6 +724,7 @@ function recBox(c){const open=S.rec===c.id,a=S.recs[c.id];
 const CH_PHONE='940-358-2252',CH_EMAIL='cflreese@gmail.com';
 const chanceCard=()=>`<div class="ctop"><div class="av">C</div><h1>Chance Reese</h1><div class="sub">Reese Consulting LLC</div></div><div class="cact c3"><a class="ca" href="sms:9403582252"><i>${IC.text}</i>Text</a><a class="ca" href="tel:9403582252"><i>${IC.call}</i>Call</a><a class="ca" href="mailto:${CH_EMAIL}?subject=Reese%20Consulting%20LLC"><i>${IC.mail}</i>Email</a></div><div class="card" style="margin-top:12px"><div class="kv"><span>Phone</span><b>${CH_PHONE}</b></div><div class="kv"><span>Email</span><b>${CH_EMAIL}</b></div><div class="kv"><span>Hours</span><b>Sun\u2013Fri, 8 AM\u20136 PM</b></div></div>`;
 const bpTog=h=>{const on=S.bsub==='pr'?'pr':'inv',b=(k,t)=>`<button class="sw2${on===k?' on':''}" onclick="S.bsub='${k}';render();window.scrollTo(0,0)">${t}</button>`,t=`<div class="sws">${b('inv',S.profile&&S.profile.role==='admin'?'Billing':'Invoices')}${b('pr','Pricing')}</div>`,i=h.indexOf('<h1>');return i<0?h+t:h.slice(0,i)+t+h.slice(h.indexOf('</h1>',i)+5)};
+const htTog=h=>{const on=S.view==='requests'?'rq':'tu',b=(k,v,t)=>`<button class="sw2${on===k?' on':''}" onclick="nav('${v}');window.scrollTo(0,0)">${t}</button>`,t=`<div class="sws">${b('tu','bookings','Turns')}${b('rq','requests','Requests')}</div>`,i=h.indexOf('<h1>');return i<0?t+h:h.slice(0,i)+t+h.slice(h.indexOf('</h1>',i)+5)};
 const psTog=h=>{const on=S.psub==='sch'?'sch':'plan',b=(k,t)=>`<button class="sw2${on===k?' on':''}" onclick="S.psub='${k}';render();window.scrollTo(0,0)">${t}</button>`,t=`<div class="sws">${b('plan','Planner')}${b('sch','Schedule')}</div>`,i=h.indexOf('<h1>');return i<0?h+t:h.slice(0,i)+t+h.slice(h.indexOf('</h1>',i)+5)};
 const mSeen=()=>{try{return JSON.parse(localStorage.getItem('mseen_'+(S.user||{}).id)||'{}')}catch(e){return {}}};
 const msgUnread=()=>{if(!S.user||!S.profile)return 0;const adm=S.profile.role==='admin',sn=mSeen();return (S.msgs||[]).filter(x=>x.from_admin!==adm&&x.id>(sn[x.host_id]||0)).length};
@@ -1890,7 +1902,7 @@ function authView(){
   <button class="btn full" onclick="${up?'signUp()':'signIn()'}">${up?'Create account':'Sign in'}</button>
   <p class="sub" style="text-align:center;margin-top:14px">${up?'Already have an account? <button class="link" onclick="S.mode=\'in\';S.err=S.msg=null;render()">Sign in</button>':'New here? <button class="link" onclick="S.mode=\'up\';S.err=S.msg=null;render()">Create an account</button> · <button class="link" onclick="forgot()">Forgot password</button>'}</p>`}
 function acctView(){
-  return `<h1>Account</h1><button class="btn ghost sm" onclick="signOut()" style="margin:4px 0">Sign out</button><p class="sub"><button class="link" onclick="S.terms=true;render()">Terms and privacy</button></p>`+`<h2>Your details</h2><div class="card"><div class="kv"><span>Email</span><span>${esc(S.profile.email)}</span></div><label>Name or company</label><input id="nm" value="${esc(S.profile.name)}" placeholder="e.g. Marcus Webb"><label>Phone</label><input id="ph" value="${esc(S.profile.phone)}" placeholder="e.g. 214-555-0142"><button class="btn full" onclick="saveAccount()">Save</button></div>
+  return `<h1>Account</h1><button class="btn ghost sm" onclick="signOut()" style="margin:4px 8px 4px 0">Sign out</button>${S.profile&&S.profile.role!=='admin'?`<button class="btn ghost sm" onclick="nav('records')" style="margin:4px 0">Records</button>`:''}<p class="sub"><button class="link" onclick="S.terms=true;render()">Terms and privacy</button></p>`+`<h2>Your details</h2><div class="card"><div class="kv"><span>Email</span><span>${esc(S.profile.email)}</span></div><label>Name or company</label><input id="nm" value="${esc(S.profile.name)}" placeholder="e.g. Marcus Webb"><label>Phone</label><input id="ph" value="${esc(S.profile.phone)}" placeholder="e.g. 214-555-0142"><button class="btn full" onclick="saveAccount()">Save</button></div>
   <h2>Change email</h2><div class="card"><label>New email</label><input id="ne" type="email" placeholder="new@example.com"><div class="sub" style="margin-top:6px">We send a confirmation link to the new address. It changes once you tap it.</div><button class="btn ghost full" onclick="changeEmail()">Send confirmation</button></div>
   <h2>Change password</h2><div class="card"><label>New password</label><input id="np" type="password" placeholder="At least 8 characters"><button class="btn ghost full" onclick="changePw()">Change password</button></div>
   ${S.profile.role==='admin'?'':`<h2>Partners (view only)</h2><div class="card">${isRO()?'':`<div class="sub" style="color:var(--ink)">Add someone, like a spouse or business partner, who can see your cars, turns, photos and invoices but change nothing. They sign up with that email, then enter the code below under Account.</div>${(S.partners||[]).filter(x=>x.host_id===S.user.id).map(x=>`<div class="kv"><span>${esc(x.email)}<div class="sub">${x.partner_id?'Joined':'Code to give them: <b>'+esc(x.code)+'</b>'}</div></span><button class="btn ghost sm" onclick="rmPartner(${x.id})">Remove</button></div>`).join('')}<div class="row" style="margin-top:8px"><input id="pt_em" type="email" placeholder="e.g. partner@example.com"><button class="btn sm" onclick="addPartner()">Add</button></div>`}
@@ -2081,9 +2093,9 @@ function queueLate(late){
 }
 setInterval(()=>{loadAlerts();if(S.user&&S.profile&&!document.querySelector('textarea:focus')){const b=msgUnread(),n0=(S.msgs||[]).length;loadMsgs(true).then(()=>{if(S.view==='messages'?(S.msgs||[]).length!==n0:msgUnread()!==b)render()})}if(S.user&&S.profile&&S.profile.role!=='admin'&&S.view==='bookings')loadOffers()},20000);
 const TABC={planner:'#e0373b',cars:'#e0373b',bookings:'#e0373b',book:'#e0373b',today:'#e0373b',turn:'#e0a63a',history:'#e0373b',requests:'#a58bff',messages:'#a58bff',bills:'#2fa866',pricing:'#2fa866',hosts:'#35c9b8',settings:'#8b8f9a',records:'#8b8f9a',acct:'#8b8f9a'};
-function tabs(list){return `<div class="tabs">${list.map(t=>`<button class="btn ${S.view===t[0]?'':'ghost'} sm" style="border-bottom:3px solid ${TABC[t[0]]||'#8b8f9a'}" onclick="nav('${t[0]}')">${t[1]}</button>`).join('')}</div>`}
+function tabs(list,al){return `<div class="tabs">${list.map(t=>`<button class="btn ${(S.view===t[0]||(al&&al[S.view]===t[0]))?'':'ghost'} sm" style="border-bottom:3px solid ${TABC[t[0]]||'#8b8f9a'}" onclick="nav('${t[0]}')">${t[1]}</button>`).join('')}</div>`}
 const PENDTXT='Chance needs to approve your account before you can book. He was alerted when you signed up. You can add your cars in the meantime.';
-const tabsH=()=>isRO()?tabs([['cars','Cars'],['bookings','Turns'],['bills','Billing & Pricing'],['records','Records']]):tabs([['cars','My cars'],['bookings','My turns'],['book','Book a turn'],['requests','Requests'],['bills','Billing & Pricing'],['records','Records']]);
+const tabsH=()=>isRO()?tabs([['cars','Cars'],['bookings','Turns'],['bills','Billing & Pricing'],['records','Records']]):tabs([['bookings','My turns'],['book','Book a turn'],['cars','My cars'],['bills','Billing & Pricing']],{requests:'bookings'});
 const tabsA=()=>tabs([['today','Today'],['planner','Planner & Schedule'],...(S.active?[['turn','Turn ●']]:[]),['history','History'],['requests','Requests'],['bills','Billing & Pricing'],['hosts','Hosts'+((S.hosts||[]).filter(h=>!h.approved&&!h.partner_only&&!h.closed_at).length?' ●':'')],['records','Records']]);
 function prChart(){
   const P=S.set,h=+P.price_hour||50,mn=+P.price_run_min||20,step=h/10;
@@ -2136,16 +2148,16 @@ function hostView(){
   let b='';
   if(S.view==='alerts')return alertsView();
   if(S.view==='bills')return bpTog(S.bsub==='pr'?pricingView():billsView());
-  if(S.view==='requests')return requestsView();
+  if(S.view==='requests')return head()+tabsH()+banner()+htTog(requestsView());
   if(S.view==='messages')return messagesView();
   if(S.view==='acct')b=acctView();
   else if(S.view==='records')b=recordsView();
   else if(S.view==='book')b=bookView();
-  else if(S.view==='bookings')b=myBookingsView();
+  else if(S.view==='bookings')b=isRO()?myBookingsView():htTog(myBookingsView());
   else if(S.edit)b=carForm(S.edit==='new'?null:S.cars.find(c=>c.id===S.edit));
   else if(S.carSel&&S.cars.find(c=>c.id===S.carSel))b=`<button class="bk" onclick="S.carSel=null;render();window.scrollTo(0,0)">\u2039 Your cars</button>${carCard(S.cars.find(c=>c.id===S.carSel))}`;
   else b=`<h1>Your cars</h1>${S.cars.map(c=>drow(`S.carSel='${c.id}';render();window.scrollTo(0,0)`,esc(c.name),esc(c.plate||'No plate yet')+' \u00b7 '+esc(c.size),'',null,coverImg(c,44))).join('')||'<div class="card sub">No cars yet. Add the first one, then book a turn.</div>'}${isRO()?'':`<button class="btn full" onclick="S.edit='new';S.err=S.msg=null;render()">+ Add a car</button>`}`;
-  const hn=(hostPending()?`<div class="card warn"><b>Waiting for Chance to approve your account</b><div class="sub" style="color:var(--ink)">${PENDTXT}</div></div>`:'')+(isRO()?`<div class="note"><b>View-only access</b> to ${S.pHosts.map(h=>esc(h.name||h.email)).join(', ')||'an account'}. You can look at everything but not change anything.</div>`:'')+S.cars.filter(c=>c.host_id===S.user.id).map(c=>{const n=expNotes(c);return n?`<div class="sub" style="margin-top:6px"><b>${esc(c.name)}</b></div>`+n:''}).join('');
+  const hn=(hostPending()?`<div class="card warn"><b>Waiting for Chance to approve your account</b><div class="sub" style="color:var(--ink)">${PENDTXT}</div></div>`:'')+(isRO()?`<div class="note"><b>View-only access</b> to ${S.pHosts.map(h=>esc(h.name||h.email)).join(', ')||'an account'}. You can look at everything but not change anything.</div>`:'')+expSummary();
   return head()+tabsH()+banner()+hn+`<p class="sub" style="margin-top:10px">Signed in as ${esc(S.profile.name||S.profile.email)}</p>`+b}
 function adminView(){
   const byHost={};S.cars.forEach(c=>(byHost[c.host_id]=byHost[c.host_id]||[]).push(c));
