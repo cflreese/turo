@@ -2043,7 +2043,7 @@ function invCard(i,adm){
   <div style="margin-top:8px">${invLines(i)}<div class="kv"><b>Total</b><b>${money(i.total)}</b></div></div>
   ${adm&&i.status==='sent'?`<div class="two" style="margin-top:8px"><input id="crl_${i.id}" placeholder="Credit reason"><input id="cra_${i.id}" inputmode="decimal" placeholder="$ amount"></div><div class="btns" style="margin-top:8px"><button class="btn sm" onclick="rpc('invoice_paid',{p_id:${i.id}},'Marked paid. The host was told.')">Mark paid</button><button class="btn ghost sm" onclick="addCr(${i.id})">Add credit</button><button class="btn ghost sm" onclick="invPdf(${i.id},1)">Email invoice (PDF)</button><button class="btn ghost sm" onclick="invPdf(${i.id},0)">Download PDF</button>${od?`<a class="btn ghost sm" href="${invMail(i,1)}" style="text-decoration:none">Email reminder</a>`:''}<button class="btn ghost sm" onclick="if(confirm('Cancel this invoice and release its turns for re-billing?'))rpc('invoice_void',{p_id:${i.id}},'Cancelled. Its turns are unbilled again.')">Cancel invoice</button></div>`:''}
   ${!adm?`<div class="btns" style="margin-top:8px"><button class="btn ghost sm" onclick="invPdf(${i.id},0)">Download PDF</button></div>`:''}${adm&&i.status!=='sent'&&i.status!=='void'?`<div class="btns" style="margin-top:8px"><button class="btn ghost sm" onclick="invPdf(${i.id},0)">Download PDF</button></div>`:''}
-  ${adm&&i.status==='paid'?`<div class="btns" style="margin-top:8px"><button class="btn ghost sm" onclick="if(confirm('Mark the payment as returned and add the $30 fee?'))rpc('invoice_returned',{p_id:${i.id}},'Marked returned. $30 fee added.')">Payment returned</button></div>`:''}</div>`}
+  ${i.status==='paid'?`<div class="btns" style="margin-top:8px">${adm?`<select id="pm_${i.id}" style="width:auto" onchange="setMethod(${i.id},this.value)"><option value="">Paid with...</option>${['Cash App','Venmo','PayPal','Zelle','Cash','Check','Other'].map(m=>`<option ${i.paid_method===m?'selected':''}>${m}</option>`).join('')}</select><button class="btn sm" onclick="recPdf(${i.id},1)">Email receipt</button>`:''}<button class="btn ghost sm" onclick="recPdf(${i.id},0)">Download receipt</button></div>`:''}${adm&&i.status==='paid'?`<div class="btns" style="margin-top:8px"><button class="btn ghost sm" onclick="if(confirm('Mark the payment as returned and add the $30 fee?'))rpc('invoice_returned',{p_id:${i.id}},'Marked returned. $30 fee added.')">Payment returned</button></div>`:''}</div>`}
 function billsView(){setTimeout(()=>loadPdf().catch(()=>{}),200);
   const adm=S.profile.role==='admin',inv=S.inv||[],unb=S.unb||[],by={};
   unbAll().forEach(t=>(by[t.host_id]=by[t.host_id]||{p:t.p,t:[]}).t.push(t));
@@ -2374,28 +2374,60 @@ async function pdfDeliver(name,blob,subject,text,mime){
   const f=new File([blob],name,{type:mime||'application/pdf'});
   try{if(subject&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:subject,text:text||''});return 'shared'}}catch(e){if(e&&e.name==='AbortError')return 'cancelled'}
   saveBlob(name,blob);return 'saved'}
-function invDoc(i){
+function invDoc(i,rec){
   const D=new window.jspdf.jsPDF({unit:'pt',format:'letter',compress:true}),W=612,H=792,M=44,ink=()=>D.setTextColor(11,11,12),pr=i.profiles||{};
   D.setFillColor(11,11,12);D.rect(0,0,W,70,'F');D.setFillColor(211,37,43);D.rect(0,70,W,3,'F');
   D.setTextColor(255,255,255);D.setFont('helvetica','bold');D.setFontSize(18);D.text('Reese Consulting LLC',M,34);
   D.setFont('helvetica','normal');D.setFontSize(10);D.text('Turo turnaround service  |  Texas',M,52);
-  D.setFont('helvetica','bold');D.setFontSize(22);D.text('INVOICE',W-M,36,{align:'right'});D.setFont('helvetica','normal');D.setFontSize(10);D.text('940-358-2252  |  cflreese@gmail.com',W-M,54,{align:'right'});
+  D.setFont('helvetica','bold');D.setFontSize(22);D.text(rec?'RECEIPT':'INVOICE',W-M,36,{align:'right'});D.setFont('helvetica','normal');D.setFontSize(10);D.text('940-358-2252  |  cflreese@gmail.com',W-M,54,{align:'right'});
   const issued=new Date(i.sent_at),due=new Date(issued.getTime()+14*864e5),paid=i.status==='paid',void_=i.status==='void';
-  let y=108;ink();D.setFont('helvetica','bold');D.setFontSize(9);D.setTextColor(90,90,95);D.text('BILL TO',M,y);D.text('INVOICE DETAILS',W-M-190,y);
+  let y=108;ink();D.setFont('helvetica','bold');D.setFontSize(9);D.setTextColor(90,90,95);D.text('BILL TO',M,y);D.text(rec?'RECEIPT DETAILS':'INVOICE DETAILS',W-M-190,y);
   ink();D.setFontSize(12);D.text(pc(pr.name||''),M,y+17);D.setFont('helvetica','normal');D.setFontSize(10.5);let by=y+32;if(pr.email){D.text(pc(pr.email),M,by);by+=14}if(pr.phone){D.text(pc(pr.phone),M,by);by+=14}
   const kv=(k,v,yy,b)=>{D.setFont('helvetica','normal');D.setFontSize(10.5);ink();D.text(k,W-M-190,yy);D.setFont('helvetica',b?'bold':'normal');D.text(pc(v),W-M,yy,{align:'right'})};
-  kv('Invoice number','#'+i.id,y+17,1);kv('Issued',dlab(dstr(issued)),y+32);kv('Payment due',paid||void_?'':dlab(dstr(due)),y+46);kv('Status',paid?'PAID '+dlab(dstr(new Date(i.paid_at))):void_?'CANCELLED':'UNPAID',y+60,1);
-  const start=Math.max(by,y+60)+22;
+  if(rec){kv('Receipt number','R-'+i.id,y+17,1);kv('For invoice','#'+i.id,y+32);kv('Invoice issued',dlab(dstr(issued)),y+46);kv('Paid on',dlab(dstr(new Date(i.paid_at))),y+60,1);if(i.paid_method)kv('Paid with',i.paid_method,y+74)}
+  else{kv('Invoice number','#'+i.id,y+17,1);kv('Issued',dlab(dstr(issued)),y+32);kv('Payment due',paid||void_?'':dlab(dstr(due)),y+46);kv('Status',paid?'PAID '+dlab(dstr(new Date(i.paid_at))):void_?'CANCELLED':'UNPAID',y+60,1)}
+  const start=Math.max(by,y+(rec&&i.paid_method?74:60))+22;
   const sub=i.lines.filter(l=>l.amount>=0).reduce((a,l)=>a+l.amount,0),cr=i.lines.filter(l=>l.amount<0).reduce((a,l)=>a+l.amount,0);
-  const foot=[];if(cr<0){foot.push(['Subtotal',money(sub)]);foot.push(['Credits',(cr<0?'-':'')+money(Math.abs(cr))])}foot.push([paid?'Total paid':'Total due',money(i.total)]);
+  const foot=[];if(cr<0){foot.push(['Subtotal',money(sub)]);foot.push(['Credits',(cr<0?'-':'')+money(Math.abs(cr))])}foot.push([paid||rec?'Total paid':'Total due',money(i.total)]);
   D.autoTable({startY:start,head:[['Description','Amount']],body:i.lines.map(l=>[pc(l.label),(l.amount<0?'-':'')+money(Math.abs(l.amount))]),foot,theme:'plain',styles:{fontSize:10.5,cellPadding:{top:6,bottom:6,left:6,right:6},textColor:[11,11,12],lineColor:[180,180,185],lineWidth:{bottom:.6}},headStyles:{fillColor:[11,11,12],textColor:[255,255,255],fontStyle:'bold',lineWidth:0},footStyles:{fontStyle:'bold',fontSize:11.5,fillColor:[238,238,240],lineWidth:0},columnStyles:{1:{halign:'right',cellWidth:96}},didParseCell:h=>{if(h.column.index===1)h.cell.styles.halign='right'},margin:{left:M,right:M}});
   let z=D.lastAutoTable.finalY+26;const need=h=>{if(z+h>H-60){D.addPage();z=60}};
-  if(!paid&&!void_){need(80);D.setFillColor(238,238,240);const pay=S.set.pay_info?D.splitTextToSize(pc(S.set.pay_info),W-2*M-24):['Reply to this email or call 940-358-2252 to arrange payment.'];const bh=34+pay.length*13;D.rect(M,z-14,W-2*M,bh,'F');D.setFillColor(211,37,43);D.rect(M,z-14,4,bh,'F');D.setFont('helvetica','bold');D.setFontSize(11);ink();D.text('How to pay',M+14,z+2);D.setFont('helvetica','normal');D.setFontSize(10.5);D.text(pay,M+14,z+18);z+=bh+8}
+  if(rec){need(60);D.setFillColor(238,238,240);D.rect(M,z-14,W-2*M,46,'F');D.setFillColor(31,138,76);D.rect(M,z-14,4,46,'F');D.setFont('helvetica','bold');D.setFontSize(11);ink();D.text('Paid in full. Thank you.',M+14,z+2);D.setFont('helvetica','normal');D.setFontSize(10.5);D.text('Nothing more is owed on invoice #'+i.id+'.',M+14,z+18);z+=60;
+    D.setFont('helvetica','normal');D.setFontSize(10);D.setTextColor(40,40,44);[`Keep this receipt for your records. The service report and photos for each job are saved to your account.`,`Questions? Call or text 940-358-2252.`].forEach(t=>{const L=D.splitTextToSize(pc(t),W-2*M);D.text(L,M,z);z+=L.length*13+3})}
+  else{if(!paid&&!void_){need(80);D.setFillColor(238,238,240);const pay=S.set.pay_info?D.splitTextToSize(pc(S.set.pay_info),W-2*M-24):['Reply to this email or call 940-358-2252 to arrange payment.'];const bh=34+pay.length*13;D.rect(M,z-14,W-2*M,bh,'F');D.setFillColor(211,37,43);D.rect(M,z-14,4,bh,'F');D.setFont('helvetica','bold');D.setFontSize(11);ink();D.text('How to pay',M+14,z+2);D.setFont('helvetica','normal');D.setFontSize(10.5);D.text(pay,M+14,z+18);z+=bh+8}
   need(70);D.setFont('helvetica','normal');D.setFontSize(10);D.setTextColor(40,40,44);
-  [`Please pay within 14 days of the invoice date. Accounts with an invoice unpaid after 14 days are paused until it is settled.`,`A $30 fee applies to a payment that is returned.`,`The full report with photos for each job is sent with this invoice and is saved to your account.`,`Questions about a charge? Please tell me within 10 days.`].forEach(t=>{const L=D.splitTextToSize(pc(t),W-2*M);need(L.length*13);D.text(L,M,z);z+=L.length*13+3});
-  const n=D.getNumberOfPages();for(let k=1;k<=n;k++){D.setPage(k);D.setFont('helvetica','normal');D.setFontSize(9);D.setTextColor(60,60,64);D.text('Reese Consulting LLC  |  Invoice #'+i.id+'  |  940-358-2252',M,H-24);D.text('Page '+k+' of '+n,W-M,H-24,{align:'right'})}
+  [`Please pay within 14 days of the invoice date. Accounts with an invoice unpaid after 14 days are paused until it is settled.`,`A $30 fee applies to a payment that is returned.`,`The full report with photos for each job is sent with this invoice and is saved to your account.`,`Questions about a charge? Please tell me within 10 days.`].forEach(t=>{const L=D.splitTextToSize(pc(t),W-2*M);need(L.length*13);D.text(L,M,z);z+=L.length*13+3})}
+  const n=D.getNumberOfPages();for(let k=1;k<=n;k++){D.setPage(k);D.setFont('helvetica','normal');D.setFontSize(9);D.setTextColor(60,60,64);D.text('Reese Consulting LLC  |  '+(rec?'Receipt R-':'Invoice #')+i.id+'  |  940-358-2252',M,H-24);D.text('Page '+k+' of '+n,W-M,H-24,{align:'right'})}
   return D}
 const invFile=i=>'Reese-Invoice-'+i.id+'.pdf';
+const recFile=i=>'Reese-Receipt-'+i.id+'.pdf';
+const RC_SUB="Receipt for invoice #{invoice_number}: paid in full | Reese Consulting LLC";
+const RC_BODY=`Hi {first_name},
+
+Thank you, your payment of {total} for invoice #{invoice_number} was received on {paid_date}{method}. Your receipt is attached to this email as a PDF.
+
+What this payment covered:
+{charges}
+
+Nothing more is owed on this invoice. Please keep the receipt for your records. The service report for each job stays saved in your account in the app, and you can download it any time.
+
+If anything on the receipt looks wrong, call or text me and I will fix it right away.
+
+Thank you for your business.
+
+Chance Reese
+Reese Consulting LLC
+940-358-2252`;
+const RC_VARS=['first_name','name','invoice_number','total','paid_date','method','charges'];
+function recVars(i){const pr=i.profiles||{};return {first_name:(pr.name||'there').split(' ')[0],name:pr.name||'there',invoice_number:String(i.id),total:money(i.total),paid_date:dlab(dstr(new Date(i.paid_at||Date.now()))),method:i.paid_method?' by '+i.paid_method:'',charges:i.lines.map(l=>'  '+l.label+': '+(l.amount<0?'-':'')+money(Math.abs(l.amount))).join('\n')}}
+async function recPdf(id,send){
+  const i=(S.inv||[]).find(x=>x.id===id);if(!i||i.status!=='paid')return;
+  try{await loadPdf()}catch(e){return say('The PDF tool did not load. Check your signal and try again.',1)}
+  const b=invDoc(i,1).output('blob');
+  if(!send)return saveBlob(recFile(i),b),say('Receipt PDF downloaded.');
+  const pr=i.profiles||{},sub=fillTpl(S.set.receipt_subject||RC_SUB,recVars(i)),body=fillTpl(S.set.receipt_body||RC_BODY,recVars(i)),f=new File([b],recFile(i),{type:'application/pdf'});
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:sub,text:body});return}}catch(e){if(e&&e.name==='AbortError')return}
+  saveBlob(recFile(i),b);say('Receipt PDF saved. Opening your email. Attach it from your Files.');setTimeout(()=>{location.href=mailto(pr.email,sub,body)},700)}
+async function setMethod(id,m){const r=await sb.rpc('invoice_method',{p_id:id,p_method:m});if(r.error)return say(r.error.message,1);const i=(S.inv||[]).find(x=>x.id===id);if(i)i.paid_method=m||null}
 async function invPdf(id,send){
   const i=(S.inv||[]).find(x=>x.id===id);if(!i)return;
   try{await loadPdf()}catch(e){return say('The PDF tool did not load. Check your signal and try again.',1)}
@@ -2681,14 +2713,17 @@ async function cancelPrices(){const r=await sb.rpc('cancel_price_change');if(r.e
 
 function emailEdit(){const P=S.set,open=!!S.open.em;
   const prev=S.emPrev?(()=>{const smp={id:1042,sent_at:new Date().toISOString(),total:57.5,profiles:{name:'Demo Alex'},lines:[{label:'2020 Toyota Camry turn, '+dlab(todayS()).replace(/^\w+ /,''),amount:20},{label:'Smoke smell or other odor (30 min ozone reset), 2020 Toyota Camry',amount:15},{label:'Gas, at cost with receipt',amount:22.5}]};return `<div class="card" style="background:#f6f6f8"><div class="sub">Preview with sample data. Subject:</div><b>${esc(fillTpl($('e_sub')?$('e_sub').value:(P.email_subject||EM_SUB),emVars(smp,'2020 Toyota Camry',{day:todayS(),notes:'Rear seat stain came out.'})))}</b><div style="white-space:pre-wrap;margin-top:8px">${esc(fillTpl($('e_body')?$('e_body').value:(P.email_body||EM_BODY),emVars(smp,'2020 Toyota Camry',{day:todayS(),notes:'Rear seat stain came out.'})))}</div></div>`})():'';
-  return drow("tog('em')",'Email to the host','The message that opens when you tap Finish, invoice and email','',null,'',open)+(open?`<div class="card pnl"><div class="sub" style="color:var(--ink)">This is the email that opens when you finish a job. The invoice and the report PDF for that job are attached for you. Fill-ins in curly brackets are replaced with that job\u2019s real details.</div>
+  return drow("tog('em')",'Email to the host','Invoice email and receipt email wording','',null,'',open)+(open?`<div class="card pnl"><div class="sub" style="color:var(--ink)">This is the email that opens when you finish a job. The invoice and the report PDF for that job are attached for you. Fill-ins in curly brackets are replaced with that job\u2019s real details.</div>
   <label>Subject</label><input id="e_sub" value="${esc(P.email_subject||EM_SUB)}">
   <label>Message</label><textarea id="e_body" rows="22">${esc(P.email_body||EM_BODY)}</textarea>
   <div class="sub" style="font-size:12px;margin-top:6px">Fill-ins you can use: ${EM_VARS.map(k=>'<b>{'+k+'}</b>').join(', ')}. The {charges} fill-in lists every line on the invoice. {notes} is your note from the job and disappears if you wrote none.</div>
+  <label>Receipt subject (sent when a host has paid)</label><input id="e_rsub" value="${esc(P.receipt_subject||RC_SUB)}">
+  <label>Receipt message</label><textarea id="e_rbody" rows="12">${esc(P.receipt_body||RC_BODY)}</textarea>
+  <div class="sub" style="font-size:12px;margin-top:6px">Receipt fill-ins: ${RC_VARS.map(k=>'<b>{'+k+'}</b>').join(', ')}.</div>
   <label>How hosts pay you (shown on invoices and in this email)</label><textarea id="e_pay" rows="3" placeholder="e.g. Zelle to 940-358-2252, or Venmo @yourname">${esc(P.pay_info||'')}</textarea>
-  <div class="btns" style="margin-top:10px"><button class="btn" onclick="saveEmailTpl()">Save</button><button class="btn ghost" onclick="S.emPrev=!S.emPrev;render()">${S.emPrev?'Hide preview':'Preview'}</button><button class="btn ghost" onclick="if(confirm('Put back the original wording?')){$('e_sub').value=EM_SUB;$('e_body').value=EM_BODY;say('Original wording is back. Tap Save to keep it.')}">Use the original wording</button></div>${prev}</div>`:'')}
-async function saveEmailTpl(){const sub=v('e_sub').trim(),body=v('e_body').trim();if(!sub||!body)return say('The subject and the message cannot be empty.',1);
-  const r=await sb.from('settings').update({email_subject:sub,email_body:body,pay_info:v('e_pay').trim()||null}).eq('id',1);if(r.error)return say(r.error.message,1);await loadAll();say('Saved. Your next email uses this wording.')}
+  <div class="btns" style="margin-top:10px"><button class="btn" onclick="saveEmailTpl()">Save</button><button class="btn ghost" onclick="S.emPrev=!S.emPrev;render()">${S.emPrev?'Hide preview':'Preview'}</button><button class="btn ghost" onclick="if(confirm('Put back the original wording?')){$('e_sub').value=EM_SUB;$('e_body').value=EM_BODY;$('e_rsub').value=RC_SUB;$('e_rbody').value=RC_BODY;say('Original wording is back. Tap Save to keep it.')}">Use the original wording</button></div>${prev}</div>`:'')}
+async function saveEmailTpl(){const sub=v('e_sub').trim(),body=v('e_body').trim(),rs=v('e_rsub').trim(),rb=v('e_rbody').trim();if(!sub||!body||!rs||!rb)return say('The subject and the message cannot be empty.',1);
+  const r=await sb.from('settings').update({email_subject:sub,email_body:body,receipt_subject:rs,receipt_body:rb,pay_info:v('e_pay').trim()}).eq('id',1);if(r.error)return say(r.error.message,1);await loadAll();say('Saved. Your next email uses this wording.')}
 function pricingView(){
   const P=S.set,h=+P.price_hour||50,mn=+P.price_run_min||20,step=h/10,kv=(a,b,c)=>`<div class="pkv"><span>${a}${c?`<div class="sub">${c}</div>`:''}</span><b>${b}</b></div>`;
   const chart=prChart();
