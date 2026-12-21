@@ -1302,9 +1302,10 @@ function invCard(i,adm){
   const d=ageDays(i.sent_at),od=i.status==='sent'&&d>=3;
   return `<div class="card"><div class="row"><div class="grow"><h3>Invoice #${i.id}${adm?' · '+esc((i.profiles||{}).name||(i.profiles||{}).email||''):''}</h3><div class="sub">Sent ${fmtT(i.sent_at)}, ${dlab(dstr(new Date(i.sent_at)))}${i.status==='paid'?' · paid '+dlab(dstr(new Date(i.paid_at))):''}</div></div><span class="pill ${od?'late':''}">${i.status==='paid'?'Paid':i.status==='void'?'Cancelled':od?'Overdue '+d+' days':'Unpaid'}</span></div>
   <div style="margin-top:8px">${invLines(i)}<div class="kv"><b>Total</b><b>${money(i.total)}</b></div></div>
-  ${adm&&i.status==='sent'?`<div class="two" style="margin-top:8px"><input id="crl_${i.id}" placeholder="Credit reason"><input id="cra_${i.id}" inputmode="decimal" placeholder="$ amount"></div><div class="btns" style="margin-top:8px"><button class="btn sm" onclick="rpc('invoice_paid',{p_id:${i.id}},'Marked paid. The host was told.')">Mark paid</button><button class="btn ghost sm" onclick="addCr(${i.id})">Add credit</button><a class="btn ghost sm" href="${invMail(i,0)}" style="text-decoration:none">Email invoice</a>${od?`<a class="btn ghost sm" href="${invMail(i,1)}" style="text-decoration:none">Email reminder</a>`:''}<button class="btn ghost sm" onclick="if(confirm('Cancel this invoice and release its turns for re-billing?'))rpc('invoice_void',{p_id:${i.id}},'Cancelled. Its turns are unbilled again.')">Cancel invoice</button></div>`:''}
+  ${adm&&i.status==='sent'?`<div class="two" style="margin-top:8px"><input id="crl_${i.id}" placeholder="Credit reason"><input id="cra_${i.id}" inputmode="decimal" placeholder="$ amount"></div><div class="btns" style="margin-top:8px"><button class="btn sm" onclick="rpc('invoice_paid',{p_id:${i.id}},'Marked paid. The host was told.')">Mark paid</button><button class="btn ghost sm" onclick="addCr(${i.id})">Add credit</button><button class="btn ghost sm" onclick="invPdf(${i.id},1)">Email invoice (PDF)</button><button class="btn ghost sm" onclick="invPdf(${i.id},0)">Download PDF</button>${od?`<a class="btn ghost sm" href="${invMail(i,1)}" style="text-decoration:none">Email reminder</a>`:''}<button class="btn ghost sm" onclick="if(confirm('Cancel this invoice and release its turns for re-billing?'))rpc('invoice_void',{p_id:${i.id}},'Cancelled. Its turns are unbilled again.')">Cancel invoice</button></div>`:''}
+  ${!adm?`<div class="btns" style="margin-top:8px"><button class="btn ghost sm" onclick="invPdf(${i.id},0)">Download PDF</button></div>`:''}${adm&&i.status!=='sent'&&i.status!=='void'?`<div class="btns" style="margin-top:8px"><button class="btn ghost sm" onclick="invPdf(${i.id},0)">Download PDF</button></div>`:''}
   ${adm&&i.status==='paid'?`<div class="btns" style="margin-top:8px"><button class="btn ghost sm" onclick="if(confirm('Mark the payment as returned and add the $30 fee?'))rpc('invoice_returned',{p_id:${i.id}},'Marked returned. $30 fee added.')">Payment returned</button></div>`:''}</div>`}
-function billsView(){
+function billsView(){setTimeout(()=>loadPdf().catch(()=>{}),200);
   const adm=S.profile.role==='admin',inv=S.inv||[],unb=S.unb||[],by={};
   unb.forEach(t=>(by[t.host_id]=by[t.host_id]||{p:t.profiles,t:[]}).t.push(t));
   const pay=S.set.pay_info?`<div class="card"><b>How to pay</b><div class="sub" style="color:var(--ink);white-space:pre-wrap">${esc(S.set.pay_info)}</div></div>`:'';
@@ -1560,6 +1561,49 @@ async function loadActivity(){
 const csvCell=x=>{x=x==null?'':typeof x==='object'?JSON.stringify(x):String(x);return /[",\n\r]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x};
 const toCsv=(rows,cols)=>cols.map(c=>csvCell(c[0])).join(',')+'\n'+rows.map(r=>cols.map(c=>csvCell(typeof c[1]==='function'?c[1](r):r[c[1]])).join(',')).join('\n');
 function saveBlob(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
+
+/* ---------- PDF layouts (all downloads) ---------- */
+let pdfP=null;
+const loadPdf=()=>window.jspdf&&window.jspdf.jsPDF&&(window.jspdf.jsPDF.API||{}).autoTable?Promise.resolve():(pdfP=pdfP||new Promise((res,rej)=>{const add=(u,cb)=>{const e=document.createElement('script');e.src=u;e.onload=cb;e.onerror=()=>{pdfP=null;rej(new Error('pdf tool'))};document.head.appendChild(e)};add('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js',()=>add('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js',res))}));
+const pc=v=>String(v==null?'':v).replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\u2212/g,'-').replace(/[^\x09\x0a\x20-\x7e\u00a0-\u00ff\u2013\u2014\u2022]/g,'');
+function pdfNew(title,sub,land){
+  const D=new window.jspdf.jsPDF({unit:'pt',format:'letter',orientation:land?'landscape':'portrait'}),W=D.internal.pageSize.getWidth();
+  D.setFont('helvetica','bold');D.setFontSize(17);D.setTextColor(20);D.text('Reese Consulting LLC',40,50);
+  D.setFont('helvetica','normal');D.setFontSize(9);D.setTextColor(110);D.text('Turo turnaround service  |  940-358-2252',40,64);
+  D.setFont('helvetica','bold');D.setFontSize(14);D.setTextColor(20);D.text(pc(title),W-40,50,{align:'right'});
+  D.setFont('helvetica','normal');D.setFontSize(9);D.setTextColor(110);if(sub)D.text(pc(sub),W-40,64,{align:'right'});
+  D.setDrawColor(200);D.line(40,74,W-40,74);D.__y=92;return D}
+function pdfHead(D,t){D.setFont('helvetica','bold');D.setFontSize(11);D.setTextColor(20);if(D.__y>D.internal.pageSize.getHeight()-90){D.addPage();D.__y=50}D.text(pc(t),40,D.__y);D.__y+=8}
+function pdfTable(D,cols,rows,opt){
+  const keep=cols.map((c,i)=>i).filter(i=>rows.some(r=>{const v=typeof cols[i][1]==='function'?cols[i][1](r):r[cols[i][1]];return v!==''&&v!=null}));
+  const use=keep.length?keep:cols.map((c,i)=>i);
+  D.autoTable(Object.assign({startY:D.__y,head:[use.map(i=>pc(cols[i][0]))],body:rows.map(r=>use.map(i=>pc(typeof cols[i][1]==='function'?cols[i][1](r):r[cols[i][1]]))),styles:{fontSize:7.5,cellPadding:3,overflow:'linebreak'},headStyles:{fillColor:[40,50,70]},margin:{left:40,right:40}},opt||{}));
+  D.__y=D.lastAutoTable.finalY+22}
+function pdfFoot(D){const n=D.getNumberOfPages(),W=D.internal.pageSize.getWidth(),H=D.internal.pageSize.getHeight();for(let p=1;p<=n;p++){D.setPage(p);D.setFont('helvetica','normal');D.setFontSize(8);D.setTextColor(130);D.text('Reese Consulting LLC',40,H-24);D.text('Page '+p+' of '+n,W-40,H-24,{align:'right'})}}
+const pdfBlob=D=>{pdfFoot(D);return D.output('blob')};
+async function pdfDeliver(name,blob,subject,text){
+  const f=new File([blob],name,{type:'application/pdf'});
+  try{if(subject&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:subject,text:text||''});return 'shared'}}catch(e){if(e&&e.name==='AbortError')return 'cancelled'}
+  saveBlob(name,blob);return 'saved'}
+function invDoc(i){
+  const D=pdfNew('Invoice #'+i.id,'Sent '+dlab(dstr(new Date(i.sent_at))));let y=92;
+  D.setFont('helvetica','bold');D.setFontSize(10);D.setTextColor(20);D.text('Bill to',40,y);D.setFont('helvetica','normal');D.text(pc((i.profiles||{}).name||''),40,y+14);if((i.profiles||{}).email)D.text(pc(i.profiles.email),40,y+27);
+  const st=i.status==='paid'?'PAID '+dlab(dstr(new Date(i.paid_at))):i.status==='void'?'CANCELLED':'UNPAID';D.setFont('helvetica','bold');D.text(st,D.internal.pageSize.getWidth()-40,y,{align:'right'});
+  D.__y=y+48;
+  D.autoTable({startY:D.__y,head:[['Description','Amount']],body:i.lines.map(l=>[pc(l.label),(l.amount<0?'-':'')+money(Math.abs(l.amount))]),foot:[['Total',money(i.total)]],styles:{fontSize:10,cellPadding:5},headStyles:{fillColor:[40,50,70]},footStyles:{fillColor:[235,238,244],textColor:20,fontStyle:'bold'},columnStyles:{1:{halign:'right',cellWidth:100}},margin:{left:40,right:40}});
+  let z=D.lastAutoTable.finalY+26;D.setFont('helvetica','normal');D.setFontSize(10);D.setTextColor(40);
+  if(S.set.pay_info){D.setFont('helvetica','bold');D.text('How to pay',40,z);D.setFont('helvetica','normal');const L=D.splitTextToSize(pc(S.set.pay_info),500);D.text(L,40,z+14);z+=14+L.length*12+12}
+  D.setFontSize(9);D.setTextColor(100);D.text('Questions about a charge? Please reply within 10 days.',40,z);
+  return D}
+const invFile=i=>'Reese-Invoice-'+i.id+'.pdf';
+async function invPdf(id,send){
+  const i=(S.inv||[]).find(x=>x.id===id);if(!i)return;
+  try{await loadPdf()}catch(e){return say('The PDF tool did not load. Check your signal and try again.',1)}
+  const b=pdfBlob(invDoc(i));
+  if(!send){saveBlob(invFile(i),b);return say('Invoice PDF downloaded.')}
+  const m=invMail(i,0),sub=decodeURIComponent((m.match(/subject=([^&]*)/)||[])[1]||''),body=decodeURIComponent((m.match(/body=(.*)$/)||[])[1]||'').replace(/\r\n/g,'\n');
+  const r=await pdfDeliver(invFile(i),b,sub,body);
+  if(r==='saved'){say('PDF saved. Opening your email. Attach the PDF from your Files.');setTimeout(()=>{location.href=m},600)}}
 const dayOf=iso=>iso?new Date(iso).toLocaleDateString('en-CA'):'';
 function recFilterQ(q,col,R,dateIsTs){if(R.car&&col.car)q=q.eq(col.car,R.car);if(R.host&&col.host)q=q.eq(col.host,R.host);const d=col.date;if(R.from)q=q.gte(d,dateIsTs?R.from+'T00:00:00':R.from);if(R.to)q=q.lte(d,dateIsTs?R.to+'T23:59:59':R.to);return q}
 async function gatherExport(R,all){
@@ -1580,19 +1624,18 @@ const SETN={turns:'Turns',charges:'Extra charges',bookings:'Bookings',invoices:'
 async function runExport(all){
   const R=S.rs;R.busy='Gathering your data…';R.err=null;render();
   try{
-    const sets=await gatherExport(R,all),keys=Object.keys(sets);
-    if(!keys.length){R.busy=null;return say('Tick at least one thing to export.',1)}
-    const stamp=new Date().toLocaleDateString('en-CA'),wantPhotos=all||R.zip;
-    if(!all&&R.out==='print'){printReport(sets);R.busy=null;return render()}
-    if(keys.length===1&&!wantPhotos){saveBlob('Reese-'+keys[0]+'-'+stamp+'.csv',new Blob([toCsv(sets[keys[0]].rows,sets[keys[0]].cols)],{type:'text/csv'}));R.busy=null;S.msg='Downloaded.';return render()}
-    let zipOk=true;try{await loadZip()}catch(e){zipOk=false}
-    if(!zipOk){const txt=keys.map(k=>SETN[k]+'\n'+toCsv(sets[k].rows,sets[k].cols)).join('\n\n');saveBlob('Reese-export-'+stamp+'.csv',new Blob([txt],{type:'text/csv'}));R.busy=null;S.msg='Downloaded as one spreadsheet file. Photos could not be zipped (the zip tool did not load).';return render()}
-    const z=new JSZip();keys.forEach(k=>z.file(SETN[k].replace(/ /g,'-')+'.csv',toCsv(sets[k].rows,sets[k].cols)));
-    let got=0,miss=0;
-    if(wantPhotos){const ph=await recPhotos(R,all);R.busy='Adding '+ph.length+' photos…';render();
-      for(const p of ph){try{const b=await (await fetch(p.url)).blob();z.file('photos/'+p.name,b);got++}catch(e){miss++}}}
-    R.busy='Building the zip…';render();
-    const blob=await z.generateAsync({type:'blob'});saveBlob('Reese-export-'+stamp+'.zip',blob);R.busy=null;S.msg='Downloaded'+(wantPhotos?' with '+got+' photos'+(miss?' ('+miss+' could not be fetched)':''):'')+'.';render()
+    const sets=await gatherExport(R,all),keys=Object.keys(sets),wantPhotos=all||R.zip;
+    if(!keys.length&&!wantPhotos){R.busy=null;return say('Tick at least one thing to export.',1)}
+    const stamp=new Date().toLocaleDateString('en-CA');let msg='Downloaded.';
+    if(keys.length){R.busy='Building the PDF…';render();await loadPdf();
+      const f=[R.car?((S.cars.find(c=>c.id===R.car)||{}).name||''):'',R.host?(((S.hosts||[]).find(h=>h.id===R.host)||{}).name||''):'',R.from||R.to?(R.from||'start')+' to '+(R.to||'today'):''].filter(Boolean).join(' | ');
+      const D=pdfNew('Records',(f||'All records')+'  |  '+stamp,true);
+      keys.forEach(k=>{pdfHead(D,SETN[k]+' ('+sets[k].rows.length+')');if(sets[k].rows.length)pdfTable(D,sets[k].cols,sets[k].rows);else{D.setFontSize(9);D.setTextColor(120);D.text('Nothing for these filters.',40,D.__y+8);D.__y+=30}});
+      saveBlob('Reese-records-'+stamp+'.pdf',pdfBlob(D))}
+    if(wantPhotos){await loadZip();const z=new JSZip();let got=0,miss=0;const ph=await recPhotos(R,all);R.busy='Adding '+ph.length+' photos…';render();
+      for(const p of ph){try{const b=await (await fetch(p.url)).blob();z.file(p.name,b);got++}catch(e){miss++}}
+      R.busy='Building the photo zip…';render();saveBlob('Reese-photos-'+stamp+'.zip',await z.generateAsync({type:'blob'}));msg='Downloaded the PDF'+(got?' and a zip of '+got+' photos':'')+(miss?' ('+miss+' photos could not be fetched)':'')+'.'}
+    R.busy=null;S.msg=msg;render()
   }catch(e){R.busy=null;say('Export failed: '+e.message,1)}}
 async function recPhotos(R,all){
   const F=all?{car:'',host:'',from:'',to:''}:R;
@@ -1605,19 +1648,18 @@ function printReport(sets){
   w.document.write(`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Reese Consulting LLC export</title><style>body{font:13px -apple-system,sans-serif;padding:16px}table{border-collapse:collapse;width:100%;margin-bottom:18px}th,td{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f3f3f3}h1{font-size:18px}h2{font-size:15px}</style><h1>Reese Consulting LLC: records export</h1><p>Created ${esc(stampL(new Date().toISOString()))}. Use Share, then Print or Save as PDF.</p>${h}`);w.document.close()}
 function recSet(k,val){S.rs[k]=val;if(k==='car'||k==='grp'||k==='host'||k==='from'||k==='to'){if(S.rs.tab==='act')loadActivity();else render()}else render()}
 function recDs(k,on){S.rs.ds[k]=on?1:0;render()}
-function recordsView(){
+function recordsView(){setTimeout(()=>loadPdf().catch(()=>{}),200);
   const R=S.rs,adm=S.profile.role==='admin',cars=S.cars,hosts=adm?S.hosts:[];
   const filt=`<div class="two"><div><label>Car</label><select onchange="recSet('car',this.value)"><option value="">All cars</option>${cars.map(c=>`<option value="${c.id}" ${R.car===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>${adm?`<div><label>Host</label><select onchange="recSet('host',this.value)"><option value="">All hosts</option>${hosts.map(h=>`<option value="${h.id}" ${R.host===h.id?'selected':''}>${esc(h.name||h.email)}</option>`).join('')}</select></div>`:'<div></div>'}</div><div class="two"><div><label>From</label><input type="date" value="${R.from}" onchange="recSet('from',this.value)"></div><div><label>To</label><input type="date" value="${R.to}" onchange="recSet('to',this.value)"></div></div>`;
   const tabs=`<div class="tabs" style="margin:6px 0 10px"><button class="btn ${R.tab==='act'?'':'ghost'} sm" onclick="S.rs.tab='act';loadActivity()">Activity log</button><button class="btn ${R.tab==='exp'?'':'ghost'} sm" onclick="S.rs.tab='exp';render()">Export</button></div>`;
   let b='';
   if(R.tab==='act')b=`<div class="sub">Every change to cars, bookings, turns, photos, invoices and settings is recorded with who did it and when. It can’t be edited or deleted.</div>${filt}<label>What kind</label><select onchange="recSet('grp',this.value)">${Object.keys(ACTL).map(k=>`<option value="${k}" ${R.grp===k?'selected':''}>${ACTL[k]}</option>`).join('')}</select>
-   <div class="btns" style="margin:8px 0"><button class="btn ghost sm" onclick="downloadActivity()">Download this list</button></div>${R.err?`<div class="card alert">${esc(R.err)}</div>`:''}
+   <div class="btns" style="margin:8px 0"><button class="btn ghost sm" onclick="downloadActivity()">Download as PDF</button></div>${R.err?`<div class="card alert">${esc(R.err)}</div>`:''}
    ${(R.log||[]).map(a=>`<div class="card" style="padding:8px 10px"><div>${actLine(a)}</div><div class="sub" style="font-size:12px">${esc(stampL(a.at))}${a.car_id&&(S.cars.find(c=>c.id===a.car_id)||{}).name?' · '+esc(S.cars.find(c=>c.id===a.car_id).name):''}</div></div>`).join('')||'<div class="card sub">Nothing here yet for these filters.</div>'}`;
-  else b=`<div class="sub">Choose exactly what you want. Pick the car, the dates, and what to include.</div>${filt}<h2>Include</h2><div class="card">${Object.keys(SETN).filter(k=>adm||k!=='invoices'||true).map(k=>`<label class="chk"><input type="checkbox" ${R.ds[k]?'checked':''} onchange="recDs('${k}',this.checked)"> ${SETN[k]}</label>`).join('')}<label class="chk"><input type="checkbox" ${R.zip?'checked':''} onchange="S.rs.zip=this.checked?1:0;render()"> Also download the photos (in a zip file)</label></div>
-   <h2>Format</h2><div class="card"><label class="chk"><input type="radio" name="rout" ${R.out==='csv'?'checked':''} onchange="S.rs.out='csv';render()"> Spreadsheet files (opens in Excel, Numbers or Sheets)</label><label class="chk"><input type="radio" name="rout" ${R.out==='print'?'checked':''} onchange="S.rs.out='print';render()"> Printable report (Share, then Save as PDF)</label></div>
-   <button class="btn full" onclick="runExport(false)" ${R.busy?'disabled':''}>${R.busy?esc(R.busy):'Export'}</button><div class="sub" style="margin-top:8px">Photos in the zip are limited to the 400 most recent that match your filters.</div>`;
+  else b=`<div class="sub">Choose exactly what you want. Pick the car, the dates, and what to include.</div>${filt}<h2>Include</h2><div class="card">${Object.keys(SETN).filter(k=>adm||k!=='invoices'||true).map(k=>`<label class="chk"><input type="checkbox" ${R.ds[k]?'checked':''} onchange="recDs('${k}',this.checked)"> ${SETN[k]}</label>`).join('')}<label class="chk"><input type="checkbox" ${R.zip?'checked':''} onchange="S.rs.zip=this.checked?1:0;render()"> Also download the photos (a zip of pictures)</label></div>
+   <div class="sub" style="margin:8px 0">Downloads as a PDF. Photos, if you tick them, come as a separate zip of pictures.</div><button class="btn full" onclick="runExport(false)" ${R.busy?'disabled':''}>${R.busy?esc(R.busy):'Export'}</button><div class="sub" style="margin-top:8px">Photos are limited to the 400 most recent that match your filters.</div>`;
   return `<h1>Records</h1>${tabs}${b}`}
-async function downloadActivity(){const rows=S.rs.log||[];saveBlob('Reese-activity-'+new Date().toLocaleDateString('en-CA')+'.csv',new Blob([toCsv(rows,[['When',x=>stampL(x.at)],['Who','actor_name'],['Role','actor_role'],['What','summary'],['Item','entity'],['Details','detail']])],{type:'text/csv'}))}
+async function downloadActivity(){const rows=S.rs.log||[];try{await loadPdf()}catch(e){return say('The PDF tool did not load. Try again.',1)}const D=pdfNew('Activity log',new Date().toLocaleDateString('en-CA'),true);pdfTable(D,[['When',x=>stampL(x.at)],['Who','actor_name'],['Role','actor_role'],['What','summary'],['Item','entity'],['Details','detail']],rows);saveBlob('Reese-activity-'+new Date().toLocaleDateString('en-CA')+'.pdf',pdfBlob(D))}
 async function closeAccount(){
   if(!S.confirmClose){S.confirmClose=true;return render()}
   const ph=await sb.from('turn_photos').select('path').eq('host_id',S.user.id).limit(1000);const dm=await sb.from('car_damage').select('photo_path').eq('host_id',S.user.id).not('photo_path','is',null);
