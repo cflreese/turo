@@ -290,6 +290,7 @@ async function loadBoard(quiet){
   await loadBusy(S.day);
   const r=await sb.from('bookings').select('*, cars(id,name,addr,spot,lockbox,size,eyes,instructions,profiles(name,phone,email))').eq('day',S.day).eq('status','scheduled');
   S.board=r.error?[]:r.data;if(r.error)S.err='Could not load the board: '+r.error.message;
+  S.board.forEach(b=>withDL(b,S.day));
   try{const d=await sb.from('bookings').select('id,car_id,earliest,mins,cars(name,profiles(name))').eq('day',S.day).eq('status','done');const t=await sb.from('turns').select('car_id,started_at,finished_at').eq('day',S.day).eq('status','done');
     const tm=t.data||[];S.doneB=(d.data||[]).map(b=>{const x=tm.find(z=>z.car_id===b.car_id),c=iso=>{const q=new Date(iso);return q.getHours()*60+q.getMinutes()};return {id:b.id,name:(b.cars||{}).name||'Car',host:(((b.cars||{}).profiles||{}).name||'').split(' ')[0],st:x&&x.started_at?c(x.started_at):b.earliest,en:x&&x.finished_at?c(x.finished_at):b.earliest+(b.mins||45),real:!!x}})}catch(e){S.doneB=[]}
   S.dueBy=S.dueBy||{};for(const id of [...new Set(S.board.map(b=>b.cars&&b.cars.id).filter(Boolean))]){const d=await sb.rpc('due_tasks',{p_car:id});S.dueBy[id]=d.error?[]:(d.data||[])}
@@ -310,8 +311,9 @@ async function loadMyBookings(quiet){
 }
 async function getSlots(day){
   await loadBusy(day);
-  const r=await sb.rpc('day_slots',{d:day});
-  return (r.data||[]).map(x=>({id:x.id,loc:x.loc,mins:x.mins,earliest:x.earliest,deadline:x.deadline}));
+  const r=await sb.rpc('day_slots',{d:day});let rc={};
+  if(S.profile&&S.profile.role==='admin'){try{const q=await sb.from('bookings').select('id,ret_day,ret_min').eq('day',day).eq('status','scheduled');(q.data||[]).forEach(x=>rc[x.id]=x)}catch(e){}}
+  return (r.data||[]).map(x=>{const o={id:x.id,loc:x.loc,mins:x.mins,earliest:x.earliest,deadline:x.deadline},c=rc[x.id];if(c){o.ret_day=c.ret_day;o.ret_min=c.ret_min;o.deadline=effDL(o,day)}return o});
 }
 
 /* ---------- sign in / account ---------- */
@@ -514,6 +516,8 @@ async function bfSubmit(){
 }
 const addD=(d,n)=>{const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)};
 const claimT=(rd,rm,hrs)=>{if(!rd||rm==null||rm==='')return null;const t=+rm+hrs*60;return {day:addD(rd,Math.floor(t/1440)),min:t%1440}};
+const effDL=(b,day)=>{const raw=+b.pickup>0?+b.pickup:+b.deadline;if(!raw)return b.deadline;let m=raw-120;if(b.ret_day&&b.ret_min!=null&&b.ret_min!==''){const t=claimT(b.ret_day,b.ret_min,22),dd=Math.round((new Date(t.day+'T12:00:00Z')-new Date(day+'T12:00:00Z'))/864e5);m=Math.min(m,dd*1440+t.min)}return m};
+const withDL=(b,day)=>{if(b.pickup==null)b.pickup=b.deadline;b.deadline=effDL(b,day||b.day);return b};
 const effPick=(it,day)=>{const c=claimT(it.rd,it.rm,22);return c&&c.day===day?Math.min(it.pick,c.min):it.pick};
 function chiMs(d,m){const [y,mo,da]=d.split('-').map(Number),g=Date.UTC(y,mo-1,da,0,m);const f=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}).formatToParts(new Date(g)).reduce((a,p)=>(a[p.type]=+p.value,a),{});return g-(Date.UTC(f.year,f.month-1,f.day,f.hour,f.minute)-g)}
 const hm=ms=>{const m=Math.max(0,Math.floor(ms/60000)),h=Math.floor(m/60);return h>=48?Math.floor(h/24)+'d '+(h%24)+'h':h+'h '+String(m%60).padStart(2,'0')+'m'};
@@ -674,7 +678,7 @@ function boardView(){
     <div class="sub" style="color:var(--ink);margin-top:4px"><b>What needs doing:</b></div>
     ${parts.map(x=>`<div class="kv" style="padding:1px 0"><span style="color:var(--ink)">• ${esc(x[0])}</span><span>${x[1]} min</span></div>`).join('')}
     <div class="kv" style="border-top:1px solid var(--line);margin-top:3px;padding-top:3px"><b>Total work</b><b>${p.b.mins} min</b></div>
-    <div class="sub" style="color:var(--ink);margin-top:4px"><b>Timing:</b> ${fmt(p.st)} to ${fmt(p.en)}. Guest picks it up at ${fmt(p.b.deadline)}, ${p.late>0?`<span class="late">${p.late} min too late</span>`:`${p.spare} min to spare`}.</div>${(()=>{const r=p.b.raw||{};if(!r.ret_day)return '<div class="sub">Trip end time not logged yet.</div>';const t=claimT(r.ret_day,r.ret_min,22);return '<div class="sub" style="margin-top:4px">Trip ended '+dlab(r.ret_day)+' '+fmt(r.ret_min)+'. Update due by '+dlab(t.day)+' '+fmt(t.min)+'.</div>'+claimClock(r)+(r.dropped_at?'<div class="drop ok">Dropped off '+fmtT(r.dropped_at)+' · ready now</div>':'<div class="drop">Not dropped off yet</div>')})()}
+    <div class="sub" style="color:var(--ink);margin-top:4px"><b>Timing:</b> ${fmt(p.st)} to ${fmt(p.en)}. Deadline ${fmt(p.b.deadline)}${p.b.pickup&&p.b.pickup!==p.b.deadline?' (guest picks up '+fmt(p.b.pickup)+')':''}, ${p.late>0?`<span class="late">${p.late} min too late</span>`:`${p.spare} min to spare`}.</div>${(()=>{const r=p.b.raw||{};if(!r.ret_day)return '<div class="sub">Trip end time not logged yet.</div>';const t=claimT(r.ret_day,r.ret_min,22);return '<div class="sub" style="margin-top:4px">Trip ended '+dlab(r.ret_day)+' '+fmt(r.ret_min)+'. Update due by '+dlab(t.day)+' '+fmt(t.min)+'.</div>'+claimClock(r)+(r.dropped_at?'<div class="drop ok">Dropped off '+fmtT(r.dropped_at)+' · ready now</div>':'<div class="drop">Not dropped off yet</div>')})()}
     ${expNotes(S.cars.find(x=>x.id===c.id)||c)}<div class="kv" style="margin-top:6px"><span>Parked at</span><span style="text-align:right">${esc(c.addr||'No address')}${c.spot?', '+esc(c.spot):''}</span></div>
     ${(()=>{const r=p.b.raw||{},hd=(r.heads_up||[]).map(k=>(HEADS.find(h=>h[0]===k)||[0,k])[1]);return (r.fuel&&r.fuel!=='unsure'?`<div class="kv"><span>Fuel level now</span><span>${(FUELS.find(x=>x[0]===r.fuel)||[0,r.fuel])[1]}</span></div>`:'')+(hd.length?`<div class="kv"><span>Heads-up from host</span><span style="text-align:right;color:#f0b429">${hd.join(', ')}</span></div>`:'')+(r.notes?`<div class="kv"><span>Host’s note</span><span style="text-align:right">${esc(r.notes)}</span></div>`:'')})()}
     ${c.lockbox?`<div class="kv"><span>Lockbox / gate</span><span>${esc(c.lockbox)}</span></div>`:''}${c.instructions?`<div class="kv"><span>Instructions</span><span style="text-align:right">${esc(c.instructions)}</span></div>`:''}
@@ -1031,7 +1035,7 @@ function plToolbar(){
 async function loadWeek(){
   const a=todayS(),z=addDays(a,6);
   const r=await sb.from('bookings').select('id,day,loc,mins,earliest,deadline,dropped_at,want_by,ret_day,ret_min,cars(name,addr,profiles(name))').eq('status','scheduled').gte('day',a).lte('day',z);
-  S.weekB=r.data||[];
+  S.weekB=(r.data||[]).map(b=>withDL(b,b.day));
   try{const d=await sb.from('bookings').select('day,earliest,mins,cars(name)').eq('status','done').gte('day',a).lte('day',z);S.weekD=(d.data||[]).map(x=>({day:x.day,earliest:x.earliest,mins:x.mins,name:(x.cars||{}).name}))}catch(e){S.weekD=[]}
   render()}
 function wkPick(k){S.wkSel=S.wkSel===k?null:k;render()}
@@ -1048,7 +1052,7 @@ function weekView2(){
     const dn=(S.weekD||[]).filter(x=>x.day===d);
     const it=[].concat(
       dn.map(x=>({st:x.earliest,cls:'dn',txt:'\u2713 '+shortN({cars:{name:x.name}}),L:[x.name+(x.host?' \u00b7 '+x.host:''),rg(x.earliest,x.earliest+(x.mins||45))+' \u00b7 finished']})),
-      P.map(p=>{const r=p.b.raw||{},c=p.b.cars||{},L=[(c.name||'')+(hn(c)?' \u00b7 '+hn(c):''),rg(p.st,p.en)+(p.late>0?' \u00b7 '+Math.round(p.late)+' min late':' \u00b7 on time'),'Deadline '+tt(p.b.deadline)+(t22(r.ret_day,r.ret_min,d)?' \u00b7 '+t22(r.ret_day,r.ret_min,d):'')];if(r.dropped_at)L.push('Dropped off '+new Date(r.dropped_at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}));if(r.want_by)L.push('Host wants it by '+tt(r.want_by));if(c.addr)L.push(c.addr);return {st:p.st,cls:p.late>0?'r':'g',txt:shortN(p.b),L}}),
+      P.map(p=>{const r=p.b.raw||{},c=p.b.cars||{},L=[(c.name||'')+(hn(c)?' \u00b7 '+hn(c):''),rg(p.st,p.en)+(p.late>0?' \u00b7 '+Math.round(p.late)+' min late':' \u00b7 on time'),'Deadline '+tt(p.b.deadline)+(r.pickup&&r.pickup>p.b.deadline?' \u00b7 guest picks up '+tt(r.pickup):'')];if(r.dropped_at)L.push('Dropped off '+new Date(r.dropped_at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}));if(r.want_by)L.push('Host wants it by '+tt(r.want_by));if(c.addr)L.push(c.addr);return {st:p.st,cls:p.late>0?'r':'g',txt:shortN(p.b),L}}),
       acc.map(r=>({st:r.time_min-S.set.drive_min,cls:'sh',txt:'Shop run',L:['Shop run \u00b7 '+((r.cars||{}).name||''),(r.service||'')+(r.shop_name?' \u00b7 '+r.shop_name:''),rg(r.time_min-S.set.drive_min,r.time_min+S.set.drive_min+30)]})),
       rq.map(r=>({st:r.time_min,cls:'rq',txt:'+ '+(KC[r.kind]||''),L:[(KS[r.kind]||'Request')+' \u00b7 '+((r.cars||{}).name||'')+(hn(r)||((r.profiles||{}).name)?' \u00b7 '+(((r.profiles||{}).name||'').split(' ')[0]):''),'Asked for '+tt(r.time_min)+(r.want_by?' \u00b7 host wants it by '+tt(r.want_by):''),r.deadline_min?'Deadline '+tt(r.deadline_min-120)+' (2 hr before the '+tt(r.deadline_min)+' pick-up)':'Waiting on you',t22(r.ret_day,r.ret_min,d)].filter(Boolean)}))
     ).sort((x,y)=>x.st-y.st);
@@ -1127,12 +1131,12 @@ function plannerView2(){
       else if(!pv&&p.fromHere&&p.drive>0)h+=`<div class="pldr" style="top:${y(p.st-p.drive)}px;height:${p.drive*PX}px"><span>${p.drive} min from you</span></div>`;
       else if(!pv&&p.fromHome&&p.drive>0)h+=`<div class="pldr" style="top:${y(p.st-p.drive)}px;height:${p.drive*PX}px"><span>Leave home ${fmt(p.st-p.drive).replace(':00','')} \u00b7 ${p.drive} min drive</span></div>`;
       const hgt=Math.max(p.b.isBreak?38:72,p.b.mins*PX-2),car=(p.b.cars||{}),host=((car.profiles||{}).name||'').split(' ')[0];
-      h+=`<button class="plb ${cls} ${S.sel===p.b.id?'sel':''} ${pins[p.b.id]!=null?'pin':''}" data-id="${p.b.id}" data-lock="${lk?1:0}" data-st="${Math.round(p.st)}" style="top:${y(p.st)}px;height:${hgt}px" onclick="plSel('${p.b.id}')"><b>${lk?'\ud83d\udd12 ':''}${cand?'<span class="plus">+</span>':''}${esc(shortN(p.b))}${host?' · '+esc(host):''}</b><small>${fmt(p.st).replace(' ','')}\u2013${fmt(p.en).replace(' ','')}${cls==='x'?' \u00b7 \u26d4 past 23h':p.late>0?' \u00b7 '+Math.round(p.late)+' min late':''}${pins[p.b.id]!=null&&!lk?' \u00b7 set by you':''}${lk?' \u00b7 locked':''}</small>${p.b.isBreak?'':`<small>${(p.b.cand&&p.b.cand.kind==='special')?(p.b.want?'Host wants '+fmt(p.b.want).replace(':00','').replace(' ','')+' \u00b7 ':'')+'deadline '+fmt(p.b.deadline).replace(':00','').replace(' ',''):'Deadline '+fmt(p.b.deadline).replace(':00','').replace(' ','')+(p.b.want&&p.en>p.b.want&&!(p.late>0)?' \u00b7 host wanted '+fmt(p.b.want).replace(':00','').replace(' ',''):'')}</small>${(()=>{const rr=p.b.raw||p.b.cand||{},t2=rr.ret_day?claimT(rr.ret_day,rr.ret_min,22):null,bits=[];if(t2)bits.push('22-hr target '+(t2.day===day?'':dlab(t2.day)+' ')+fmt(t2.min).replace(':00','').replace(' ',''));if(rr.dropped_at)bits.push('dropped off '+fmtT(rr.dropped_at).replace(' ',''));if((p.b.cars||{}).addr&&!p.b.isCand)bits.push(((p.b.cars||{}).addr||'').split(',')[0]);return bits.length?'<small>'+esc(bits.join(' \u00b7 '))+'</small>':''})()}`}</button>`;
+      h+=`<button class="plb ${cls} ${S.sel===p.b.id?'sel':''} ${pins[p.b.id]!=null?'pin':''}" data-id="${p.b.id}" data-lock="${lk?1:0}" data-st="${Math.round(p.st)}" style="top:${y(p.st)}px;height:${hgt}px" onclick="plSel('${p.b.id}')"><b>${lk?'\ud83d\udd12 ':''}${cand?'<span class="plus">+</span>':''}${esc(shortN(p.b))}${host?' · '+esc(host):''}</b><small>${fmt(p.st).replace(' ','')}\u2013${fmt(p.en).replace(' ','')}${cls==='x'?' \u00b7 \u26d4 past 23h':p.late>0?' \u00b7 '+Math.round(p.late)+' min late':''}${pins[p.b.id]!=null&&!lk?' \u00b7 set by you':''}${lk?' \u00b7 locked':''}</small>${p.b.isBreak?'':`<small>${(p.b.cand&&p.b.cand.kind==='special')?(p.b.want?'Host wants '+fmt(p.b.want).replace(':00','').replace(' ','')+' \u00b7 ':'')+'deadline '+fmt(p.b.deadline).replace(':00','').replace(' ',''):'Deadline '+fmt(p.b.deadline).replace(':00','').replace(' ','')+(p.b.want&&p.en>p.b.want&&!(p.late>0)?' \u00b7 host wanted '+fmt(p.b.want).replace(':00','').replace(' ',''):'')}</small>${(()=>{const rr=p.b.raw||p.b.cand||{},t2=rr.ret_day?claimT(rr.ret_day,rr.ret_min,22):null,bits=[];if(rr.pickup&&rr.pickup>p.b.deadline)bits.push('guest picks up '+fmt(rr.pickup).replace(':00','').replace(' ',''));if(rr.dropped_at)bits.push('dropped off '+fmtT(rr.dropped_at).replace(' ',''));if((p.b.cars||{}).addr&&!p.b.isCand)bits.push(((p.b.cars||{}).addr||'').split(',')[0]);return bits.length?'<small>'+esc(bits.join(' \u00b7 '))+'</small>':''})()}`}</button>`;
       if(!p.b.isBreak&&p.b.deadline&&p.b.deadline>=lo&&p.b.deadline<=hi){const k=p.b.deadline;fl[k]=fl[k]==='r'||cls==='r'?'r':cls}});
     /* flags removed: details live inside the blocks */
     false&&Object.keys(fl).forEach(k=>{h+=`<div class="plf ${fl[k]}" style="top:${y(+k)-6}px"><i>\u2691</i><small>${fmt(+k).replace(':00','').replace(' ','')}</small></div>`});
     {const R2=P.filter(p=>!p.b.isBreak),lp=R2[R2.length-1],hb=lp&&S.homeD&&lp.b.loc&&S.homeD[lp.b.loc];if(hb)h+=`<div class="pldr" style="top:${y(lp.en)}px;height:${hb*PX}px"><span>${hb} min home \u00b7 there about ${fmt(lp.en+hb).replace(':00','')}</span></div>`}
-    h+='</div></div><div class="plkey"><span class="k" style="background:#3a3f4a"></span>done <span class="k g"></span>fits <span class="k a"></span>pushed <span class="k r"></span>late <span class="k n"></span>+ not booked yet<br>Deadline = the latest time the car must be finished, which is the guest pick-up time. Special requests: 2 hours before pick-up. The 22-hour target is separate.</div>';
+    h+='</div></div><div class="plkey"><span class="k" style="background:#3a3f4a"></span>done <span class="k g"></span>fits <span class="k a"></span>pushed <span class="k r"></span>late <span class="k n"></span>+ not booked yet<br>Deadline = the 22-hour target after the trip ended. If the next guest picks up sooner than that, it is 2 hours before the pick-up.</div>';
     grid=h}
   // editor
   let ed='';
