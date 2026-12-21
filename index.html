@@ -7,20 +7,20 @@
 <meta name="theme-color" content="#0b0b0c"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="robots" content="noindex">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0b0c'/%3E%3Ctext x='32' y='43' font-family='Arial' font-size='30' font-weight='700' fill='%23d92b2b' text-anchor='middle'%3ERC%3C/text%3E%3C/svg%3E">
 <style>
-:root{--bg:#09090b;--card:#111113;--line:#26272c;--ink:#f1f4fa;--mute:#9a9ca6;--red:#e0373b}
+:root{--bg:#f5f5f7;--card:#f4f4f5;--line:#f1f1f2;--ink:#05090f;--mute:#50525b;--red:#e0373b}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,Segoe UI,Roboto,sans-serif}
 .wrap{max-width:560px;margin:0 auto;padding:16px 16px 80px}
 h1{font-size:26px;margin:8px 0 2px}h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:22px 0 8px}h3{margin:0;font-size:16px;font-weight:650;line-height:1.3}h1+.sub,h1+p.sub{margin:0 0 12px}h1{font-weight:700;line-height:1.2}.card>b:first-child,.card>.row>.grow>b:first-child{font-size:15px;font-weight:650}h2 .sub{text-transform:none;letter-spacing:0;font-weight:400}
 .sub{color:var(--mute);font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
 .top{display:flex;justify-content:space-between;align-items:center;padding:6px 0 10px;border-bottom:2px solid var(--red)}
 .brand b{color:var(--red)}label{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
-input,select,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0c0c0e;color:var(--ink);font:inherit}
-input::placeholder,textarea::placeholder{color:#5d5d66}
-.btn{display:inline-block;border:0;border-radius:10px;padding:12px 16px;font:600 15px inherit;background:var(--red);color:#fff;cursor:pointer}
+input,select,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#f5f5f6;color:var(--ink);font:inherit}
+input::placeholder,textarea::placeholder{color:#e9e9ea}
+.btn{display:inline-block;border:0;border-radius:10px;padding:12px 16px;font:600 15px inherit;background:var(--red);color:#0a0a0a;cursor:pointer}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}.btn.sm{padding:8px 12px;font-size:14px}.btn.full{width:100%;margin-top:14px}
 .row{display:flex;gap:10px;align-items:center}.grow{flex:1}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .pill{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 9px;color:var(--mute)}
-.msg{padding:10px 12px;border-radius:10px;margin:10px 0;font-size:14px}.msg.err{background:#3a1515;border:1px solid #7a2222}.msg.ok{background:#14301c;border:1px solid #1f6a35}
+.msg{padding:10px 12px;border-radius:10px;margin:10px 0;font-size:14px}.msg.err{background:#f6eded;border:1px solid #7a2222}.msg.ok{background:#eff6f1;border:1px solid #e7f4eb}
 a{color:var(--red)}.link{background:none;border:0;color:var(--red);cursor:pointer;font:inherit;padding:0}
 .pkv{display:grid;grid-template-columns:1fr auto;gap:14px;padding:7px 0;align-items:start;font-size:14px}.pkv>b{white-space:nowrap;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}.pkv>span{color:var(--mute)}
 .gr3{display:grid;grid-template-columns:1fr 64px 92px;gap:8px;font-size:14px;padding:4px 0;font-variant-numeric:tabular-nums}.gr3>*:nth-child(2),.gr3>*:nth-child(3){text-align:right}.gr3 span:first-child{color:var(--mute)}.gr3 b{font-weight:600}
@@ -29,92 +29,92 @@ a{color:var(--red)}.link{background:none;border:0;color:var(--red);cursor:pointe
 .tabs{display:flex;gap:8px;margin:12px 0 0;flex-wrap:wrap}.days{display:flex;gap:6px;overflow-x:auto;padding:10px 0}.day{flex:0 0 auto;min-width:52px;text-align:center;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:6px 4px;cursor:pointer;font:inherit}.day.on{background:var(--red);border-color:var(--red)}.day.off{opacity:.4}.day b{display:block;font-size:17px}.day span{font-size:11px;color:inherit;opacity:.8}
 .late{color:#ff6b6b;font-weight:600}.good{color:#5ad17a}.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.chip{border:1px solid var(--red);color:var(--ink);background:transparent;border-radius:99px;padding:7px 12px;cursor:pointer;font:inherit;font-size:14px}
 .num{width:28px;height:28px;border-radius:50%;background:var(--red);display:inline-flex;align-items:center;justify-content:center;font-weight:700;flex:none}
-.bn{background:var(--red);color:#fff;border-radius:9px;padding:0 6px;font-size:12px}.al{border-left:3px solid var(--red)}.al.rd{border-left-color:var(--line);opacity:.65}
-.chip.cg{border-color:#1f8a45}.chip.ca{border-color:#f0b429}.chip.cr{opacity:.35}.tl{position:relative;height:34px;background:#0c0c0e;border:1px solid var(--line);border-radius:8px;overflow:hidden}.tl b{position:absolute;top:4px;bottom:4px;border-radius:5px;font-size:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-weight:600}.tlt{position:relative;height:14px;margin-top:2px}.tlt span{position:absolute;transform:translateX(-50%);font-size:10px;color:var(--mute)}
-.steps{display:flex;gap:4px;margin-top:8px}.steps span{flex:1;text-align:center;font-size:11px;padding:4px 2px;border-radius:6px;background:#18181b;color:var(--mute)}.steps span.on{background:#2a1313;color:#fff}.steps span.now{background:var(--red)}
-.tbar{position:fixed;left:0;right:0;bottom:0;background:#1d0e0e;border-top:2px solid var(--red);padding:10px 16px;display:flex;gap:10px;align-items:center;z-index:9}.tbar{flex-wrap:wrap;row-gap:6px}.tbar .grow{min-width:0;flex:1 1 150px}.tbar .grow b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tbar .tmv{flex:none}.tbar .btn{flex:none}.tmv{font:700 22px ui-monospace,Menlo,monospace}.dot{width:10px;height:10px;border-radius:50%;background:var(--red);animation:pl 1.2s infinite}@keyframes pl{50%{opacity:.25}}
-.tg{position:absolute;left:3px;top:3px;background:#000b;color:#fff;font-size:10px;padding:1px 5px;border-radius:6px}
-.thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.thumbs .th{position:relative}.thumbs img{width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:pointer}.thumbs .x{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--red);color:#fff;cursor:pointer;line-height:22px;padding:0}
+.bn{background:var(--red);color:#0a0a0a;border-radius:9px;padding:0 6px;font-size:12px}.al{border-left:3px solid var(--red)}.al.rd{border-left-color:var(--line);opacity:.65}
+.chip.cg{border-color:#1f8a45}.chip.ca{border-color:#a16a00}.chip.cr{opacity:.35}.tl{position:relative;height:34px;background:#f5f5f6;border:1px solid var(--line);border-radius:8px;overflow:hidden}.tl b{position:absolute;top:4px;bottom:4px;border-radius:5px;font-size:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#0a0a0a;font-weight:600}.tlt{position:relative;height:14px;margin-top:2px}.tlt span{position:absolute;transform:translateX(-50%);font-size:10px;color:var(--mute)}
+.steps{display:flex;gap:4px;margin-top:8px}.steps span{flex:1;text-align:center;font-size:11px;padding:4px 2px;border-radius:6px;background:#f3f3f4;color:var(--mute)}.steps span.on{background:#f6f0f0;color:#0a0a0a}.steps span.now{background:var(--red)}
+.tbar{position:fixed;left:0;right:0;bottom:0;background:#f7f2f2;border-top:2px solid var(--red);padding:10px 16px;display:flex;gap:10px;align-items:center;z-index:9}.tbar{flex-wrap:wrap;row-gap:6px}.tbar .grow{min-width:0;flex:1 1 150px}.tbar .grow b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tbar .tmv{flex:none}.tbar .btn{flex:none}.tmv{font:700 22px ui-monospace,Menlo,monospace}.dot{width:10px;height:10px;border-radius:50%;background:var(--red);animation:pl 1.2s infinite}@keyframes pl{50%{opacity:.25}}
+.tg{position:absolute;left:3px;top:3px;background:#000b;color:#0a0a0a;font-size:10px;padding:1px 5px;border-radius:6px}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.thumbs .th{position:relative}.thumbs img{width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:pointer}.thumbs .x{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--red);color:#0a0a0a;cursor:pointer;line-height:22px;padding:0}
 .chk{display:flex;gap:10px;align-items:flex-start;margin:8px 0;color:var(--ink);font-size:15px}.chk input{width:auto;margin-top:3px}
-.gt{position:relative;margin:10px 0 12px;padding-top:16px}.gt .gh{position:absolute;top:0;bottom:0;border-left:1px dashed #2f2f2f}.gt .gh span{position:absolute;top:0;left:3px;font-size:10px;color:#888;white-space:nowrap}.gr{position:relative;height:24px;margin:4px 0}.gr .gl{position:absolute;left:0;top:4px;width:60px;font-weight:600;font-size:11px;color:#bbb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gr .gk{position:absolute;left:66px;right:0;top:0;bottom:0;background:#141414;border-radius:4px}.gr .gb{position:absolute;top:2px;bottom:2px;border-radius:4px;font-size:10px;font-weight:700;color:#fff;padding:3px 5px;overflow:hidden;white-space:nowrap}.gr .gd{position:absolute;top:10px;height:4px;background:repeating-linear-gradient(90deg,#666 0 3px,transparent 3px 6px)}.gr .gf{position:absolute;top:0;bottom:0;width:0;border-left:2px solid #fff}.gr .gf:after{content:'';position:absolute;top:-1px;left:0;border:4px solid transparent;border-left:6px solid #fff;border-right:0}.gt .gn{position:absolute;top:14px;bottom:0;border-left:2px solid #3b82f6}.gleg{font-size:10px;color:#888;margin:2px 0 8px}.tlbar{position:relative;height:28px;background:#171717;border:1px solid #2a2a2a;border-radius:6px;margin:10px 0 2px}.tlbar i{position:absolute;top:3px;bottom:3px;border-radius:4px;min-width:3px}.tlax{display:flex;justify-content:space-between;font-size:10px;color:#888;margin-bottom:10px}.tlr{display:flex;gap:10px;border-left:4px solid #2fa866;background:#121722;border-radius:6px;padding:8px 10px;margin:6px 0}.tlr.a{border-color:#e0a63a}.tlr.r{border-color:#e5484d;background:#241216}.tlr.n{border-color:#e0373b;background:#101a2e}.tlt{min-width:64px;font-weight:700;font-size:13px}.tlt small{display:block;font-weight:400;color:#999}.tlb{flex:1;min-width:0}.tlh b{font-size:14px}.tag{display:inline-block;font-size:10px;font-weight:700;padding:2px 6px;border-radius:9px;margin-left:6px;background:#2fa866;color:#fff;vertical-align:middle}.tlr.a .tag{background:#e0a63a;color:#201500}.tlr.r .tag{background:#e5484d}.tlr.n .tag{background:#e0373b;color:#06101f}.why{font-size:12px;margin-top:4px;color:#ffd0d0}.tlr.a .why{color:#ffe7b0}.tlr.n .why{color:#cfe0ff}.card.warn{border-color:#7a2222;background:#241212}.card.okc{border-color:#1f6a35;background:#0f1d14}
-.drop{display:inline-block;margin-top:7px;font-size:12px;padding:3px 9px;border-radius:8px;background:#141a28;color:#c4c7d0;border:1px solid #3a4560}.drop.ok{background:#0c2218;color:#8ee6b0;border-color:#1f6a45}
-.tlr .kind{font-size:10px;letter-spacing:.06em;color:#8791a7;margin-top:2px}.tlr .kind.fm{color:#9cc2ff;font-weight:700}
+.gt{position:relative;margin:10px 0 12px;padding-top:16px}.gt .gh{position:absolute;top:0;bottom:0;border-left:1px dashed #f1f1f1}.gt .gh span{position:absolute;top:0;left:3px;font-size:10px;color:#6b6b6b;white-space:nowrap}.gr{position:relative;height:24px;margin:4px 0}.gr .gl{position:absolute;left:0;top:4px;width:60px;font-weight:600;font-size:11px;color:#3d3d3d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gr .gk{position:absolute;left:66px;right:0;top:0;bottom:0;background:#f5f5f5;border-radius:4px}.gr .gb{position:absolute;top:2px;bottom:2px;border-radius:4px;font-size:10px;font-weight:700;color:#0a0a0a;padding:3px 5px;overflow:hidden;white-space:nowrap}.gr .gd{position:absolute;top:10px;height:4px;background:repeating-linear-gradient(90deg,#e9e9e9 0 3px,transparent 3px 6px)}.gr .gf{position:absolute;top:0;bottom:0;width:0;border-left:2px solid #0a0a0a}.gr .gf:after{content:'';position:absolute;top:-1px;left:0;border:4px solid transparent;border-left:6px solid #0a0a0a;border-right:0}.gt .gn{position:absolute;top:14px;bottom:0;border-left:2px solid #3b82f6}.gleg{font-size:10px;color:#6b6b6b;margin:2px 0 8px}.tlbar{position:relative;height:28px;background:#f4f4f4;border:1px solid #f1f1f1;border-radius:6px;margin:10px 0 2px}.tlbar i{position:absolute;top:3px;bottom:3px;border-radius:4px;min-width:3px}.tlax{display:flex;justify-content:space-between;font-size:10px;color:#6b6b6b;margin-bottom:10px}.tlr{display:flex;gap:10px;border-left:4px solid #2fa866;background:#f1f3f6;border-radius:6px;padding:8px 10px;margin:6px 0}.tlr.a{border-color:#e0a63a}.tlr.r{border-color:#e5484d;background:#f6f1f2}.tlr.n{border-color:#e0373b;background:#eff2f7}.tlt{min-width:64px;font-weight:700;font-size:13px}.tlt small{display:block;font-weight:400;color:#5c5c5c}.tlb{flex:1;min-width:0}.tlh b{font-size:14px}.tag{display:inline-block;font-size:10px;font-weight:700;padding:2px 6px;border-radius:9px;margin-left:6px;background:#2fa866;color:#0a0a0a;vertical-align:middle}.tlr.a .tag{background:#e0a63a;color:#fcf7ee}.tlr.r .tag{background:#e5484d}.tlr.n .tag{background:#e0373b;color:#f0f4fa}.why{font-size:12px;margin-top:4px;color:#2a0000}.tlr.a .why{color:#473200}.tlr.n .why{color:#000f2b}.card.warn{border-color:#7a2222;background:#f6f1f1}.card.okc{border-color:#e7f4eb;background:#f2f7f4}
+.drop{display:inline-block;margin-top:7px;font-size:12px;padding:3px 9px;border-radius:8px;background:#f0f2f6;color:#2a2d35;border:1px solid #e9ebf0}.drop.ok{background:#f0f8f4;color:#176635;border-color:#e7f4ee}
+.tlr .kind{font-size:10px;letter-spacing:.06em;color:#4f586c;margin-top:2px}.tlr .kind.fm{color:#002259;font-weight:700}
 .tlr.there{opacity:.92;border-style:solid}
-.tlr.fitme{outline:2px dashed #e0373b;outline-offset:2px;background:#0e1a30;margin-top:12px;margin-bottom:12px}
-.gr.fitrow .gl{color:#9cc2ff}.gr .gb.fitbar{outline:2px solid #fff;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.28) 0 4px,transparent 4px 8px)!important}
-.fkey{font-size:11px;color:#9a9ca6;margin:10px 0 0}.fkey .k1,.fkey .k2{display:inline-block;width:16px;height:10px;border-radius:3px;vertical-align:middle;margin:0 4px 0 8px}.fkey .k1{background:#e0373b;outline:2px solid #fff;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.4) 0 3px,transparent 3px 6px)}.fkey .k2{background:#2fa866}
-.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.opt{border-radius:10px;border:1px solid #2c2d33;background:#131315;color:var(--ink);padding:7px 4px;font-size:12px;text-align:center;cursor:pointer}.opt small{display:block;font-size:10px;color:#9a9ca6}.opt.g{border-color:#1f6a45;background:#0c2218}.opt.a{border-color:#8a6a1f;background:#241c0a}.opt.r{border-color:#8a2b2f;background:#2a1011;opacity:.8}.opt.sel{outline:2px solid #e0373b}
-.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.cmp>div{border:1px solid #2c2d33;border-radius:10px;padding:8px;font-size:12px}.cmp b{display:block;font-size:13px}.cmp .g{border-color:#1f6a45;background:#0c2218}.cmp .a{border-color:#8a6a1f;background:#241c0a}.cmp .r{border-color:#8a2b2f;background:#2a1011}
-.plus{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#e0373b;color:#09090b;font-weight:800;font-size:15px;line-height:1;margin-right:6px;vertical-align:middle}.gr .gl .plus{width:14px;height:14px;font-size:12px;margin-right:3px}
-.pdec{border-left:4px solid #3a4560}.pdec.g{border-left-color:#2fa866}.pdec.r{border-left-color:#e5484d}.pdec.v{border-left-color:#a58bff}.pdec.a{border-left-color:#e0a63a}.pdec.pon{background:#10192b;box-shadow:inset 0 0 0 1px #3a5a99}.pd{width:10px;height:10px;border-radius:50%;background:#8b8f9a;flex:none}.pd.g{background:#2fa866}.pd.r{background:#e5484d}.pd.a{background:#e0a63a}.pd.v{background:#a58bff}
-.plsum{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:10px 12px;border-radius:12px;border-left:4px solid #2fa866;background:#101a16;margin:6px 0}.plsum.bad{border-left-color:#e5484d;background:#1d1112}.plsum span{font-size:12px;color:#9a9ca6}
-.plprob{display:flex;flex-direction:column;gap:6px;margin:6px 0}.plprob button{display:flex;align-items:center;gap:8px;text-align:left;background:#1d1112;border:1px solid #6a2427;color:#ffb3b3;border-radius:10px;padding:8px 10px;font-size:13px}.plprob button i{width:8px;height:8px;border-radius:50%;background:#e5484d}.plprob button span{margin-left:auto;font-weight:700;color:#fff}
-.plsec{font-size:11px;letter-spacing:.08em;color:#9a9ca6;margin:12px 0 4px;text-transform:uppercase}.plchips{display:flex;flex-wrap:wrap;gap:6px}.plchip{display:flex;align-items:center;gap:6px;background:#131315;border:1px solid #2c2d33;color:var(--ink);border-radius:999px;padding:7px 12px;font-size:13px}.plchip small{color:#9a9ca6;font-size:11px}.plchip.on{border-color:#e0373b;background:#201214}
-.plgrid{position:relative;margin:10px 0 4px;border-left:1px solid #26272c;background:linear-gradient(#0c0c0e,#0c0c0e)}.plh{position:absolute;left:0;right:0;border-top:1px solid #1e2433}.plh span{position:absolute;left:-1px;top:-8px;font-size:10px;color:#8b8f9a;background:#09090b;padding:0 4px 0 0;transform:translateX(-100%)}.plnow{position:absolute;left:0;right:0;border-top:2px solid #e0373b;z-index:3}
-.plb{position:absolute;left:8px;right:8px;border-radius:10px;border:1px solid transparent;color:#fff;text-align:left;padding:5px 9px;overflow:hidden;z-index:2;display:flex;flex-direction:column;justify-content:center;gap:1px}.plb b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plb small{font-size:11px;opacity:.9}.plb.g{background:#173d2a;border-color:#2fa866}.plb.a{background:#4a3911;border-color:#e0a63a}.plb.r{background:#4a1a1c;border-color:#e5484d}.plb.n{background:#201214;border:2px dashed #e0373b}.plb{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.plb.drag{z-index:9;opacity:.92;box-shadow:0 8px 22px rgba(0,0,0,.6);outline:3px solid #a58bff}.plb.x{background:repeating-linear-gradient(135deg,#5a1215 0 6px,#3b0c0e 6px 12px);border:2px solid #ff4d52}.plb.sel{outline:3px solid #fff;outline-offset:1px}.plb.pin{box-shadow:inset 4px 0 0 #a58bff}
-.pldr{position:absolute;left:16px;width:0;border-left:2px dotted #4a5470;z-index:1}.pldr span{position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:10px;color:#8791a7;white-space:nowrap}
-.plf{position:absolute;right:2px;width:40px;font-size:10px;display:flex;align-items:center;gap:2px;z-index:2}.plf i{font-style:normal}.plf.g{color:#2fa866}.plf.a{color:#e0a63a}.plf.r{color:#ff6b6f}.plf.n{color:#e0373b}.plf small{font-size:9px;color:#9a9ca6}
-.plkey{font-size:10px;color:#8791a7;margin:6px 0}.plkey .k{display:inline-block;width:9px;height:9px;border-radius:3px;margin:0 3px 0 6px}.plkey .k.g{background:#2fa866}.plkey .k.a{background:#e0a63a}.plkey .k.r{background:#e5484d}.plkey .k.n{border:1px dashed #e0373b}
-.pldue{background:#131315;border:1px solid #2c4a7a;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px;line-height:1.5}.pldue small{color:#9a9ca6}.pldue .ok{color:#7ddc8a}.pldue .am{color:#ffcc66}.pldue .bad{color:#ff8a8a}.pled{border:1px solid #e0373b}.plstep{display:flex;align-items:center;gap:10px;margin-top:10px}.plstep>div{flex:1;text-align:center}.plstep b{display:block;font-size:22px}.plstep small{font-size:11px;color:#9a9ca6}.plstep .btn{min-width:72px}
-.pltool{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}.seg{display:flex;border:1px solid #2c2d33;border-radius:10px;overflow:hidden}.seg button{background:#131315;color:var(--ink);border:0;padding:7px 14px;font-size:13px}.seg button.on{background:#e0373b;color:#09090b;font-weight:700}.pltool .btn[disabled]{opacity:.35}
-.plb.dn{background:#1b1f27;border:1px solid #3a3f4a;color:#8d96a8;cursor:default;pointer-events:none}.plb.dn small{color:#8b8f9a}.plb.b{background:repeating-linear-gradient(135deg,#24252a 0 6px,#18181b 6px 12px);border:1px dashed #8b8f9a;color:#c4c7d0}.plnote{background:#241c0a;border:1px solid #8a6a1f;color:#ffd98a;border-radius:10px;padding:8px 10px;font-size:12px;margin:6px 0}
-.acc{background:#131315;border:1px solid #26272c;border-left:3px solid #4a4b52;border-radius:12px;margin:6px 0;overflow:hidden}.acc.on{border-color:#e0373b}.acc .drow{border:0;border-radius:0;margin:0;background:none}.acc .drow.open{border-bottom:1px solid #26272c}.accin{padding:2px 12px 12px}.drow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#131315;border:1px solid #26272c;border-left:3px solid #4a4b52;border-radius:12px;padding:11px 12px;margin:6px 0;color:var(--ink)}.drow .grow{min-width:0}.drow b{display:block;font-size:15px}.drow .sub{margin:0}.drow .chev{color:#8b8f9a;font-size:20px;line-height:1}.drow.on{border-color:#e0373b}.bk{background:none;border:0;color:#d6d9e0;padding:6px 0;font-size:14px}.disc>summary,.dsum{cursor:pointer;list-style:none}
-.wkrow2{display:flex;gap:8px;padding:8px 0;border-bottom:1px solid #1f2024}.wkrow2.off{opacity:.5}.wkday{width:64px;flex:none;text-align:left;background:none;border:0;color:var(--ink);padding:0}.wkday b{display:block;font-size:14px}.wkday small{display:block;font-size:11px;color:#9a9ca6}.wkday small.late{color:#ff8a8a}.wkday small.v{color:#d6d9e0}.wkch{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:5px;align-content:flex-start}.wkchip{border-radius:8px;padding:6px 8px;font-size:12px;color:#fff;border:1px solid transparent;white-space:nowrap}.wkchip b{font-weight:700}.wkchip.g{background:#2a8c57}.wkchip.r{background:#c13a3f}.wkchip.dn{background:#262b36;color:#8d96a8}.wkchip.sh{background:#1d8a80}.wkchip.rq{background:#241315;border:1.5px dashed #e0373b;color:#cfe0ff}.wkchip.on{outline:2px solid #fff}.wkdet{flex-basis:100%;border-radius:10px;padding:9px 11px;font-size:13px;line-height:1.45;background:#161c2a;border-left:4px solid #2a8c57}.wkdet.r{border-color:#c13a3f}.wkdet.rq{border-color:#e0373b}.wkdet.dn{border-color:#555}.wkdet.sh{border-color:#1d8a80}.wkdet b{display:block;font-size:14px}.wkleg{display:flex;gap:6px;flex-wrap:wrap;font-size:11px;margin-bottom:4px}.wkleg span{border-radius:6px;padding:3px 7px;color:#fff}.wkleg .g{background:#2a8c57}.wkleg .r{background:#c13a3f}.wkleg .dn{background:#262b36;color:#8d96a8}.wkleg .rq{background:#241315;border:1px dashed #e0373b;color:#cfe0ff}
-.wkw{display:flex;gap:2px;margin-top:8px;overflow:hidden}.wkl{position:relative;width:22px;flex:none}.wkl span{position:absolute;font-size:9px;color:#8b8f9a;transform:translateY(-5px)}.wkcols{position:relative;flex:1;display:flex;gap:2px;min-width:0}.wklines{position:absolute;left:0;right:0;pointer-events:none}.wklines s{position:absolute;left:0;right:0;border-top:1px solid #1f2024}.wkc{flex:1;min-width:0;position:relative;cursor:pointer}.wkc.off{opacity:.4}.wkh{height:74px;min-width:0;text-align:center;background:#131315;border:1px solid #26272c;border-radius:8px;padding:4px 1px;font-size:9px;display:flex;flex-direction:column;justify-content:center;line-height:1.25;margin-bottom:4px}.wkh small{color:#9a9ca6;font-size:10px}.wkh b{font-size:15px}.wkg{position:relative;background:#0e121b;border-radius:6px;overflow:hidden}.wkg i{position:absolute;left:1px;right:1px;border-radius:6px;overflow:hidden;padding:3px 2px;box-sizing:border-box;font-style:normal}.wkg i u{text-decoration:none;font-size:9.5px;letter-spacing:-.2px;font-weight:600;color:#fff;padding:1px 3px 0;display:block;white-space:nowrap;line-height:1.2;overflow:hidden}.wkg i u.tm{font-weight:400;font-size:9px;opacity:.9;padding-top:0}.wkg i.g{background:#2a8c57}.wkg i.r{background:#d04449}.wkg i.dn{background:#2a303c;color:#8d96a8}.wkg i.sh{background:#1d8a80}.wkg i.rq{border:1.5px dashed #e0373b;background:#241315}.wkg .wknow{position:absolute;left:0;right:0;border-top:2px solid #3b82f6}
-.wkrow{display:flex;gap:10px;width:100%;text-align:left;background:#131315;border:1px solid #26272c;border-radius:12px;padding:10px;margin:6px 0;color:var(--ink)}.wkrow.off{opacity:.45}.wkd{width:70px}.wkd b{display:block;font-size:14px}.wkd small{color:#9a9ca6;font-size:11px}.wkb{flex:1}.wkbar{position:relative;height:16px;background:#0c0c0e;border-radius:5px}.wkbar i{position:absolute;top:2px;bottom:2px;border-radius:3px}.wkt{font-size:11px;margin-top:5px;color:#9a9ca6}.wkt .g{color:#7ddc8a}.wkt .v{color:#a58bff}
+.tlr.fitme{outline:2px dashed #e0373b;outline-offset:2px;background:#eef2f8;margin-top:12px;margin-bottom:12px}
+.gr.fitrow .gl{color:#002259}.gr .gb.fitbar{outline:2px solid #0a0a0a;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.28) 0 4px,transparent 4px 8px)!important}
+.fkey{font-size:11px;color:#50525b;margin:10px 0 0}.fkey .k1,.fkey .k2{display:inline-block;width:16px;height:10px;border-radius:3px;vertical-align:middle;margin:0 4px 0 8px}.fkey .k1{background:#e0373b;outline:2px solid #0a0a0a;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.4) 0 3px,transparent 3px 6px)}.fkey .k2{background:#2fa866}
+.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.opt{border-radius:10px;border:1px solid #f0f0f1;background:#f4f4f5;color:var(--ink);padding:7px 4px;font-size:12px;text-align:center;cursor:pointer}.opt small{display:block;font-size:10px;color:#50525b}.opt.g{border-color:#e7f4ee;background:#f0f8f4}.opt.a{border-color:#8a6a1f;background:#f8f6f0}.opt.r{border-color:#8a2b2f;background:#f7f0f0;opacity:.8}.opt.sel{outline:2px solid #e0373b}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.cmp>div{border:1px solid #f0f0f1;border-radius:10px;padding:8px;font-size:12px}.cmp b{display:block;font-size:13px}.cmp .g{border-color:#e7f4ee;background:#f0f8f4}.cmp .a{border-color:#8a6a1f;background:#f8f6f0}.cmp .r{border-color:#8a2b2f;background:#f7f0f0}
+.plus{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#e0373b;color:#f5f5f7;font-weight:800;font-size:15px;line-height:1;margin-right:6px;vertical-align:middle}.gr .gl .plus{width:14px;height:14px;font-size:12px;margin-right:3px}
+.pdec{border-left:4px solid #e9ebf0}.pdec.g{border-left-color:#2fa866}.pdec.r{border-left-color:#e5484d}.pdec.v{border-left-color:#170068}.pdec.a{border-left-color:#e0a63a}.pdec.pon{background:#eff2f7;box-shadow:inset 0 0 0 1px #3a5a99}.pd{width:10px;height:10px;border-radius:50%;background:#5b5f68;flex:none}.pd.g{background:#2fa866}.pd.r{background:#e5484d}.pd.a{background:#e0a63a}.pd.v{background:#170068}
+.plsum{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:10px 12px;border-radius:12px;border-left:4px solid #2fa866;background:#f3f6f5;margin:6px 0}.plsum.bad{border-left-color:#e5484d;background:#f6f2f2}.plsum span{font-size:12px;color:#50525b}
+.plprob{display:flex;flex-direction:column;gap:6px;margin:6px 0}.plprob button{display:flex;align-items:center;gap:8px;text-align:left;background:#f6f2f2;border:1px solid #f3e7e8;color:#440000;border-radius:10px;padding:8px 10px;font-size:13px}.plprob button i{width:8px;height:8px;border-radius:50%;background:#e5484d}.plprob button span{margin-left:auto;font-weight:700;color:#0a0a0a}
+.plsec{font-size:11px;letter-spacing:.08em;color:#50525b;margin:12px 0 4px;text-transform:uppercase}.plchips{display:flex;flex-wrap:wrap;gap:6px}.plchip{display:flex;align-items:center;gap:6px;background:#f4f4f5;border:1px solid #f0f0f1;color:var(--ink);border-radius:999px;padding:7px 12px;font-size:13px}.plchip small{color:#50525b;font-size:11px}.plchip.on{border-color:#e0373b;background:#f6f2f2}
+.plgrid{position:relative;margin:10px 0 4px;border-left:1px solid #f1f1f2;background:linear-gradient(#f5f5f6,#f5f5f6)}.plh{position:absolute;left:0;right:0;border-top:1px solid #eff1f4}.plh span{position:absolute;left:-1px;top:-8px;font-size:10px;color:#5b5f68;background:#f5f5f7;padding:0 4px 0 0;transform:translateX(-100%)}.plnow{position:absolute;left:0;right:0;border-top:2px solid #e0373b;z-index:3}
+.plb{position:absolute;left:8px;right:8px;border-radius:10px;border:1px solid transparent;color:#0a0a0a;text-align:left;padding:5px 9px;overflow:hidden;z-index:2;display:flex;flex-direction:column;justify-content:center;gap:1px}.plb b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plb small{font-size:11px;opacity:.9}.plb.g{background:#edf6f1;border-color:#2fa866}.plb.a{background:#f7f3eb;border-color:#e0a63a}.plb.r{background:#f5ebec;border-color:#e5484d}.plb.n{background:#f6f2f2;border:2px dashed #e0373b}.plb{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.plb.drag{z-index:9;opacity:.92;box-shadow:0 8px 22px rgba(0,0,0,.6);outline:3px solid #170068}.plb.x{background:repeating-linear-gradient(135deg,#f7e9e9 0 6px,#f8eded 6px 12px);border:2px solid #ff4d52}.plb.sel{outline:3px solid #0a0a0a;outline-offset:1px}.plb.pin{box-shadow:inset 4px 0 0 #170068}
+.pldr{position:absolute;left:16px;width:0;border-left:2px dotted #e7e9ed;z-index:1}.pldr span{position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:10px;color:#4f586c;white-space:nowrap}
+.plf{position:absolute;right:2px;width:40px;font-size:10px;display:flex;align-items:center;gap:2px;z-index:2}.plf i{font-style:normal}.plf.g{color:#2fa866}.plf.a{color:#e0a63a}.plf.r{color:#ff6b6f}.plf.n{color:#e0373b}.plf small{font-size:9px;color:#50525b}
+.plkey{font-size:10px;color:#4f586c;margin:6px 0}.plkey .k{display:inline-block;width:9px;height:9px;border-radius:3px;margin:0 3px 0 6px}.plkey .k.g{background:#2fa866}.plkey .k.a{background:#e0a63a}.plkey .k.r{background:#e5484d}.plkey .k.n{border:1px dashed #e0373b}
+.pldue{background:#f4f4f5;border:1px solid #2c4a7a;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px;line-height:1.5}.pldue small{color:#50525b}.pldue .ok{color:#1f7a45}.pldue .am{color:#8a5a00}.pldue .bad{color:#690000}.pled{border:1px solid #e0373b}.plstep{display:flex;align-items:center;gap:10px;margin-top:10px}.plstep>div{flex:1;text-align:center}.plstep b{display:block;font-size:22px}.plstep small{font-size:11px;color:#50525b}.plstep .btn{min-width:72px}
+.pltool{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}.seg{display:flex;border:1px solid #f0f0f1;border-radius:10px;overflow:hidden}.seg button{background:#f4f4f5;color:var(--ink);border:0;padding:7px 14px;font-size:13px}.seg button.on{background:#e0373b;color:#f5f5f7;font-weight:700}.pltool .btn[disabled]{opacity:.35}
+.plb.dn{background:#f1f2f4;border:1px solid #edeef0;color:#4e5667;cursor:default;pointer-events:none}.plb.dn small{color:#5b5f68}.plb.b{background:repeating-linear-gradient(135deg,#f1f1f3 0 6px,#f3f3f4 6px 12px);border:1px dashed #5b5f68;color:#2a2d35}.plnote{background:#f8f6f0;border:1px solid #8a6a1f;color:#694700;border-radius:10px;padding:8px 10px;font-size:12px;margin:6px 0}
+.acc{background:#f4f4f5;border:1px solid #f1f1f2;border-left:3px solid #ececed;border-radius:12px;margin:6px 0;overflow:hidden}.acc.on{border-color:#e0373b}.acc .drow{border:0;border-radius:0;margin:0;background:none}.acc .drow.open{border-bottom:1px solid #f1f1f2}.accin{padding:2px 12px 12px}.drow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#f4f4f5;border:1px solid #f1f1f2;border-left:3px solid #ececed;border-radius:12px;padding:11px 12px;margin:6px 0;color:var(--ink)}.drow .grow{min-width:0}.drow b{display:block;font-size:15px}.drow .sub{margin:0}.drow .chev{color:#5b5f68;font-size:20px;line-height:1}.drow.on{border-color:#e0373b}.bk{background:none;border:0;color:#1c1f25;padding:6px 0;font-size:14px}.disc>summary,.dsum{cursor:pointer;list-style:none}
+.wkrow2{display:flex;gap:8px;padding:8px 0;border-bottom:1px solid #f2f2f3}.wkrow2.off{opacity:.5}.wkday{width:64px;flex:none;text-align:left;background:none;border:0;color:var(--ink);padding:0}.wkday b{display:block;font-size:14px}.wkday small{display:block;font-size:11px;color:#50525b}.wkday small.late{color:#690000}.wkday small.v{color:#1c1f25}.wkch{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:5px;align-content:flex-start}.wkchip{border-radius:8px;padding:6px 8px;font-size:12px;color:#0a0a0a;border:1px solid transparent;white-space:nowrap}.wkchip b{font-weight:700}.wkchip.g{background:#2a8c57}.wkchip.r{background:#c13a3f}.wkchip.dn{background:#eff0f3;color:#4e5667}.wkchip.sh{background:#1d8a80}.wkchip.rq{background:#f6f1f2;border:1.5px dashed #e0373b;color:#000f2b}.wkchip.on{outline:2px solid #0a0a0a}.wkdet{flex-basis:100%;border-radius:10px;padding:9px 11px;font-size:13px;line-height:1.45;background:#f0f2f6;border-left:4px solid #2a8c57}.wkdet.r{border-color:#c13a3f}.wkdet.rq{border-color:#e0373b}.wkdet.dn{border-color:#ebebeb}.wkdet.sh{border-color:#1d8a80}.wkdet b{display:block;font-size:14px}.wkleg{display:flex;gap:6px;flex-wrap:wrap;font-size:11px;margin-bottom:4px}.wkleg span{border-radius:6px;padding:3px 7px;color:#0a0a0a}.wkleg .g{background:#2a8c57}.wkleg .r{background:#c13a3f}.wkleg .dn{background:#eff0f3;color:#4e5667}.wkleg .rq{background:#f6f1f2;border:1px dashed #e0373b;color:#000f2b}
+.wkw{display:flex;gap:2px;margin-top:8px;overflow:hidden}.wkl{position:relative;width:22px;flex:none}.wkl span{position:absolute;font-size:9px;color:#5b5f68;transform:translateY(-5px)}.wkcols{position:relative;flex:1;display:flex;gap:2px;min-width:0}.wklines{position:absolute;left:0;right:0;pointer-events:none}.wklines s{position:absolute;left:0;right:0;border-top:1px solid #f2f2f3}.wkc{flex:1;min-width:0;position:relative;cursor:pointer}.wkc.off{opacity:.4}.wkh{height:74px;min-width:0;text-align:center;background:#f4f4f5;border:1px solid #f1f1f2;border-radius:8px;padding:4px 1px;font-size:9px;display:flex;flex-direction:column;justify-content:center;line-height:1.25;margin-bottom:4px}.wkh small{color:#50525b;font-size:10px}.wkh b{font-size:15px}.wkg{position:relative;background:#f2f4f7;border-radius:6px;overflow:hidden}.wkg i{position:absolute;left:1px;right:1px;border-radius:6px;overflow:hidden;padding:3px 2px;box-sizing:border-box;font-style:normal}.wkg i u{text-decoration:none;font-size:9.5px;letter-spacing:-.2px;font-weight:600;color:#0a0a0a;padding:1px 3px 0;display:block;white-space:nowrap;line-height:1.2;overflow:hidden}.wkg i u.tm{font-weight:400;font-size:9px;opacity:.9;padding-top:0}.wkg i.g{background:#2a8c57}.wkg i.r{background:#d04449}.wkg i.dn{background:#eef0f2;color:#4e5667}.wkg i.sh{background:#1d8a80}.wkg i.rq{border:1.5px dashed #e0373b;background:#f6f1f2}.wkg .wknow{position:absolute;left:0;right:0;border-top:2px solid #3b82f6}
+.wkrow{display:flex;gap:10px;width:100%;text-align:left;background:#f4f4f5;border:1px solid #f1f1f2;border-radius:12px;padding:10px;margin:6px 0;color:var(--ink)}.wkrow.off{opacity:.45}.wkd{width:70px}.wkd b{display:block;font-size:14px}.wkd small{color:#50525b;font-size:11px}.wkb{flex:1}.wkbar{position:relative;height:16px;background:#f5f5f6;border-radius:5px}.wkbar i{position:absolute;top:2px;bottom:2px;border-radius:3px}.wkt{font-size:11px;margin-top:5px;color:#50525b}.wkt .g{color:#1f7a45}.wkt .v{color:#170068}
 /* COLOR SYSTEM. One meaning per color:
    blue = schedule and information, green = on track / done / money in,
    amber = attention / pushed / in progress, red = brand, late or problem,
    violet = messages and requests, teal = hosts. */
-:root{--blue:#e0373b;--green:#2fa866;--amber:#e0a63a;--violet:#a58bff;--teal:#35c9b8;--slate:#8b8f9a;--tg:#8ee6b0;--ta:#ffd27d;--tr:#ff9fa2;--tb:#f0f2f6}
+:root{--blue:#e0373b;--green:#2fa866;--amber:#e0a63a;--violet:#170068;--teal:#35c9b8;--slate:#5b5f68;--tg:#176635;--ta:#754c00;--tr:#560003;--tb:#080a0e}
 h2{border-left:4px solid var(--blue);padding-left:9px;color:var(--tb)}
-.card{border-left:3px solid #4a4b52}.card.warn{border-left-color:var(--red)}.card.okc{border-left-color:var(--green)}.lcard{border-left-color:var(--red)}.lrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid #2a2a2a;margin-top:8px}.lrow .grow{flex:1 1 100%}.lrow .lt{color:#e88;font-size:13px;font-weight:600;margin-right:auto}.lrow .btn{white-space:nowrap}
+.card{border-left:3px solid #ececed}.card.warn{border-left-color:var(--red)}.card.okc{border-left-color:var(--green)}.lcard{border-left-color:var(--red)}.lrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid #f1f1f1;margin-top:8px}.lrow .grow{flex:1 1 100%}.lrow .lt{color:#6b0f0f;font-size:13px;font-weight:600;margin-right:auto}.lrow .btn{white-space:nowrap}
 .card.st-scheduled{border-left-color:var(--blue)}.card.st-working{border-left-color:var(--amber)}.card.st-done{border-left-color:var(--green)}
-.pill{border-color:#4a4b52;color:var(--tb);background:#141416}.pill.amb{border-color:#7a5a16;color:var(--ta);background:#241c08}.pill.grn{border-color:#1f6a45;color:var(--tg);background:#0c2218}.pill.sl{border-color:#3a4560;color:#c4c7d0;background:#141a28}.pill.vio{border-color:#5a4a9a;color:#cdbfff;background:#17132b}.pill.red{border-color:#8f2c30;color:var(--tr);background:#2a1114}
-.steps span.on{background:#122a4d;color:#ffffff}.steps span.now{background:var(--blue);color:#06101f}
-.tabs .btn.ghost{background:#111621;border-bottom-width:3px}
+.pill{border-color:#ececed;color:var(--tb);background:#f4f4f5}.pill.amb{border-color:#f6f0e5;color:var(--ta);background:#f9f6ef}.pill.grn{border-color:#e7f4ee;color:var(--tg);background:#f0f8f4}.pill.sl{border-color:#e9ebf0;color:#2a2d35;background:#f0f2f6}.pill.vio{border-color:#5a4a9a;color:#0d003a;background:#f1f0f6}.pill.red{border-color:#8f2c30;color:var(--tr);background:#f7f0f1}
+.steps span.on{background:#eaf0f7;color:#0a0a0a}.steps span.now{background:var(--blue);color:#f0f4fa}
+.tabs .btn.ghost{background:#f1f3f6;border-bottom-width:3px}
 .good{color:var(--tg)}.late{color:var(--tr)}
-.kv b{color:#ffffff}
-.cc{margin-top:8px;padding:8px 10px;border-radius:10px;font-size:13px;line-height:1.35;background:#0c2218;border:1px solid #1f6a45;color:var(--tg)}.cc .c1{font-weight:700;font-size:14px}.cc .c2{margin-top:2px}.cc .c3{margin-top:4px;font-size:11px;opacity:.75}
-.cc.w{background:#241c08;border-color:#7a5a16;color:var(--ta)}.cc.x{background:#2a1114;border-color:#8f2c30;color:var(--tr)}.cc.n{background:#141416;border-color:#4a4b52;color:var(--tb)}
-.cc .cbar{position:relative;height:6px;border-radius:4px;background:#0007;margin:6px 0 4px}.cc .cbar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--green)}.cc.w .cbar i{background:var(--amber)}.cc.x .cbar i{background:#e5484d}.cc .cbar s{position:absolute;left:91.67%;top:-3px;bottom:-3px;width:2px;background:#fff;opacity:.85}
-.callout{margin-top:12px;padding:10px 12px;border-radius:10px;background:#201214;border:1px solid #4a4b52;color:var(--tb);font-size:14px;line-height:1.4}.callout b{color:#fff;display:block;margin-bottom:3px}.callout div b{display:inline;color:#fff}
+.kv b{color:#0a0a0a}
+.cc{margin-top:8px;padding:8px 10px;border-radius:10px;font-size:13px;line-height:1.35;background:#f0f8f4;border:1px solid #e7f4ee;color:var(--tg)}.cc .c1{font-weight:700;font-size:14px}.cc .c2{margin-top:2px}.cc .c3{margin-top:4px;font-size:11px;opacity:.75}
+.cc.w{background:#f9f6ef;border-color:#f6f0e5;color:var(--ta)}.cc.x{background:#f7f0f1;border-color:#8f2c30;color:var(--tr)}.cc.n{background:#f4f4f5;border-color:#ececed;color:var(--tb)}
+.cc .cbar{position:relative;height:6px;border-radius:4px;background:#0007;margin:6px 0 4px}.cc .cbar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--green)}.cc.w .cbar i{background:var(--amber)}.cc.x .cbar i{background:#e5484d}.cc .cbar s{position:absolute;left:91.67%;top:-3px;bottom:-3px;width:2px;background:#0a0a0a;opacity:.85}
+.callout{margin-top:12px;padding:10px 12px;border-radius:10px;background:#f6f2f2;border:1px solid #ececed;color:var(--tb);font-size:14px;line-height:1.4}.callout b{color:#0a0a0a;display:block;margin-bottom:3px}.callout div b{display:inline;color:#0a0a0a}
 
 /* READABILITY LAYER. Names bold and bright, explanations lighter, sections clearly separated. */
-:root{--mute:#a8abb5}
-h1{font-size:28px;font-weight:800;letter-spacing:-.01em;color:#fff}
-h2{font-size:14px;font-weight:800;letter-spacing:.07em;color:#ffffff;margin:30px 0 10px;padding:8px 10px 8px 12px;background:#131315;border-left:5px solid var(--blue);border-radius:0 10px 10px 0}
-.card{border-color:#2a2b31}
-.card>b:first-child,.card>.row>.grow>b:first-child,h3{font-size:16px;font-weight:700;color:#fff}
-.sub{color:#a8abb5}
-.sub b,.sub strong{color:#fff;font-weight:700}
-label{color:#c4c7d0;font-weight:600}
-.kv span:first-child{color:#c4c7d0}.kv b{color:#fff;font-weight:700}
+:root{--mute:#43454e}
+h1{font-size:28px;font-weight:800;letter-spacing:-.01em;color:#0a0a0a}
+h2{font-size:14px;font-weight:800;letter-spacing:.07em;color:#0a0a0a;margin:30px 0 10px;padding:8px 10px 8px 12px;background:#f4f4f5;border-left:5px solid var(--blue);border-radius:0 10px 10px 0}
+.card{border-color:#f0f0f2}
+.card>b:first-child,.card>.row>.grow>b:first-child,h3{font-size:16px;font-weight:700;color:#0a0a0a}
+.sub{color:#43454e}
+.sub b,.sub strong{color:#0a0a0a;font-weight:700}
+label{color:#2a2d35;font-weight:600}
+.kv span:first-child{color:#2a2d35}.kv b{color:#0a0a0a;font-weight:700}
 /* pricing and key/value rows: name bright and bold, explanation soft, thin lines between rows */
-.pkv{padding:10px 0}.pkv+.pkv{border-top:1px solid #2a2b31}
-.pkv>span{color:#fff;font-weight:700;font-size:15px}.pkv>span .sub{color:#a8abb5;font-weight:400;font-size:13px;margin-top:2px;line-height:1.4}
-.pkv>b{color:#fff;font-weight:800;font-size:15px}
-.pnl{background:#101012;border:1px solid #3a3a40;border-left:4px solid var(--blue);padding:6px 14px 12px}
-.pnl .sub[style]{color:#c4c7d0!important}
-.ssh{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--tb);border-bottom:1px solid #3a3a40;padding:14px 0 6px;margin:6px 0 8px}
-.gr3 span:first-child{color:#c4c7d0}.gr3 b{color:#fff;font-weight:700}
-.drow b{font-size:16px;font-weight:700;color:#fff}.drow .sub{color:#a8abb5}.drow .chev{color:var(--blue);font-weight:700}
-.drow{border-left-color:var(--blue);background:#151517}
+.pkv{padding:10px 0}.pkv+.pkv{border-top:1px solid #f0f0f2}
+.pkv>span{color:#0a0a0a;font-weight:700;font-size:15px}.pkv>span .sub{color:#43454e;font-weight:400;font-size:13px;margin-top:2px;line-height:1.4}
+.pkv>b{color:#0a0a0a;font-weight:800;font-size:15px}
+.pnl{background:#f5f5f5;border:1px solid #eeeeef;border-left:4px solid var(--blue);padding:6px 14px 12px}
+.pnl .sub[style]{color:#2a2d35!important}
+.ssh{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--tb);border-bottom:1px solid #eeeeef;padding:14px 0 6px;margin:6px 0 8px}
+.gr3 span:first-child{color:#2a2d35}.gr3 b{color:#0a0a0a;font-weight:700}
+.drow b{font-size:16px;font-weight:700;color:#0a0a0a}.drow .sub{color:#43454e}.drow .chev{color:var(--blue);font-weight:700}
+.drow{border-left-color:var(--blue);background:#f4f4f5}
 .pill{font-weight:600}
 
-.ctop{text-align:center;margin:6px 0 14px}.av{width:72px;height:72px;border-radius:50%;margin:4px auto 8px;background:#2a1517;border:2px solid var(--blue);color:#fff;font-size:32px;font-weight:700;display:flex;align-items:center;justify-content:center}.ctop h1{margin:0 0 6px}
-.cact{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.ca{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:14px;background:#151517;border:1px solid #3a3a40;color:#fff;font:inherit;font-size:13px;font-weight:700;text-decoration:none;cursor:pointer}.ca i{font-style:normal;font-size:22px}.ca.off{opacity:.35}
+.ctop{text-align:center;margin:6px 0 14px}.av{width:72px;height:72px;border-radius:50%;margin:4px auto 8px;background:#f6f0f1;border:2px solid var(--blue);color:#0a0a0a;font-size:32px;font-weight:700;display:flex;align-items:center;justify-content:center}.ctop h1{margin:0 0 6px}
+.cact{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.ca{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:14px;background:#f4f4f5;border:1px solid #eeeeef;color:#0a0a0a;font:inherit;font-size:13px;font-weight:700;text-decoration:none;cursor:pointer}.ca i{font-style:normal;font-size:22px}.ca.off{opacity:.35}
 .cact.c3{grid-template-columns:repeat(3,1fr)}
 
 /* PRO POLISH: compact, even spacing, one-row tab bar */
 .wrap{padding:12px 14px 80px}
 .top{padding:4px 0 10px}
-.tabs{flex-wrap:nowrap;overflow-x:auto;gap:2px;margin:6px -14px 10px;padding:0 10px;border-bottom:1px solid #2a2b31;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tabs{flex-wrap:nowrap;overflow-x:auto;gap:2px;margin:6px -14px 10px;padding:0 10px;border-bottom:1px solid #f0f0f2;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .tabs::-webkit-scrollbar{display:none}
-.tabs .btn,.tabs .btn.ghost{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 11px;font-size:14px;font-weight:600;color:#9aa6bd;white-space:nowrap;flex:none}
+.tabs .btn,.tabs .btn.ghost{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 11px;font-size:14px;font-weight:600;color:#3b465b;white-space:nowrap;flex:none}
 .tabs .btn.ghost{border-bottom-color:transparent!important}
-.tabs .btn:not(.ghost){color:#fff;background:none}
-.card{padding:12px 14px;margin:8px 0;border-radius:12px;border-color:#262f45;box-shadow:0 1px 0 #0006,0 6px 14px -10px #000a}
+.tabs .btn:not(.ghost){color:#0a0a0a;background:none}
+.card{padding:12px 14px;margin:8px 0;border-radius:12px;border-color:#edeff3;box-shadow:0 1px 0 #0006,0 6px 14px -10px #000a}
 .card .kv{padding:4px 0}
 .drow{padding:10px 12px;margin:6px 0;border-radius:12px;box-shadow:0 1px 0 #0006}
 .acc{margin:6px 0;border-radius:12px}
@@ -124,18 +124,18 @@ h1+.sub,h1+p.sub{margin:0 0 10px}
 .btn{border-radius:10px;padding:11px 15px;font-size:15px;letter-spacing:.005em}.btn.sm{padding:8px 12px;font-size:14px}
 .btn.full{margin-top:10px}
 .btns{gap:8px}
-input,select,textarea{padding:11px 12px;border-radius:10px;border-color:#2a2b31;background:#0c0c0e}
+input,select,textarea{padding:11px 12px;border-radius:10px;border-color:#f0f0f2;background:#f5f5f6}
 input:focus,select:focus,textarea:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px #e0373b33}
 label{margin:10px 0 4px}
 .pill{padding:2px 9px;line-height:1.5}
-.tabs{position:relative;mask-image:linear-gradient(90deg,#000 92%,transparent);-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent)}
+.tabs{position:relative;mask-image:linear-gradient(90deg,#f7f7f7 92%,transparent);-webkit-mask-image:linear-gradient(90deg,#f7f7f7 92%,transparent)}
 .top .btn{position:relative;padding:8px 11px}.top .bn{position:absolute;top:-7px;right:-7px;min-width:19px;text-align:center;padding:1px 5px;font-size:11px;line-height:1.3;box-shadow:0 0 0 2px var(--bg)}.top .row{gap:10px!important}.brand{min-width:0}
 
 /* ROUND 2 POLISH */
-.ic{display:block;flex:none}.top .btn{display:inline-flex;align-items:center;gap:6px;color:#dfe7f5}.ca i{display:flex;color:var(--tb)}.ca.off i{color:inherit}
-.sws{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin:8px 0 10px;padding:3px;background:#131315;border:1px solid #26272c;border-radius:10px}
-.sw2{padding:7px 8px;border:0;border-radius:8px;background:none;color:#a8abb5;font:inherit;font-size:14px;font-weight:700;text-align:center}
-.sw2.on{background:#e0373b;color:#fff}
+.ic{display:block;flex:none}.top .btn{display:inline-flex;align-items:center;gap:6px;color:#09101d}.ca i{display:flex;color:var(--tb)}.ca.off i{color:inherit}
+.sws{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin:8px 0 10px;padding:3px;background:#f4f4f5;border:1px solid #f1f1f2;border-radius:10px}
+.sw2{padding:7px 8px;border:0;border-radius:8px;background:none;color:#43454e;font:inherit;font-size:14px;font-weight:700;text-align:center}
+.sw2.on{background:#e0373b;color:#0a0a0a}
 .tabs{border-bottom:0;margin-bottom:6px}
 .tabs .btn,.tabs .btn.ghost{padding:8px 11px 5px;line-height:1.2;border-bottom-width:3px}
 .days{padding:6px 0;gap:5px}
@@ -154,19 +154,19 @@ input[type=date],input[type=time]{min-width:0;width:100%;max-width:100%;-webkit-
 /* ROUND 3: sleek, squared, quieter */
 :root{--r:5px}
 .card,.drow,.acc,.wkrow,.pnl,.plsum,.cc,.plnote,.msg,.plb{border-radius:var(--r)!important}
-.card{background:#111113;border:1px solid #222327;border-left-width:3px;padding:10px 12px;margin:6px 0;box-shadow:none}
-.card.pnl{background:#0d1320;border-color:#2a2b31;padding:4px 12px 10px}
-.drow{background:#111113;border-color:#222327;padding:9px 12px;margin:5px 0;box-shadow:none}
+.card{background:#f4f4f5;border:1px solid #f2f2f3;border-left-width:3px;padding:10px 12px;margin:6px 0;box-shadow:none}
+.card.pnl{background:#f1f3f7;border-color:#f0f0f2;padding:4px 12px 10px}
+.drow{background:#f4f4f5;border-color:#f2f2f3;padding:9px 12px;margin:5px 0;box-shadow:none}
 .drow b{font-size:15px;font-weight:650}.drow .sub{font-size:12.5px}
-.acc{background:#111113;border-color:#222327;margin:5px 0}
-h2{background:none;border:0;border-bottom:1px solid #2a2b31;border-radius:0;padding:0 0 6px;margin:20px 0 8px;font-size:12px;letter-spacing:.09em;color:#9a9ca6;font-weight:700}
+.acc{background:#f4f4f5;border-color:#f2f2f3;margin:5px 0}
+h2{background:none;border:0;border-bottom:1px solid #f0f0f2;border-radius:0;padding:0 0 6px;margin:20px 0 8px;font-size:12px;letter-spacing:.09em;color:#50525b;font-weight:700}
 h1{font-size:24px;margin:4px 0 2px}
 h3,.card>b:first-child,.card>.row>.grow>b:first-child{font-size:15px;font-weight:650;line-height:1.3}
 .btn,.btn.sm,.chip,.plchip,.ca,input,select,textarea,.pill,.opt,.day,.sws,.sw2,.seg,.seg button,.thumbs img,.tl{border-radius:var(--r)!important}
 .pill{padding:1px 8px;font-size:11.5px;font-weight:650;letter-spacing:.02em}
 .btn{padding:10px 14px}.btn.sm{padding:7px 11px}
 .sws{padding:2px;gap:2px;margin:8px 0}.sw2{padding:6px 8px;border-radius:4px!important}
-.ca{padding:9px 4px;background:#111113;border-color:#2a2b31}
+.ca{padding:9px 4px;background:#f4f4f5;border-color:#f0f0f2}
 .days{gap:4px}
 .top{padding:2px 0 8px}
 .tabs .btn,.tabs .btn.ghost{font-size:13.5px;padding:8px 10px 5px}
@@ -176,44 +176,44 @@ h3,.card>b:first-child,.card>.row>.grow>b:first-child{font-size:15px;font-weight
 label{font-size:12.5px;margin:9px 0 3px}
 
 /* THEME: red, white and black */
-:root{--blue:#8b8f9a;--tb:#f0f2f6}
+:root{--blue:#5b5f68;--tb:#080a0e}
 a,.link{color:#ff6b6e}
-.tabs .btn:not(.ghost){border-bottom-color:#e0373b!important;color:#fff}
-.seg button.on,.sw2.on{background:#e0373b;color:#fff}
-.steps span.now{background:#e0373b;color:#fff}
+.tabs .btn:not(.ghost){border-bottom-color:#e0373b!important;color:#0a0a0a}
+.seg button.on,.sw2.on{background:#e0373b;color:#0a0a0a}
+.steps span.now{background:#e0373b;color:#0a0a0a}
 .pnl{border-left-color:#e0373b}
-h2{border-bottom-color:#2a2b31;color:#a8abb5}
-.av{background:#2a1517;border-color:#e0373b}
-.ca i{color:#fff}
+h2{border-bottom-color:#f0f0f2;color:#43454e}
+.av{background:#f6f0f1;border-color:#e0373b}
+.ca i{color:#0a0a0a}
 .drow .chev{color:#e0373b}
 .chk input,input[type=checkbox],input[type=radio]{accent-color:#e0373b}
 input:focus,select:focus,textarea:focus{border-color:#e0373b;box-shadow:0 0 0 3px #e0373b33}
-body{background:#09090b}
+body{background:#f5f5f7}
 
 /* ROUND 4: room to breathe, clear sections, red/white/black like the brochures */
 body{line-height:1.5}
 .wrap{padding:12px 16px 90px}
-h1{font-size:26px;font-weight:800;color:#fff;margin:10px 0 4px}
+h1{font-size:26px;font-weight:800;color:#0a0a0a;margin:10px 0 4px}
 h1::after{content:'';display:block;width:34px;height:4px;background:#e0373b;margin-top:8px}
 .ctop h1::after{margin:8px auto 0}
 h1+.sub,h1+p.sub{margin:10px 0 14px}
-h2{display:flex;align-items:center;gap:9px;margin:32px 0 12px;padding:0 0 8px;border-bottom:1px solid #2a2b31;color:#fff;font-size:13px;font-weight:800;letter-spacing:.09em}
+h2{display:flex;align-items:center;gap:9px;margin:32px 0 12px;padding:0 0 8px;border-bottom:1px solid #f0f0f2;color:#0a0a0a;font-size:13px;font-weight:800;letter-spacing:.09em}
 h2::before{content:'';flex:none;width:9px;height:9px;background:#e0373b}
-.card{background:#151618;border:1px solid #26272c;border-left-width:3px;padding:14px 14px;margin:12px 0}
-.card .card,.acc .card,.cc,.plnote{background:#1b1c1f;border:0;border-left:3px solid #4a4b52;margin:12px 0;padding:10px 12px}
-.card.pnl{background:#111214;padding:8px 14px 14px}
-.drow{background:#151618;padding:12px 14px;margin:10px 0;gap:12px}
+.card{background:#f4f4f5;border:1px solid #f1f1f2;border-left-width:3px;padding:14px 14px;margin:12px 0}
+.card .card,.acc .card,.cc,.plnote{background:#f3f3f4;border:0;border-left:3px solid #ececed;margin:12px 0;padding:10px 12px}
+.card.pnl{background:#f4f5f5;padding:8px 14px 14px}
+.drow{background:#f4f4f5;padding:12px 14px;margin:10px 0;gap:12px}
 .drow b{font-size:15px}.drow .sub{display:block;margin-top:3px;line-height:1.45}
-.acc{margin:10px 0;background:#151618}
+.acc{margin:10px 0;background:#f4f4f5}
 .accin{padding:4px 14px 14px}
 .sub{line-height:1.5}
 .card .sub{margin-top:3px}
 .card .kv,.card .pkv{padding:8px 0}
-.card .kv+.kv{border-top:1px solid #232428}
+.card .kv+.kv{border-top:1px solid #f1f2f3}
 .btns{gap:10px;margin-top:14px}
 .btn.full{margin-top:14px}
 .row{gap:12px}
-hr,.lrow{border-color:#26272c}
+hr,.lrow{border-color:#f1f1f2}
 .days{padding:8px 0 4px}
 .plsum{padding:10px 12px;margin:10px 0}
 label{margin:14px 0 5px}
@@ -224,20 +224,49 @@ label{margin:14px 0 5px}
 
 /* ROUND 5: no side stripes, square boxes, slightly rounded buttons */
 :root{--r:3px}
-.card,.acc,.drow,.wkrow,.pnl,.card.st-scheduled,.card.st-working,.card.st-done,.card.okc{border-left:1px solid #26272c!important;border-radius:3px!important}
+.card,.acc,.drow,.wkrow,.pnl,.card.st-scheduled,.card.st-working,.card.st-done,.card.okc{border-left:1px solid #f1f1f2!important;border-radius:3px!important}
 .card.warn,.lcard,.al,.acc.on{border:1px solid #a02a2f!important}
-.al.rd{border:1px solid #26272c!important}
+.al.rd{border:1px solid #f1f1f2!important}
 .card .card,.acc .card,.cc,.plnote{border-left:0!important;border-radius:3px!important}
-.pnl{border:1px solid #26272c!important}
+.pnl{border:1px solid #f1f1f2!important}
 .btn,.btn.sm,.chip,.plchip,.ca,.opt,.day,.sw2,.seg,.seg button{border-radius:8px!important}
 .sws{border-radius:8px!important}
 .pill{border-radius:3px!important}
-.acc{border-color:#26272c!important}
+.acc{border-color:#f1f1f2!important}
 
 /* decision buttons: gray, only the icon is colored */
-.btn.dec,.btn.dec.ok,.btn.dec.no{display:inline-flex;align-items:center;gap:7px;background:#26272c!important;color:#f0f0f4!important;border:1px solid #3a3b42!important;font-weight:650}
+.btn.dec,.btn.dec.ok,.btn.dec.no{display:inline-flex;align-items:center;gap:7px;background:#f1f1f2!important;color:#0a0a0e!important;border:1px solid #eeeeef!important;font-weight:650}
 .btn.dec .cx{font-style:normal;font-size:17px;font-weight:800;line-height:1}
 .btn.dec .cx.g{color:#3fc27a}.btn.dec .cx.x{color:#ff5a5f}
+
+/* LIGHT THEME: black header band, light page, white cards */
+:root{--bg:#f2f2f3;--card:#ffffff;--line:#dcdce0;--ink:#0b0b0c;--mute:#5b5b62;--tb:#0b0b0c}
+html,body{background:#f2f2f3;color:#0b0b0c}
+.btn,.bn,.tl b,.tg,.thumbs .x,.gr .gb,.tag,.plb,.wkchip,.wkleg span,.wkg i u,.steps span.now,.sw2.on,.seg button.on,.day.on,.day.on b,.day.on span{color:#fff!important}
+.btn:not(.ghost):not(.dec){background:#d3252b}
+.btn.ghost,.btn.ghost.sm{color:#0b0b0c!important;background:#fff;border:1px solid #cfcfd4}
+.btn.dec,.btn.dec.ok,.btn.dec.no{background:#efeff1!important;color:#0b0b0c!important;border:1px solid #cfcfd4!important}
+.btn.dec .cx.g{color:#1f8a4c}.btn.dec .cx.x{color:#d3252b}
+.top{background:#0b0b0c;margin:-12px -16px 0;padding:12px 16px 10px;border-bottom:2px solid #d3252b}
+.brand b{color:#ff5d62}.brand .sub{color:#a6a6ad}
+.top .btn,.top .btn.ghost{background:transparent;border:1px solid #3a3a40;color:#e6e6ea!important}
+.tabs{background:#0b0b0c;margin:0 -16px 14px;padding:0 12px;border-bottom:0;-webkit-mask-image:none;mask-image:none}
+.tabs .btn,.tabs .btn.ghost{background:none;border:0;border-bottom:3px solid transparent;color:#a6a6ad!important}
+.tabs .btn:not(.ghost){color:#fff!important;border-bottom-color:#d3252b!important}
+.tabs .btn.ghost{border-bottom-color:transparent!important}
+h1,h2{color:#0b0b0c}h2{border-bottom-color:#cfcfd4}
+.card,.drow,.acc,.wkrow{background:#fff;border-color:#dcdce0!important}
+.card .card,.acc .card,.cc,.plnote{background:#f5f5f6}
+.card.pnl{background:#fff}
+.card.warn,.lcard,.al,.acc.on{border-color:#d3252b!important}
+input,select,textarea{background:#fff;color:#0b0b0c;border-color:#cfcfd4}
+.drow b,.kv b,.pkv>span,.pkv>b,.gr3 b,.sub b,.card>b:first-child,h3{color:#0b0b0c}
+.sub,label{color:#5b5b62}
+.day{background:#fff;color:#0b0b0c;border-color:#cfcfd4}.day.on{background:#d3252b;border-color:#d3252b}
+.sws{background:#e6e6e8;border-color:#d0d0d4}.sw2{color:#3a3a40}.sw2.on{background:#d3252b}
+.ca{background:#fff;border-color:#cfcfd4;color:#0b0b0c}.ca i{color:#d3252b}
+.av{background:#fdecec;color:#0b0b0c}
+a,.link{color:#c4262c}
 </style></head><body><div class="wrap" id="app"><p class="sub">Loading…</p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -732,7 +761,7 @@ const priceFor=c=>baseFor(c.size)+(c.eyes&&c.eyes!=='off'?PRICES.eyes:0);
 function breakdown(it){
   const c=S.cars.find(x=>x.id===it.car);if(!c)return '';
   const due=dueOf(c.id),base=effBase(c.size),eyes=c.eyes&&c.eyes!=='off';
-  return `<div class="card" style="background:#121214"><b>What you get and what it costs</b>
+  return `<div class="card" style="background:#f4f4f5"><b>What you get and what it costs</b>
   <div class="kv"><span style="color:var(--ink)">Standard turn: wash, vacuum, wipe surfaces, trash, fuel check</span><span>${base} min</span></div>
   ${eyes?`<div class="kv"><span style="color:var(--ink)">Eyes &amp; Ears check (includes tire pressure)</span><span>5 min</span></div>`:''}
   ${due.map(t=>`<div class="kv"><span style="color:var(--ink)">${esc(t.label)} <span class="sub">(your task, ${({every:'every turn',once:'next turn only',weekly:'weekly',monthly:'monthly'})[t.freq||'every']})</span></span><span>${t.mins} min</span></div>`).join('')}
@@ -759,7 +788,7 @@ function itemCard(it,i){
   <div class="sub">${it.rd&&it.rm!=null?(()=>{const t=claimT(it.rd,it.rm,22),e=claimT(it.rd,it.rm,24),p=effPick(it,b.day);return 'Your Turo damage claim window closes '+dlab(e.day)+' at '+fmt(e.min)+'. Chance will be done by <b style="color:var(--ink)">'+dlab(t.day)+' at '+fmt(t.min)+'</b> at the latest (22 hours after the trip ends), and aims to be done sooner.'+(p<it.pick?' That is earlier than your pick-up time, so he will plan to finish by '+fmt(p)+'.':'')})():'Required. This is the trip end time shown in the Turo app, not when the guest dropped the car off.'}</div>
   <div class="two"><div><label>Car is ready / back at</label><select id="b_early${i}" onchange="bfChange()">${timeOpts(it.early,S.set.start_min,S.set.end_min-30)}</select></div>
   <div><label>Guest picks it up at</label><select id="b_pick${i}" onchange="bfChange()">${timeOpts(it.pick,S.set.start_min+30,S.set.end_min+240)}</select></div></div>
-  ${ch&&ch.length?`<div class="sub" style="margin-top:8px">Tap a ready time. <span style="color:#5ad17a">Green</span> fits easily, <span style="color:#f0b429">amber</span> pushes other stops, red is full.</div><div class="chips">${ch.map(x=>`<button class="chip c${x.level[0]}" ${x.level==='red'?'disabled':''} onclick="bfTime(${i},${x.t})">${fmt(x.t)}</button>`).join('')}</div>`:''}
+  ${ch&&ch.length?`<div class="sub" style="margin-top:8px">Tap a ready time. <span style="color:#5ad17a">Green</span> fits easily, <span style="color:#a16a00">amber</span> pushes other stops, red is full.</div><div class="chips">${ch.map(x=>`<button class="chip c${x.level[0]}" ${x.level==='red'?'disabled':''} onclick="bfTime(${i},${x.t})">${fmt(x.t)}</button>`).join('')}</div>`:''}
   ${sg&&sg>it.pick?`<div class="sub" style="color:var(--ink);margin-top:8px">With that ready time, the earliest pick-up Chance can promise is <b>${fmt(sg)}</b>. <button class="link" onclick="bfPickAt(${i},${sg})">Use it</button></div>`:''}
   ${fr&&fr.level==='red'&&!(b.fit&&b.fit.error)?`<div class="sub late" style="margin-top:8px">This one doesn’t fit at those times.</div>`:''}
   <div class="two"><div><label>Fuel level now</label><select onchange="S.bf.items[${i}].fuel=this.value">${FUELS.map(x=>`<option value="${x[0]}" ${it.fuel===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></div><div></div></div>
@@ -852,7 +881,7 @@ function boardView(){
   h+=hereCard();
   if(S.sp)h+=spCard();
   {const rd=P.filter(p=>!p.b.shop&&(p.b.raw||{}).dropped_at);if(rd.length&&S.day===todayS()&&!S.active)h+=`<div class="card okc"><b>Dropped off and ready</b><div class="sub">Start any of these early if you like.</div>${rd.map(p=>{const r=p.b.raw||{},c=p.b.cars||{};return `<div class="row" style="margin-top:8px"><div class="grow"><b>${esc(c.name)}</b><div class="sub">${esc(((c.profiles||{}).name)||'')} · dropped off ${fmtT(r.dropped_at)} · deadline ${fmt(p.b.deadline)}</div></div><button class="btn sm" onclick="startAsk('${p.b.id}')">Start</button></div>`}).join('')}</div>`}
-  if(P.length)h+=`<div id="bmap" style="height:220px;border-radius:12px;margin:10px 0;overflow:hidden;background:#161616"></div>`;
+  if(P.length)h+=`<div id="bmap" style="height:220px;border-radius:12px;margin:10px 0;overflow:hidden;background:#f4f4f5"></div>`;
   if(P.length){const u=routeUrl(P);if(u)h+=`<div class="btns" style="margin:10px 0"><a class="btn sm" href="${u}" target="_blank" rel="noopener" style="text-decoration:none">Open the whole day in Google Maps</a></div>`}
   if(S.active&&S.active.day===S.day)h+=`<div class="card okc"><div class="row"><span class="dot"></span><div class="grow"><b>Working now: ${esc(S.active.cars.name)}</b><div class="sub">Started ${fmtT(S.active.started_at)}. The stops below start after you finish this one.</div></div><button class="btn sm" onclick="nav('turn')">Open report</button></div></div>`;
   h+=P.map((p,i)=>{const c=p.b.cars,prev=P[i-1];if(p.b.shop)return shopStop(p,i,prev);const parts=workParts(c);
@@ -864,7 +893,7 @@ function boardView(){
     <div class="kv" style="border-top:1px solid var(--line);margin-top:3px;padding-top:3px"><b>Total work</b><b>${p.b.mins} min</b></div>
     <div class="sub" style="color:var(--ink);margin-top:4px"><b>Timing:</b> ${fmt(p.st)} to ${fmt(p.en)}. Deadline ${fmt(p.b.deadline)}${p.b.pickup&&p.b.pickup!==p.b.deadline?' (guest picks up '+fmt(p.b.pickup)+')':''}, ${p.late>0?`<span class="late">${p.late} min too late</span>`:`${p.spare} min to spare`}.</div>${(()=>{const r=p.b.raw||{};if(!r.ret_day)return '<div class="sub">Trip end time not logged yet.</div>';const t=claimT(r.ret_day,r.ret_min,22);return '<div class="sub" style="margin-top:4px">Trip ended '+dlab(r.ret_day)+' '+fmt(r.ret_min)+'. Update due by '+dlab(t.day)+' '+fmt(t.min)+'.</div>'})()}
     ${expNotes(S.cars.find(x=>x.id===c.id)||c)}<div class="kv" style="margin-top:6px"><span>Parked at</span><span style="text-align:right">${esc(c.addr||'No address')}${c.spot?', '+esc(c.spot):''}</span></div>
-    ${(()=>{const r=p.b.raw||{},hd=(r.heads_up||[]).map(k=>(HEADS.find(h=>h[0]===k)||[0,k])[1]);return (r.fuel&&r.fuel!=='unsure'?`<div class="kv"><span>Fuel level now</span><span>${(FUELS.find(x=>x[0]===r.fuel)||[0,r.fuel])[1]}</span></div>`:'')+(hd.length?`<div class="kv"><span>Heads-up from host</span><span style="text-align:right;color:#f0b429">${hd.join(', ')}</span></div>`:'')+(r.notes?`<div class="kv"><span>Host’s note</span><span style="text-align:right">${esc(r.notes)}</span></div>`:'')})()}
+    ${(()=>{const r=p.b.raw||{},hd=(r.heads_up||[]).map(k=>(HEADS.find(h=>h[0]===k)||[0,k])[1]);return (r.fuel&&r.fuel!=='unsure'?`<div class="kv"><span>Fuel level now</span><span>${(FUELS.find(x=>x[0]===r.fuel)||[0,r.fuel])[1]}</span></div>`:'')+(hd.length?`<div class="kv"><span>Heads-up from host</span><span style="text-align:right;color:#a16a00">${hd.join(', ')}</span></div>`:'')+(r.notes?`<div class="kv"><span>Host’s note</span><span style="text-align:right">${esc(r.notes)}</span></div>`:'')})()}
     ${c.lockbox?`<div class="kv"><span>Lockbox / gate</span><span>${esc(c.lockbox)}</span></div>`:''}${c.instructions?`<div class="kv"><span>Instructions</span><span style="text-align:right">${esc(c.instructions)}</span></div>`:''}
     </div>`:''}
     <div class="row" style="margin-top:10px;flex-wrap:wrap">${(()=>{const id=p.b.id,live=S.day===todayS()&&!S.active,r=p.b.raw||{},open=S.more===id,nav=c.addr?`<a class="btn ghost sm" href="${mapsNav(c.addr)}" target="_blank" rel="noopener" style="text-decoration:none">Navigate</a>`:'';
@@ -1056,7 +1085,7 @@ function plannerView(){
   const nLate=showP.filter(p=>p.late>0).length,drv=showP.reduce((a,p)=>a+(p.drive||0),0);
   const strip2=showP.length?`<div class="card" style="border-left:4px solid ${nLate?'#e5484d':'#2fa866'}"><div class="row"><div class="grow"><b>${showP.length} stop${showP.length>1?'s':''} · done ${fmt(showP[showP.length-1].en)}</b><div class="sub">${drv} min driving · ${nLate?'<span class="late">'+nLate+' running late</span>':'nobody late'} · ${miss?'<span class="late">'+miss+' past the 22-hour target</span>':'all inside the 22-hour target'}${PZ.P?' · includes your picks':''}</div></div><span class="pill ${nLate?'red':'grn'}">${nLate?'Conflicts':'On track'}</span></div></div>`:'';
   const chart=showP.length?`<div class="card"><b>Your day${PZ.P?' with your picks':''}</b>${head1}${dayLine(showP,PZ.P?PZ.base:null,PZ.P?PZ.ids:null,meta,'',day)}</div>`:'<div class="card sub">No stops on this day.</div>';
-  const map=P.length?`<div id="bmap" style="height:200px;border-radius:12px;margin:10px 0;overflow:hidden;background:#161616"></div>`:'';
+  const map=P.length?`<div id="bmap" style="height:200px;border-radius:12px;margin:10px 0;overflow:hidden;background:#f4f4f5"></div>`:'';
   // best order
   let best='';
   if(P.length>=2&&P.length<=7&&!S.active){
@@ -1158,9 +1187,9 @@ function puzzleView(day,P0){
   const lateIds=[...Z.cur.late];
   let sum='';
   if(!inc.length)sum='<div class="card sub">Add things above. I will show what each one does to the rest of your day.</div>';
-  else if(!lateIds.length||lateIds.every(id=>Z.base.late.has(id)))sum=`<div class="card" style="border-left:4px solid #2fa866"><b style="color:#7ddc8a">Everything you picked fits.</b><div class="sub">${inc.length} added · done around ${fmt(Z.cur.P[Z.cur.P.length-1].en)}</div></div>`;
-  else sum=`<div class="card" style="border-left:4px solid #e5484d"><b style="color:#ff8a8a">${lateIds.length} conflict${lateIds.length>1?'s':''} with these picks</b>${lateIds.map(id=>{const p=Z.cur.P.find(x=>x.b.id===id),cs=(Z.causes[id]||[]).map(k=>esc(C.find(c=>c.key===k).name));return `<div class="sub" style="color:var(--ink);margin-top:6px"><b>${esc(Z.nameOf(id))}</b> would be ${Math.round(p.late)} min past its ${fmt(p.b.deadline)} deadline${cs.length?'. Caused by: '+cs.join(' + '):''}.</div>`}).join('')}</div>`;
-  const cl=Z.clash.length?`<div class="card" style="border-left:4px solid #e0a63a"><b style="color:#ffcc66">These clash if you pick both</b>${Z.clash.map(x=>`<div class="sub" style="color:var(--ink);margin-top:6px">${esc(x.a.name)} + ${esc(x.b.name)} \u2192 ${x.who.map(Z.nameOf).map(esc).join(', ')} goes late</div>`).join('')}</div>`:'';
+  else if(!lateIds.length||lateIds.every(id=>Z.base.late.has(id)))sum=`<div class="card" style="border-left:4px solid #2fa866"><b style="color:#1f7a45">Everything you picked fits.</b><div class="sub">${inc.length} added · done around ${fmt(Z.cur.P[Z.cur.P.length-1].en)}</div></div>`;
+  else sum=`<div class="card" style="border-left:4px solid #e5484d"><b style="color:#b3262b">${lateIds.length} conflict${lateIds.length>1?'s':''} with these picks</b>${lateIds.map(id=>{const p=Z.cur.P.find(x=>x.b.id===id),cs=(Z.causes[id]||[]).map(k=>esc(C.find(c=>c.key===k).name));return `<div class="sub" style="color:var(--ink);margin-top:6px"><b>${esc(Z.nameOf(id))}</b> would be ${Math.round(p.late)} min past its ${fmt(p.b.deadline)} deadline${cs.length?'. Caused by: '+cs.join(' + '):''}.</div>`}).join('')}</div>`;
+  const cl=Z.clash.length?`<div class="card" style="border-left:4px solid #e0a63a"><b style="color:#8a5a00">These clash if you pick both</b>${Z.clash.map(x=>`<div class="sub" style="color:var(--ink);margin-top:6px">${esc(x.a.name)} + ${esc(x.b.name)} \u2192 ${x.who.map(Z.nameOf).map(esc).join(', ')} goes late</div>`).join('')}</div>`:'';
   const bc=Z.bestC&&Z.bestC.ks.length?`<div class="card" style="border-left:4px solid #e0373b"><b>Most you can fit with nobody late</b><div class="sub" style="color:var(--ink)">${Z.bestC.ks.length===C.length?'All '+C.length+' fit together.':Z.bestC.ks.length+' of '+C.length+': '+Z.bestC.ks.map(k=>esc(C.find(c=>c.key===k).name)).join(', ')+'.'}</div><button class="btn sm" style="margin-top:8px" onclick="pzSet(${JSON.stringify(Z.bestC.ks).replace(/"/g,"'")})">Use this</button></div>`:(C.length?'<div class="card sub">None of these fit without making someone late.</div>':'');
   const acc=inc.some(k=>k[0]==='r')?`<button class="btn full" onclick="pzAccept()">Accept the ${inc.filter(k=>k[0]==='r').length} picked request${inc.filter(k=>k[0]==='r').length>1?'s':''}</button>`:'';
   const html=`<h2>Try combinations</h2><div class="card sub" style="padding:8px 12px">Tap + Add on anything. The chart and conflicts below update with all of your picks together.</div>${rows}${sum}${cl}${bc}${inc.length?`<div class="btns" style="margin:8px 0"><button class="btn ghost sm" onclick="pzSet([])">Clear picks</button></div>`:''}${acc}`;
@@ -1298,7 +1327,7 @@ function plannerView2(){
   const ovr=(p,h)=>{const r=p.b.raw||(p.b.cand||{});const t=r.ret_day?claimT(r.ret_day,r.ret_min,h):null;return !!t&&!p.b.isBreak&&(t.day<day||(t.day===day&&p.en>t.min))};
   const miss=P.filter(p=>ovr(p,22)).length,hardN=P.filter(p=>ovr(p,23)).length;
   const RP=P.filter(p=>!p.b.isBreak);const sum=RP.length?`<div class="plsum ${late.length||miss||hardN?'bad':'ok'}"><b>${RP.length} stop${RP.length>1?'s':''} · done ${fmt(RP[RP.length-1].en)}</b><span>${P.reduce((a,p)=>a+(p.drive||0),0)} min driving</span>${(()=>{const lp=RP[RP.length-1],hb=S.homeD&&lp&&lp.b.loc&&S.homeD[lp.b.loc];return hb?`<span>home about ${fmt(lp.en+hb)}</span>`:''})()}${late.length?`<span class="late">${late.length} late</span>`:'<span>on time</span>'}${miss?`<span class="late">${miss} past 22 hrs</span>`:''}${hardN?`<span class="late">\u26d4 ${hardN} past the 23-hour limit</span>`:''}</div>`:'';
-  const lvBar=(()=>{const f=RP[0];if(!f||!f.fromHome)return '';const set=S.leave[day]!=null,L=set?S.leave[day]:Math.round(f.st-f.drive);return `<div class="card" style="padding:7px 12px;margin:6px 0"><div class="row"><div class="grow"><small style="color:var(--mut)">Leave home${set?' (you set this)':''}</small><div style="font-weight:700;font-size:15px">${fmt(L)} <span class="sub" style="font-weight:400">\u00b7 ${f.drive} min drive</span></div>${set&&f.wait>=5?`<div class="sub" style="color:#ffcc66">The first car is not ready until ${fmt(Math.round(f.st))}, so you would wait ${Math.round(f.wait)} min.</div>`:''}</div><button class="btn ghost sm" onclick="plLeave(-15)">\u2212 15</button><button class="btn ghost sm" onclick="plLeave(15)">+ 15</button>${set?'<button class="btn ghost sm" onclick="plLeaveClear()">Auto</button>':''}</div></div>`})();
+  const lvBar=(()=>{const f=RP[0];if(!f||!f.fromHome)return '';const set=S.leave[day]!=null,L=set?S.leave[day]:Math.round(f.st-f.drive);return `<div class="card" style="padding:7px 12px;margin:6px 0"><div class="row"><div class="grow"><small style="color:var(--mut)">Leave home${set?' (you set this)':''}</small><div style="font-weight:700;font-size:15px">${fmt(L)} <span class="sub" style="font-weight:400">\u00b7 ${f.drive} min drive</span></div>${set&&f.wait>=5?`<div class="sub" style="color:#8a5a00">The first car is not ready until ${fmt(Math.round(f.st))}, so you would wait ${Math.round(f.wait)} min.</div>`:''}</div><button class="btn ghost sm" onclick="plLeave(-15)">\u2212 15</button><button class="btn ghost sm" onclick="plLeave(15)">+ 15</button>${set?'<button class="btn ghost sm" onclick="plLeaveClear()">Auto</button>':''}</div></div>`})();
   // problems
   const prob=late.length?`<div class="plprob">${late.map(p=>`<button onclick="plSel('${p.b.id}')"><i></i>${nm(p)} ${Math.round(p.late)} min late${ovr(p,23)?' \u26d4 past the 23-hour limit':ovr(p,22)?' (past 22 hrs)':''}<span>Fix</span></button>`).join('')}</div>`:'';
   // pending chips
@@ -1327,7 +1356,7 @@ function plannerView2(){
     /* flags removed: details live inside the blocks */
     false&&Object.keys(fl).forEach(k=>{h+=`<div class="plf ${fl[k]}" style="top:${y(+k)-6}px"><i>\u2691</i><small>${fmt(+k).replace(':00','').replace(' ','')}</small></div>`});
     {const R2=P.filter(p=>!p.b.isBreak),lp=R2[R2.length-1],hb=lp&&S.homeD&&lp.b.loc&&S.homeD[lp.b.loc];if(hb)h+=`<div class="pldr" style="top:${y(lp.en)}px;height:${hb*PX}px"><span>${hb} min home \u00b7 there about ${fmt(lp.en+hb).replace(':00','')}</span></div>`}
-    h+='</div></div><div class="plkey"><span class="k" style="background:#3a3f4a"></span>done <span class="k g"></span>fits <span class="k a"></span>pushed <span class="k r"></span>late <span class="k n"></span>+ not booked yet<br>Deadline = the 22-hour target after the trip ended. If the next guest picks up sooner than that, it is 2 hours before the pick-up.</div>';
+    h+='</div></div><div class="plkey"><span class="k" style="background:#d4d4d8"></span>done <span class="k g"></span>fits <span class="k a"></span>pushed <span class="k r"></span>late <span class="k n"></span>+ not booked yet<br>Deadline = the 22-hour target after the trip ended. If the next guest picks up sooner than that, it is 2 hours before the pick-up.</div>';
     grid=h}
   // editor
   let ed='';
@@ -1338,8 +1367,8 @@ function plannerView2(){
     const spc=isC&&cd&&cd.kind==='special'&&cd.deadline_min;const win=spc?`Earliest start ${fmt(cd.time_min)} · guest pick-up ${fmt(cd.deadline_min)}`:isC?`Host asked for ${fmt(b.earliest)} · done by ${fmt(b.deadline)}`:(()=>{const E=b.earliest!=null?b.earliest:raw.earliest,K=b.pickup!=null?b.pickup:raw.deadline,ok=x=>x!=null&&isFinite(x),o=[];if(ok(E))o.push('Ready '+fmt(E));if(ok(K))o.push('guest pick-up '+fmt(K));if(!o.length&&cd&&cd.time_min!=null)o.push((KIND[cd.kind]||'Request')+' · asked for '+fmt(cd.time_min));return o.join(' · ')||(KIND[(cd||{}).kind]||'Request')})();
     ed=`<div class="card pled" id="pl_ed"><div class="row"><b class="grow">${isB?'\u23f8 ':''}${isC?'<span class="plus">+</span>':''}${esc(car.name||'Stop')}${(car.profiles||{}).name?' · '+esc(car.profiles.name):''}</b><button class="btn ghost sm" onclick="S.sel=null;render()">Close</button></div>
     <div class="sub">${isB?'Break \u00b7 '+b.mins+' min':win}${!isB&&b.want&&!spc?' · <b style="color:var(--ink)">host wants it done by '+fmt(b.want)+'</b>'+(sp.en>b.want?' (this plan misses it by '+Math.round(sp.en-b.want)+' min)':' (this plan meets it)'):''}${!isB&&t?' · 22-hour target '+(t.day===day?fmt(t.min):dlab(t.day)+' '+fmt(t.min)):''}</div>
-    ${spc?`<div class="pldue"><div>Deadline <b>${fmt(cd.deadline_min-120)}</b> <small>(2 hours before the ${fmt(cd.deadline_min)} pick-up)</small></div><div>${cd.want_by?'Host wants it done by <b>'+fmt(cd.want_by)+'</b>':'Host has no preferred time'}</div><div class="${sp.en<=cd.deadline_min-120?(cd.want_by&&sp.en>cd.want_by?'am':'ok'):'bad'}">This plan finishes <b>${fmt(Math.round(sp.en))}</b>: ${sp.en>cd.deadline_min-120?Math.round(sp.en-(cd.deadline_min-120))+' min past the must-be-done time':(Math.round(cd.deadline_min-120-sp.en))+' min before the must-be-done time'}${cd.want_by?(sp.en<=cd.want_by?', and meets the host\u2019s wish':', and misses the host\u2019s wish by '+Math.round(sp.en-cd.want_by)+' min'):''}.</div></div>`:''}<div class="sub" style="color:${sp.late>0?'#ff8a8a':'#7ddc8a'}">${ovr(sp,23)?'\u26d4 Would finish '+fmt(sp.en)+', past the 23-hour limit. That is the absolute latest, so this cannot stay here.':sp.late>0?'Would finish '+fmt(sp.en)+', '+Math.round(sp.late)+' min too late'+(ovr(sp,22)?' (past 22 hrs, still inside the 23-hour limit)':''):'Planned '+fmt(sp.st)+' to '+fmt(sp.en)+(b.want&&sp.en>b.want?' · inside the limit of '+fmt(b.deadline):' · on time')}</div>
-    <div class="plstep"><button class="btn ghost" ${lkd?'disabled':''} onclick="plPin('${b.id}',-15)">\u2212 15</button><div><small>${lkd?'Locked at':pinned?'You set the start':'Start (drag a block, or tap \u2212/+)'}</small><b>${fmt(Math.round(pinned?pins[b.id]:sp.st))}</b>${pinned&&Math.round(sp.st)>pins[b.id]+4?`<small style="color:#ffcc66">Earliest it can really start: ${fmt(Math.round(sp.st))} (the stop before, plus the drive)</small>`:''}</div><button class="btn ghost" ${lkd?'disabled':''} onclick="plPin('${b.id}',15)">+ 15</button></div>
+    ${spc?`<div class="pldue"><div>Deadline <b>${fmt(cd.deadline_min-120)}</b> <small>(2 hours before the ${fmt(cd.deadline_min)} pick-up)</small></div><div>${cd.want_by?'Host wants it done by <b>'+fmt(cd.want_by)+'</b>':'Host has no preferred time'}</div><div class="${sp.en<=cd.deadline_min-120?(cd.want_by&&sp.en>cd.want_by?'am':'ok'):'bad'}">This plan finishes <b>${fmt(Math.round(sp.en))}</b>: ${sp.en>cd.deadline_min-120?Math.round(sp.en-(cd.deadline_min-120))+' min past the must-be-done time':(Math.round(cd.deadline_min-120-sp.en))+' min before the must-be-done time'}${cd.want_by?(sp.en<=cd.want_by?', and meets the host\u2019s wish':', and misses the host\u2019s wish by '+Math.round(sp.en-cd.want_by)+' min'):''}.</div></div>`:''}<div class="sub" style="color:${sp.late>0?'#b3262b':'#1f7a45'}">${ovr(sp,23)?'\u26d4 Would finish '+fmt(sp.en)+', past the 23-hour limit. That is the absolute latest, so this cannot stay here.':sp.late>0?'Would finish '+fmt(sp.en)+', '+Math.round(sp.late)+' min too late'+(ovr(sp,22)?' (past 22 hrs, still inside the 23-hour limit)':''):'Planned '+fmt(sp.st)+' to '+fmt(sp.en)+(b.want&&sp.en>b.want?' · inside the limit of '+fmt(b.deadline):' · on time')}</div>
+    <div class="plstep"><button class="btn ghost" ${lkd?'disabled':''} onclick="plPin('${b.id}',-15)">\u2212 15</button><div><small>${lkd?'Locked at':pinned?'You set the start':'Start (drag a block, or tap \u2212/+)'}</small><b>${fmt(Math.round(pinned?pins[b.id]:sp.st))}</b>${pinned&&Math.round(sp.st)>pins[b.id]+4?`<small style="color:#8a5a00">Earliest it can really start: ${fmt(Math.round(sp.st))} (the stop before, plus the drive)</small>`:''}</div><button class="btn ghost" ${lkd?'disabled':''} onclick="plPin('${b.id}',15)">+ 15</button></div>
     ${isB?`<div class="plstep"><button class="btn ghost" onclick="plBrkLen('${b.id}',-15)">\u2212 15</button><div><small>Break length</small><b>${b.mins} min</b></div><button class="btn ghost" onclick="plBrkLen('${b.id}',15)">+ 15</button></div>`:''}
     <div class="btns" style="margin-top:8px;flex-wrap:wrap">${isB?`<button class="btn ghost sm" onclick="plBrkDel('${b.id}')">Delete break</button>`:`<button class="btn ghost sm" onclick="plLock('${b.id}')">${lkd?'\ud83d\udd13 Unlock':'\ud83d\udd12 Lock this time'}</button>`}${pinned&&!lkd?`<button class="btn ghost sm" onclick="plPinClear('${b.id}')">Undo my time</button>`:''}${!isC&&!isB?`<button class="btn ghost sm" onclick="plFirst('${b.id}')">${S.firstId===b.id?'Undo: do first':'Do this one first'}</button>`:''}${!isC&&!isB&&day===today&&!S.active?`<button class="btn sm" onclick="startTurn('${b.id}')">Start now</button>`:''}${!isC&&!isB?`<button class="btn ghost sm" onclick="S.offer='${b.id}';render()">Offer another time</button>`:''}${isC&&cd?`<button class="btn dec ok" onclick="plAccept(${cd.id},true)"><i class="cx g">\u2713</i>Accept request</button><button class="btn dec no" onclick="plAccept(${cd.id},false)"><i class="cx x">\u2715</i>Decline</button>`:''}${isC&&b.isCand?`<button class="btn ghost sm" onclick="pzToggle('${b.isCand}');S.sel=null">Remove from plan</button>`:''}</div></div>`}
   const anyEdits=Object.keys(pins).length||S.firstId||X.inc.length||((S.brk&&S.brk[day])||[]).length;
@@ -1372,7 +1401,7 @@ async function spFit(){
     const lvl=newLate.length||mine.late>0?'red':pushed.length?'amber':'green';
     const r=b,t=claimT(r.ret_day,r.ret_min,22);let claim='';
     if(t&&t.day===day)claim=mine.en<=t.min?' You would finish at <b>'+fmt(mine.en)+'</b>, '+(t.min-mine.en)+' min before the 22-hour target ('+fmt(t.min)+').':' You would finish at <b>'+fmt(mine.en)+'</b>, <b class="late">'+(mine.en-t.min)+' min after</b> the 22-hour target.';
-    const head=(lvl==='green'?'<b style="color:#7ddc8a">Starting now fits. Nothing else gets pushed.</b>'+(P1.some(p=>p.late>0)?' <span class="late">Some stops are late either way.</span>':''):lvl==='amber'?'<b style="color:#ffcc66">Starting now works but pushes '+pushed.length+' other stop'+(pushed.length>1?'s':'')+' later.</b>':'<b style="color:#ff8a8a">Starting now would make '+(newLate.length+(mine.late>0?1:0))+' stop'+((newLate.length+(mine.late>0?1:0))>1?'s':'')+' miss a pick-up.</b>')+claim;
+    const head=(lvl==='green'?'<b style="color:#1f7a45">Starting now fits. Nothing else gets pushed.</b>'+(P1.some(p=>p.late>0)?' <span class="late">Some stops are late either way.</span>':''):lvl==='amber'?'<b style="color:#8a5a00">Starting now works but pushes '+pushed.length+' other stop'+(pushed.length>1?'s':'')+' later.</b>':'<b style="color:#b3262b">Starting now would make '+(newLate.length+(mine.late>0?1:0))+' stop'+((newLate.length+(mine.late>0?1:0))>1?'s':'')+' miss a pick-up.</b>')+claim;
     const m0=P0.find(p=>p.b.id===bid),lt0=P0.filter(p=>p.late>0).length,lt1=P1.filter(p=>p.late>0).length;
     const cmp=`<div class="cmp"><div class="${lvl==='green'?'g':lvl==='amber'?'a':'r'}"><b>Start now</b>You work ${fmt(mine.st)} to ${fmt(mine.en)}.<br>${lt1?lt1+' stop(s) late':'Nobody late'}${pushed.length?', '+pushed.length+' pushed later':''}.</div><div class="${lt0?'r':'g'}"><b>Keep the plan</b>You work ${m0?fmt(m0.st)+' to '+fmt(m0.en):'later'}.<br>${lt0?lt0+' stop(s) late':'Nobody late'}.</div></div>`;
     box.innerHTML=dayLine(P1,P0,bid,meta,head,day)+cmp;
@@ -1644,7 +1673,7 @@ async function reqFit(id){
     const fin=f.mine&&f.mine.en,t=r.ret_day?claimT(r.ret_day,r.ret_min,22):null;
     let claim='',miss=false,tgt=t?fmt(t.min):'';
     if(t&&fin!=null){if(t.day<day){miss=true;claim='This day is already past the 22-hour target (it was '+dlab(t.day)+' '+fmt(t.min)+').'}else if(t.day===day){if(fin<=t.min)claim='You would finish at <b>'+fmt(fin)+'</b>, '+(t.min-fin)+' min before the 22-hour target ('+tgt+').';else{miss=true;claim='You would finish at <b>'+fmt(fin)+'</b>, <b class="late">'+(fin-t.min)+' min after</b> the 22-hour target ('+tgt+').'}}else claim='The 22-hour target is on a later day, so this is within it.'}
-    const lead=f.level==='red'?'<b style="color:#ff8a8a">It would double-book you.</b> ':miss?'<b style="color:#ffcc66">Fits your schedule, but misses the 22-hour target.</b> ':f.level==='amber'?'<b style="color:#ffcc66">Fits, but pushes other stops.</b> ':'<b style="color:#7ddc8a">Fits your schedule.</b> ';
+    const lead=f.level==='red'?'<b style="color:#b3262b">It would double-book you.</b> ':miss?'<b style="color:#8a5a00">Fits your schedule, but misses the 22-hour target.</b> ':f.level==='amber'?'<b style="color:#8a5a00">Fits, but pushes other stops.</b> ':'<b style="color:#1f7a45">Fits your schedule.</b> ';
     const head=lead+claim+' <span class="sub">Drive times: '+(dsrc==='google'?'Google with traffic':dsrc==='osm'?'road routing':'estimates')+'.</span>';
     const html=dayLine(f.P1,P0,'new',meta,head,day);S.rfc[id]={t:Date.now(),h:html};{const b2=$('rf_'+id);if(b2)b2.innerHTML=html}
   }catch(e){box.textContent='Could not check your schedule right now.'}}
@@ -1729,7 +1758,7 @@ async function offerFit(){
   const q=await sb.from('bookings').select('id,mins,loc,cars(name,addr,profiles(name))').eq('id',bid).single();
   if(q.error||!q.data){box.textContent='Could not check your schedule.';return null}
   const bk=q.data;
-  if(d<e+bk.mins){box.innerHTML='<b style="color:#ff8a8a">That window is too short.</b> This car needs '+bk.mins+' minutes of work, so “Done by” must be at least '+bk.mins+' minutes after you start.';$('of_send').disabled=true;return 'red'}
+  if(d<e+bk.mins){box.innerHTML='<b style="color:#b3262b">That window is too short.</b> This car needs '+bk.mins+' minutes of work, so “Done by” must be at least '+bk.mins+' minutes after you start.';$('of_send').disabled=true;return 'red'}
   await loadBusy(day);const slots=(await getSlotsX(day)).filter(x=>x.id!==bid);
   const nq=await sb.from('bookings').select('id,loc,cars(name,addr,profiles(name))').eq('day',day).eq('status','scheduled');const meta={};(nq.data||[]).forEach(x=>{const c=x.cars||{};meta[x.id]={car:c.name,addr:c.addr,host:(c.profiles||{}).name}});
   box.innerHTML='<span class="sub">Checking drive times…</span>';
@@ -1742,9 +1771,9 @@ async function offerFit(){
   const P0=plan(slots,t0);
   const lateN=f.P1.filter(p=>p.late>0).length;
   let head,col;
-  if(f.level==='green'){col='#7ddc8a';head='<b style="color:'+col+'">This fits.</b> Nothing else moves.'}
-  else if(f.level==='amber'){col='#ffcc66';head='<b style="color:'+col+'">This fits, but it pushes other stops later.</b> Everyone is still done before their pick-up.'}
-  else{col='#ff8a8a';head='<b style="color:'+col+'">That would double-book you.</b> '+lateN+' car'+(lateN>1?'s':'')+' would miss the pick-up. Pick another time or day.'}
+  if(f.level==='green'){col='#1f7a45';head='<b style="color:'+col+'">This fits.</b> Nothing else moves.'}
+  else if(f.level==='amber'){col='#8a5a00';head='<b style="color:'+col+'">This fits, but it pushes other stops later.</b> Everyone is still done before their pick-up.'}
+  else{col='#b3262b';head='<b style="color:'+col+'">That would double-book you.</b> '+lateN+' car'+(lateN>1?'s':'')+' would miss the pick-up. Pick another time or day.'}
   box.innerHTML=dayLine(f.P1,P0,'new',meta,head+' <span class="sub">'+dlab(day)+', with this car added. Drive times: '+(dsrc==='google'?'Google with traffic':dsrc==='osm'?'road routing, no traffic':'estimates')+'.</span>',day);$('of_send').disabled=f.level==='red';box.insertAdjacentHTML('beforeend',optGrid(day,slots,bk,e,d,t0));return f.level}
 async function quickOffer(bid,day,e,d){const r=await sb.rpc('offer_make',{p_booking:bid,p_day:day,p_earliest:e,p_deadline:d,p_note:'Chance is running behind and can’t make your original time. This is the soonest he can do it.'});if(r.error)return say(r.error.message,1);say('Offer sent. The host sees it in My turns and gets an alert.')}
 async function sendOffer(bid){const lv=await offerFit();if(lv==='red')return say('That time would double-book you. Pick another time or day.',1);const r=await sb.rpc('offer_make',{p_booking:bid,p_day:v('of_day'),p_earliest:+v('of_e'),p_deadline:+v('of_d'),p_note:v('of_n').trim()||null});if(r.error)return say(r.error.message,1);S.offer=null;say('Offer sent. The host will see it in My turns.')}
@@ -1921,7 +1950,7 @@ async function recPhotos(R,all){
 function printReport(sets){
   const w=window.open('','_blank');if(!w){return say('Your browser blocked the report window. Allow pop-ups and try again.',1)}
   const h=Object.keys(sets).map(k=>`<h2>${SETN[k]}</h2><table><tr>${sets[k].cols.map(c=>`<th>${esc(c[0])}</th>`).join('')}</tr>${sets[k].rows.map(r=>`<tr>${sets[k].cols.map(c=>`<td>${esc(typeof c[1]==='function'?c[1](r):r[c[1]])}</td>`).join('')}</tr>`).join('')}</table>`).join('');
-  w.document.write(`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Reese Consulting LLC export</title><style>body{font:13px -apple-system,sans-serif;padding:16px}table{border-collapse:collapse;width:100%;margin-bottom:18px}th,td{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f3f3f3}h1{font-size:18px}h2{font-size:15px}</style><h1>Reese Consulting LLC: records export</h1><p>Created ${esc(stampL(new Date().toISOString()))}. Use Share, then Print or Save as PDF.</p>${h}`);w.document.close()}
+  w.document.write(`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Reese Consulting LLC export</title><style>body{font:13px -apple-system,sans-serif;padding:16px}table{border-collapse:collapse;width:100%;margin-bottom:18px}th,td{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top}th{background:#1a1a1c}h1{font-size:18px}h2{font-size:15px}</style><h1>Reese Consulting LLC: records export</h1><p>Created ${esc(stampL(new Date().toISOString()))}. Use Share, then Print or Save as PDF.</p>${h}`);w.document.close()}
 function recSet(k,val){S.rs[k]=val;if(k==='car'||k==='grp'||k==='host'||k==='from'||k==='to'){if(S.rs.tab==='act')loadActivity();else render()}else render()}
 function recDs(k,on){S.rs.ds[k]=on?1:0;render()}
 function recordsView(){setTimeout(()=>loadPdf().catch(()=>{}),200);
@@ -2010,7 +2039,7 @@ async function cancelPrices(){const r=await sb.rpc('cancel_price_change');if(r.e
 function pricingView(){
   const P=S.set,h=+P.price_hour||50,mn=+P.price_run_min||20,step=h/10,kv=(a,b,c)=>`<div class="pkv"><span>${a}${c?`<div class="sub">${c}</div>`:''}</span><b>${b}</b></div>`;
   const chart=prChart();
-  const mx=Math.max(mn,20*step),free=Math.floor(mn/step)+1,bar=`<div class="sub" style="color:var(--ink);margin:8px 0 6px">The first ${free-1} tenths of an hour (up to ${(free-1)*6} minutes) are covered by the ${money(mn)} minimum. Charging starts at the ${free}th tenth (${(free-1)*6+1}\u2013${free*6} minutes): ${money(step)} on top of the minimum, then another ${money(step)} for each tenth after that.</div><div style="display:flex;align-items:flex-end;gap:3px;height:110px;border-bottom:1px solid var(--line)">${Array.from({length:20},(_,i)=>{const n=i+1,c=Math.max(mn,n*step);return `<div style="flex:1;height:${Math.round(c/mx*100)}%;background:${n<free?'#8b8f9a':'#e0373b'};border-radius:3px 3px 0 0" title="${(n/10).toFixed(1)} hr ${money(c)}"></div>`}).join('')}</div><div style="display:flex;justify-content:space-between" class="sub"><span>0.1 hr</span><span>0.5</span><span>1.0 hr</span><span>1.5</span><span>2.0 hr</span></div><div class="sub" style="margin-bottom:8px"><span style="color:#8d9ab5">\u25a0</span> minimum &nbsp; <span style="color:#e0373b">\u25a0</span> charged by time</div>`;
+  const mx=Math.max(mn,20*step),free=Math.floor(mn/step)+1,bar=`<div class="sub" style="color:var(--ink);margin:8px 0 6px">The first ${free-1} tenths of an hour (up to ${(free-1)*6} minutes) are covered by the ${money(mn)} minimum. Charging starts at the ${free}th tenth (${(free-1)*6+1}\u2013${free*6} minutes): ${money(step)} on top of the minimum, then another ${money(step)} for each tenth after that.</div><div style="display:flex;align-items:flex-end;gap:3px;height:110px;border-bottom:1px solid var(--line)">${Array.from({length:20},(_,i)=>{const n=i+1,c=Math.max(mn,n*step);return `<div style="flex:1;height:${Math.round(c/mx*100)}%;background:${n<free?'#8b8f9a':'#e0373b'};border-radius:3px 3px 0 0" title="${(n/10).toFixed(1)} hr ${money(c)}"></div>`}).join('')}</div><div style="display:flex;justify-content:space-between" class="sub"><span>0.1 hr</span><span>0.5</span><span>1.0 hr</span><span>1.5</span><span>2.0 hr</span></div><div class="sub" style="margin-bottom:8px"><span style="color:#5b5b62">\u25a0</span> minimum &nbsp; <span style="color:#e0373b">\u25a0</span> charged by time</div>`;
   const sec=(k,t,sub,html)=>drow(`tog('${k}')`,t,sub,'',null,'',!!S.open[k])+(S.open[k]?`<div class="card pnl">${html}</div>`:'');
   const sn=P.shop_notice_hours===undefined?48:P.shop_notice_hours;
   const adm=S.profile&&S.profile.role==='admin';if(adm&&S.open.pe===undefined)S.open.pe=1;
