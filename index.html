@@ -400,7 +400,7 @@ input[type=checkbox]{width:20px;height:20px}
 .rem b{font-size:14px;font-weight:600;display:block}.rem .s{font-size:12px;color:#3a3a40;display:block;font-weight:400}
 .rem.g{background:#f3faf6;border-color:#1f8a4c}.rem.g .rt{background:#dff3e8;color:#1f8a4c}
 .rem.r .rt{background:#fbe0e1;color:#d3252b}
-.fsel button.tg{border:2px solid #0b0b0c}
+.fsel button.tgt{border:2px solid #0b0b0c}
 </style></head><body><div class="wrap" id="app"><p class="sub">Loading…</p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -1584,7 +1584,7 @@ const shortD=d=>{const p=String(d||'').slice(0,10).split('-');return p.length===
 const lastTx=(k,f)=>{const L=S.lastT;if(!L)return '<div class="sub" style="font-size:12px">Last turn: none yet</div>';const x=L[k];return `<div class="sub" style="font-size:12px">Last turn ${shortD(L.day)}: ${x==null||x===''?'not logged':esc(f?f(x):x)}</div>`};
 const FLV=[['empty','Empty'],['1q','¼'],['half','½'],['3q','¾'],['full','Full']],FLN={full:4,'3q':3,half:2,'1q':1,empty:0},flab=k=>(FLV.find(x=>x[0]===k)||[0,''])[1];
 const remBox=(k,ic,title,sub)=>`<div class="rem ${k}"><span class="rt">${biSvg(ic)}</span><span><b>${title}</b>${sub?`<span class="s">${sub}</span>`:''}</span></div>`;
-const fuelPick=(key,val,tg)=>`<div class="fsel">${FLV.map(x=>`<button type="button" class="${val===x[0]?'on':''}${tg===x[0]?' tg':''}" onclick="repSave();S.rep.${key}='${x[0]}';repSave();render()">${x[1]}</button>`).join('')}</div>`;
+const fuelPick=(key,val,tg)=>`<div class="fsel">${FLV.map(x=>`<button type="button" class="${val===x[0]?'on':''}${tg===x[0]?' tgt':''}" onclick="repSave();S.rep.${key}='${x[0]}';repSave();render()">${x[1]}</button>`).join('')}</div>`;
 function fuelBase(c){const R=S.rep,bk=S.actBkFuel&&S.actBkFuel!=='unsure'?S.actBkFuel:null,ll=S.lastT&&S.lastT.fuel_left||null;
   if(bk&&FLN[bk]!=null)return {lv:bk,src:'the host told you when booking'};
   if(ll&&!R.driven)return {lv:ll,src:'you left it at this level last time'};
