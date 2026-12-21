@@ -291,6 +291,32 @@ a,.link{color:#c4262c}
 .wkchip.rq,.wkleg .rq{border-color:#55555c}
 .wkg i.rq{border-color:#55555c}
 .plnow{border-top-color:#0b0b0c}
+
+/* BUTTONS (style B): white, thin outline, small colored icon tile on the left */
+#app .btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;background:#fff!important;color:#0b0b0c!important;border:1px solid #cfcfd4!important;border-radius:8px!important;padding:8px 14px 8px 8px;font-weight:600;line-height:1.2}
+#app .btn:not(.ghost){border:1.5px solid #0b0b0c!important}
+#app .btn:not([data-dec]){padding:10px 14px}
+#app .btn.sm{padding:6px 12px 6px 6px}
+#app .btn.sm:not([data-dec]){padding:7px 12px}
+#app .btn.full{display:flex;width:100%}
+#app .btn .bt,#app .btn.dec .cx{width:26px;height:26px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;background:#e8e8ec;color:#0b0b0c;flex:none;font-size:15px}
+#app .btn .bt.g,#app .btn.dec .cx.g{background:#dff3e8;color:#1f8a4c}
+#app .btn .bt.r,#app .btn.dec .cx.x{background:#fbe0e1;color:#d3252b}
+#app .btn[disabled]{opacity:.45}
+#app .btn.dec,#app .btn.dec.ok,#app .btn.dec.no{background:#fff!important;border:1px solid #cfcfd4!important;color:#0b0b0c!important}
+#app .btn.dec .cx{font-style:normal;font-weight:800}
+#app .top .btn,#app .top .btn.ghost{background:transparent!important;border:1px solid #3a3a40!important;color:#e6e6ea!important;padding:8px 11px;border-radius:8px!important}
+#app .tabs .btn,#app .tabs .btn.ghost{background:none!important;border:0!important;border-bottom:3px solid transparent!important;border-radius:0!important;color:#a6a6ad!important;padding:10px 11px 7px;display:inline-block}
+#app .tabs .btn:not(.ghost){color:#fff!important;border-bottom-color:#d3252b!important}
+#app .bn{background:#d3252b!important;color:#fff!important;border:0!important}
+#app .thumbs .x{background:#d3252b!important;color:#fff!important;border:0!important}
+.chip{border:1px solid #cfcfd4;background:#fff;border-radius:8px}
+.chip.cg{border-color:#1f8a4c;background:#dff3e8}.chip.ca{border-color:#a16a00;background:#fbefd5}
+input[type=checkbox],input[type=radio]{accent-color:#1f8a4c}
+.day.on,.day.on b,.day.on span{background:#dff3e8!important;border-color:#1f8a4c!important;color:#0b0b0c!important}
+.sw2.on,.seg button.on{background:#fff!important;color:#0b0b0c!important;box-shadow:0 0 0 1px #cfcfd4,0 1px 2px #0002;font-weight:700}
+.sws{background:#e6e6e8}
+.seg{background:#e6e6e8}
 </style></head><body><div class="wrap" id="app"><p class="sub">Loading…</p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -2107,10 +2133,37 @@ function adminView(){
   else if(S.edit)b=carForm(S.edit==='new'?null:S.cars.find(c=>c.id===S.edit));
   else b=hostsPage(byHost);
   return head()+tabsA()+banner()+longBanner()+b}
+
+const BI={check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',send:'<path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/>',plus:'<path d="M12 5v14M5 12h14"/>',undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',down:'<path d="M12 4v11M7 11l5 5 5-5"/><path d="M5 20h14"/>',cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',pin:'<path d="M12 21s-6-5.6-6-10a6 6 0 1 1 12 0c0 4.4-6 10-6 10z"/><circle cx="12" cy="11" r="2"/>',file:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',trash:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7l8.5 6.5L20.5 7"/>',play:'<path d="M8 5l11 7-11 7z"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.2 4-6 8-6s7.2 1.8 8 6"/>'};
+const biSvg=k=>`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BI[k]}</svg>`;
+function btnIcon(t){t=t.toLowerCase();
+  if(/^\+|^add\b|^new\b|^log\b/.test(t))return ['plus',''];
+  if(/delete|remove|discard|close my|clear/.test(t))return ['trash','r'];
+  if(/cancel|decline|reject|^no\b|stop|pause/.test(t))return ['x','r'];
+  if(/email|mail/.test(t))return ['mail',''];
+  if(/send/.test(t))return ['send',''];
+  if(/download|pdf|export/.test(t))return ['down',''];
+  if(/photo|camera|picture/.test(t))return ['cam',''];
+  if(/navigate|map|location|directions/.test(t))return ['pin',''];
+  if(/invoice/.test(t))return ['file',''];
+  if(/reset|undo|redo|back|refresh|reload|try again/.test(t))return ['undo',''];
+  if(/edit|change|rename/.test(t))return ['edit',''];
+  if(/^start|^go\b|begin|resume/.test(t))return ['play',''];
+  if(/sign in|log in|create account|join/.test(t))return ['user',''];
+  if(/save|apply|done|confirm|accept|approve|^yes|post|submit|finish|complete|continue|create|book|offer|schedule|mark|ok$|^ok\b|turn|use my/.test(t))return ['check','g'];
+  return null}
+function decoBtns(root){(root||document).querySelectorAll('button.btn').forEach(b=>{
+  if(b.dataset.dec||b.classList.contains('dec')||b.closest('.top,.tabs,.sws,.pltool,.seg'))return;
+  if([...b.childNodes].some(n=>n.nodeType!==3))return;
+  const raw=b.textContent.trim();if(!raw||raw.length>46)return;
+  const ic=btnIcon(raw);b.dataset.dec='1';if(!ic)return;
+  const label=raw.replace(/^\+\s*/,'');
+  b.innerHTML=`<span class="bt ${ic[1]}">${biSvg(ic[0])}</span><span>${label.replace(/</g,'&lt;')}</span>`})}
 function render(){
   const a=$('app');
   if(S.terms){a.innerHTML=termsView();return}
   a.innerHTML=(!S.user?authView():S.recovery?authView():!S.profile?head()+banner()+'<p class="sub">Loading…</p>':S.profile.role==='admin'?adminView():hostView())+(S.user&&!S.recovery?timerBar():'');
+  decoBtns(a);
   {const t=a.querySelector('.tabs'),b=t&&t.querySelector('.btn:not(.ghost)');if(b)t.scrollLeft=Math.max(0,b.offsetLeft-(t.clientWidth-b.offsetWidth)/2)}
   if(S.user&&S.profile&&S.profile.role==='admin'&&!S.homeTry)homeLoad();
   if(S.user&&S.profile&&S.profile.role==='admin'&&(S.view==='today'||(S.view==='planner'&&S.psub!=='sch'))){drawMap();fetchDrives();if(S.here)hereCalc(false);if(S.view==='planner'){if(S.scrDay!==S.day+'|'+S.wk){const k=S.day+'|'+S.wk;setTimeout(()=>{const e=document.getElementById('plnow')||document.querySelector('.plb[data-id]');if(e){S.scrDay=k;e.scrollIntoView({block:'center'})}},250)}setTimeout(altAll,300);setTimeout(trafficCheck,700);if(S.pt&&S.pt.k==='r')setTimeout(()=>reqFit(S.pt.id),80)}}
