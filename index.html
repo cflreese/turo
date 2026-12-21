@@ -1811,7 +1811,7 @@ async function postJob(){
   const merged=Object.assign({},t,row,{charges:lines.map(l=>({label:l.label,price:l.amount}))});
   await sb.from('turns').update({charges:merged.charges}).eq('id',t.id);
   await loadActive();await loadAll();S.view='today';
-  turnReportPdf(merged);
+  turnAll(merged);
   say(err?'Posted, but billing said: '+err:'Posted. The host sees the report now. It goes on the next invoice.');
   if(!err&&S.profile.role==='admin')invAsk(t.host_id)}
 const JBG=[['jb_ext','Exterior, before'],['jb_int','Interior, before'],['jb_odo','Odometer, start'],['jb_fuel','Fuel gauge, start'],['in_plate','License plate'],['in_vin','VIN'],['in_tires','Tires'],['in_dash','Dash, car on'],['in_dmg_w','Existing damage, wide'],['in_dmg_c','Existing damage, close-up'],['sh_est','Estimate or work order'],['sh_inv','Final invoice'],['sh_stk','Next-service sticker'],['dg_plate','License plate'],['dg_vin','VIN'],['gasr','Gas receipt'],['gp_fuel','Fuel gauge after filling'],['dg_plug','Code reader plugged in'],['dg_scr','Reader results'],['rn_item','Pickup and drop-off'],['rn_rcpt','Receipts'],['lp','Listing photos'],['ja_ext','Exterior, after'],['ja_int','Interior, after'],['ja_odo','Odometer, final'],['ja_fuel','Fuel gauge, final'],['in_lbx','Lockbox setup']];
@@ -1843,7 +1843,7 @@ async function postTurn(){
   if(!hold){const gone=(S.dueAct||[]).filter(x=>x.freq==='once'&&(R.ctasks||{})[x.id]).map(x=>x.id);if(gone.length){const cc=S.cars.find(x=>x.id===t.car_id);if(cc)await sb.from('cars').update({tasks:(cc.tasks||[]).filter(x=>!gone.includes(x.id))}).eq('id',t.car_id)}}
   try{localStorage.removeItem('draft_'+t.id)}catch(e){}
   S.rep={};S.nopOk=false;await learn();await loadActive();await loadAll();S.view='today';S.day=t.day;await loadBoard(true);
-  if(!hold)turnReportPdf(Object.assign({},t,row));
+  if(!hold)turnAll(Object.assign({},t,row));
   say(hold?'Put on hold. The host can see it.':'Posted. The host sees the report now. Your day below now starts from your real finish time.');if(!hold&&S.profile.role==='admin')invAsk(t.host_id)}
 async function learn(){
   const r=await sb.from('turns').select('size,base_mins,flags').eq('status','done').not('base_mins','is',null).order('finished_at',{ascending:false}).limit(80);
@@ -1892,7 +1892,7 @@ function turnCard(t){
   ${(t.charges||[]).map(x=>`<div class="kv"><span>${esc(x.label)}</span><span>${money(+x.price)}</span></div>`).join('')}${(t.charges||[]).length?`<div class="kv"><b>Extra charges</b><b>${money(tot)}</b></div>`:''}
   ${t.notes?`<div class="sub" style="color:var(--ink);margin-top:6px">Notes: ${esc(t.notes)}</div>`:''}
   ${repThumbs(t.id)}${(S.photos[t.id]||[]).length&&t.finished_at?`<div class="row" style="margin-top:6px"><span class="sub grow">${t.keep?'Photos are being kept.':'Photos delete on '+dlab(dstr(new Date(new Date(t.finished_at).getTime()+15*864e5)))+'.'}</span><button class="btn ghost sm" onclick="keepToggle('${t.id}',${!t.keep})">${t.keep?'Stop keeping':'Keep photos'}</button></div>`:''}
-  ${t.finished_at?`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:8px"><button class="btn ghost sm" onclick="turnReportPdf('${t.id}')">Download report PDF</button><button class="btn ghost sm" onclick="turnPhotosZip('${t.id}')">Download all photos</button></div>`:''}
+  ${t.finished_at?`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:8px"><button class="btn ghost sm" onclick="turnAll('${t.id}')">Download report and photos</button></div>`:''}
   <details style="margin-top:6px"><summary class="sub">Timeline</summary>${(t.timeline||[]).map(x=>`<div class="kv"><span>${fmtT(x.t)}</span><span>${esc(x.label)}</span></div>`).join('')}</details></div>`}
 
 /* ---------- admin: settings ---------- */
@@ -2429,6 +2429,22 @@ async function turnReportPdf(tidOrT,fromPost){
   catch(e){S.pdfJob.state='error';S.pdfJob.err=String(e&&e.message||e).slice(0,120)}
   render()}
 
+
+async function turnAll(tidOrT){
+  const t=typeof tidOrT==='string'?[...(S.turns||[]),...(S.hist||[])].find(x=>x.id===tidOrT):tidOrT;if(!t)return say('Could not find that report.',1);
+  if(S.pdfJob&&S.pdfJob.state==='building')return say('Something is already being built. Wait for it to finish.',1);
+  S.pdfJob={tid:t.id,state:'building',n:0,total:0,what:'all',name:pdfFileOf(t).replace('.pdf','.zip'),car:(t.cars||{}).name};render();
+  try{await loadPhotos([t.id]);await loadZip();const ph=S.photos[t.id]||[];S.pdfJob.total=ph.length;
+    try{const cr=await sb.from('cars').select('name,size,plate,color,vin4,addr,spot,gps,profiles(name,phone)').eq('id',t.car_id).single();if(cr.data)t.cars=Object.assign({},t.cars||{},cr.data);if(t.booking_id&&!t.bookings){const br=await sb.from('bookings').select('ret_day,ret_min').eq('id',t.booking_id).single();if(br.data)t.bookings=br.data}}catch(e){}
+    const pdf=await turnPdf(t,ph,(n,tot)=>{S.pdfJob.n=n;S.pdfJob.total=tot;const e=$('pdfn');if(e)e.textContent=n+' of '+tot});
+    const z=new JSZip();z.file(pdfFileOf(t),pdf);let miss=0;const used=new Set();window.__pdfT=t;
+    for(const g of pdfGroups(ph)){const dir='Photos/'+(g.title.replace(/[^A-Za-z0-9 ,.-]+/g,'').trim().slice(0,60)||'Photos');let k=0;
+      for(const p of g.items){k++;try{const b=await (await fetch(p.url)).blob();let nm=dir+'/'+String(k).padStart(2,'0')+(p.at?' '+new Date(p.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(/[: ]/g,'-'):'')+'.jpg';while(used.has(nm))nm=nm.replace('.jpg','b.jpg');used.add(nm);z.file(nm,b)}catch(e){miss++}}}
+    z.file('README.txt','Reese Consulting LLC\n'+(t.cars?(t.cars.name||''):'')+'\n'+dlab(t.day)+'\nThe PDF is the full report. The Photos folder has every photo, sorted by step.\n'+(miss?miss+' photo(s) could not be added.\n':''));
+    const blob=await z.generateAsync({type:'blob',compression:'STORE'});
+    S.pdfJob.blob=blob;S.pdfJob.state='ready';S.pdfJob.mb=(blob.size/1048576).toFixed(1);if(miss)say(miss+' photo'+(miss>1?'s':'')+' could not be added.',1)}
+  catch(e){S.pdfJob={tid:t.id,state:'error',what:'all',err:String(e&&e.message||e).slice(0,120)}}
+  render()}
 async function turnPhotosZip(tid){
   const t=[...(S.turns||[]),...(S.hist||[])].find(x=>x.id===tid);if(!t)return say('Could not find that report.',1);
   if(S.pdfJob&&S.pdfJob.state==='building')return say('Something is already being built. Wait for it to finish.',1);
@@ -2445,10 +2461,10 @@ async function turnPhotosZip(tid){
   catch(e){S.pdfJob={tid,state:'error',what:'photos',err:String(e&&e.message||e).slice(0,120)}}
   render()}
 const pdfBar=()=>{const j=S.pdfJob;if(!j)return '';
-  if(j.state==='building')return `<div class="msg ok">Building the ${j.what==='photos'?'photo download':'report PDF'} for ${esc(j.car||'')}. Keep the app open. <b id="pdfn">${j.n} of ${j.total}</b></div>`;
+  if(j.state==='building')return `<div class="msg ok">Building the report and photos for ${esc(j.car||'')}. Keep the app open. <b id="pdfn">${j.n} of ${j.total}</b></div>`;
   if(j.state==='error')return `<div class="msg err">The report PDF did not build (${esc(j.err||'')}). <button class="link" onclick="S.pdfJob=null;render()">Close</button></div>`;
-  return `<div class="card"><b>${j.what==='photos'?'Photos ready':'Report PDF ready'}</b><div class="sub">${esc(j.car||'')} \u00b7 ${j.mb} MB</div><div class="btns" style="margin-top:8px"><button class="btn sm" onclick="pdfJobShare()">${j.what==='photos'?'Save the photos':'Send or save PDF'}</button>${j.what==='photos'?'':`<button class="btn ghost sm" onclick="turnPhotosZip('${j.tid}')">Download all photos</button>`}<button class="btn ghost sm" onclick="S.pdfJob=null;render()">Close</button></div></div>`};
-async function pdfJobShare(){const j=S.pdfJob;if(!j||!j.blob)return;const ph=j.what==='photos',r=await pdfDeliver(j.name,j.blob,(ph?'Photos: ':'Turn report: ')+(j.car||''),ph?'Photos from Reese Consulting LLC.':'Your turn report from Reese Consulting LLC is attached.',ph?'application/zip':null);if(r==='saved')say(ph?'Saved. Open it from your Downloads or Files, tap the zip to open it.':'PDF saved. Attach it from your Files.')}
+  return `<div class="card"><b>Report and photos ready</b><div class="sub">${esc(j.car||'')} \u00b7 ${j.mb} MB</div><div class="btns" style="margin-top:8px"><button class="btn sm" onclick="pdfJobShare()">Save or send it</button><button class="btn ghost sm" onclick="S.pdfJob=null;render()">Close</button></div></div>`};
+async function pdfJobShare(){const j=S.pdfJob;if(!j||!j.blob)return;const ph=j.what==='photos'||j.what==='all',r=await pdfDeliver(j.name,j.blob,'Report and photos: '+(j.car||''),'Your report and photos from Reese Consulting LLC.',ph?'application/zip':null);if(r==='saved')say('Saved. Open it from your Downloads or Files and tap the zip to open it. The PDF is the report; the Photos folder has every photo.')}
 const dayOf=iso=>iso?new Date(iso).toLocaleDateString('en-CA'):'';
 function recFilterQ(q,col,R,dateIsTs){if(R.car&&col.car)q=q.eq(col.car,R.car);if(R.host&&col.host)q=q.eq(col.host,R.host);const d=col.date;if(R.from)q=q.gte(d,dateIsTs?R.from+'T00:00:00':R.from);if(R.to)q=q.lte(d,dateIsTs?R.to+'T23:59:59':R.to);return q}
 async function gatherExport(R,all){
