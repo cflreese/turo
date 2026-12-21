@@ -781,7 +781,7 @@ function recBox(c){const open=S.rec===c.id,a=S.recs[c.id];
 
 const CH_PHONE='940-358-2252',CH_EMAIL='cflreese@gmail.com';
 const chanceCard=()=>`<div class="ctop"><div class="av">C</div><h1>Chance Reese</h1><div class="sub">Reese Consulting LLC</div></div><div class="cact c3"><a class="ca" href="sms:9403582252"><i>${IC.text}</i>Text</a><a class="ca" href="tel:9403582252"><i>${IC.call}</i>Call</a><a class="ca" href="mailto:${CH_EMAIL}?subject=Reese%20Consulting%20LLC"><i>${IC.mail}</i>Email</a></div><div class="card" style="margin-top:12px"><div class="kv"><span>Phone</span><b>${CH_PHONE}</b></div><div class="kv"><span>Email</span><b>${CH_EMAIL}</b></div><div class="kv"><span>Hours</span><b>Sun\u2013Fri, 8 AM\u20136 PM</b></div></div>`;
-const bpTog=h=>{const on=S.bsub==='pr'?'pr':'inv',b=(k,t)=>`<button class="sw2${on===k?' on':''}" onclick="S.bsub='${k}';render();window.scrollTo(0,0)">${t}</button>`,t=`<div class="sws">${b('inv',S.profile&&S.profile.role==='admin'?'Billing':'Invoices')}${b('pr','Pricing')}</div>`,i=h.indexOf('<h1>');return i<0?h+t:h.slice(0,i)+t+h.slice(h.indexOf('</h1>',i)+5)};
+const bpTog=h=>{const on=S.bsub==='pr'?'pr':S.bsub==='jobs'?'jobs':'inv',b=(k,t)=>`<button class="sw2${on===k?' on':''}" onclick="S.bsub='${k}';render();window.scrollTo(0,0)">${t}</button>`,t=`<div class="sws">${b('inv',S.profile&&S.profile.role==='admin'?'Billing':'Invoices')}${S.profile&&S.profile.role==='admin'?b('jobs','Jobs'):''}${b('pr','Pricing')}</div>`,i=h.indexOf('<h1>');return i<0?h+t:h.slice(0,i)+t+h.slice(h.indexOf('</h1>',i)+5)};
 const htTog=h=>{const on=S.view==='requests'?'rq':'tu',b=(k,v,t)=>`<button class="sw2${on===k?' on':''}" onclick="nav('${v}');window.scrollTo(0,0)">${t}</button>`,t=`<div class="sws">${b('tu','bookings','Turns')}${b('rq','requests','Requests')}</div>`,i=h.indexOf('<h1>');return i<0?t+h:h.slice(0,i)+t+h.slice(h.indexOf('</h1>',i)+5)};
 const psTog=h=>{const on=S.psub==='sch'?'sch':'plan',b=(k,t)=>`<button class="sw2${on===k?' on':''}" onclick="S.psub='${k}';render();window.scrollTo(0,0)">${t}</button>`,t=`<div class="sws">${b('plan','Planner')}${b('sch','Schedule')}</div>`,i=h.indexOf('<h1>');return i<0?h+t:h.slice(0,i)+t+h.slice(h.indexOf('</h1>',i)+5)};
 const mSeen=()=>{try{return JSON.parse(localStorage.getItem('mseen_'+(S.user||{}).id)||'{}')}catch(e){return {}}};
@@ -2012,7 +2012,52 @@ function lateMail(p){
 const baseFor=size=>+(size==='SUV'?S.set.price_suv:S.set.price_sedan)||0;
 const turnTotal=t=>baseFor((t.cars||{}).size)+(t.charges||[]).reduce((a,c)=>a+(+c.price||0),0);
 const ageDays=iso=>Math.floor((Date.now()-new Date(iso).getTime())/86400000);
+
+/* ---------- job ledger: finished, billed, paid ---------- */
+const DUE_DAYS=()=>+S.set.pay_due_days||3;
+async function loadLedger(quiet){
+  const [tr,rq]=await Promise.all([
+    sb.from('turns').select('id,day,finished_at,host_id,kind,request_id,invoice_id,charges,cars(name,size),profiles:host_id(name,email)').eq('status','done').order('finished_at',{ascending:false}).limit(400),
+    sb.from('requests').select('id,host_id,kind,amount,day,invoice_id,service,cars(name),profiles:host_id(name,email)').eq('status','done').limit(400)]);
+  const R={};(rq.data||[]).forEach(r=>R[r.id]=r);const used={},rows=[];
+  (tr.data||[]).forEach(t=>{const date=t.finished_at?dstr(new Date(t.finished_at)):t.day;
+    if(!t.kind||t.kind==='turn'){rows.push({key:'t'+t.id,date,host:t.host_id,hn:(t.profiles||{}).name||(t.profiles||{}).email||'Host',car:(t.cars||{}).name||'Car',what:'Turn',amt:turnTotal(t),inv:t.invoice_id,turns:[t.id],reqs:[]})}
+    else{const r=R[t.request_id];used[t.request_id]=1;rows.push({key:'t'+t.id,date,host:t.host_id,hn:(t.profiles||{}).name||(t.profiles||{}).email||'Host',car:(t.cars||{}).name||'Car',what:(typeof JOBFLAB!=='undefined'&&JOBFLAB[t.kind])||KIND[t.kind]||'Job',amt:r?+r.amount||0:0,inv:r?r.invoice_id:null,turns:[],reqs:r?[r.id]:[]})}});
+  (rq.data||[]).forEach(r=>{if(used[r.id]||!(+r.amount>0)||r.kind==='change')return;rows.push({key:'r'+r.id,date:r.day,host:r.host_id,hn:(r.profiles||{}).name||(r.profiles||{}).email||'Host',car:(r.cars||{}).name||'Car',what:KIND[r.kind]||'Request',amt:+r.amount||0,inv:r.invoice_id,turns:[],reqs:[r.id]})});
+  rows.sort((a,b)=>(b.date||'').localeCompare(a.date||''));S.ledger=rows;if(!quiet)render()}
+function ledState(r){const i=r.inv?(S.inv||[]).find(x=>x.id===r.inv):null;if(!r.inv)return {st:'unbilled',i:null};if(i&&i.status==='paid')return {st:'paid',i};return {st:'unpaid',i}}
+async function ledInvoice(host,key){const r=(S.ledger||[]).find(x=>x.key===key);if(!r)return;
+  const x=await sb.rpc('create_invoice_for',{p_host:host,p_turns:r.turns,p_reqs:r.reqs});if(x.error)return say(x.error.message.replace(/^.*?:/,''),1);
+  await loadBills(true);await loadLedger(true);S.invMade=x.data;render();say('Invoice #'+x.data+' made for this job.')}
+async function ledPaid(invId){const m=v('lp_'+invId);if(!m)return say('Pick how they paid first.',1);
+  const a=await sb.rpc('invoice_method',{p_id:invId,p_method:m});if(a.error)return say(a.error.message,1);
+  const b=await sb.rpc('invoice_paid',{p_id:invId});if(b.error)return say(b.error.message,1);
+  await loadBills(true);await loadLedger(true);render();say('Marked paid with '+m+'. Receipt buttons are ready.')}
+function ledRow(r,adm){const {st,i}=ledState(r),due=addDays(r.date,DUE_DAYS()),over=st!=='paid'&&due<todayS(),
+  pill=st==='paid'?'<span class="pill" style="background:#1f8a4c;color:#fff">Paid</span>':st==='unpaid'?`<span class="pill ${over?'late':''}">${over?'Overdue':'Not paid'}</span>`:'<span class="pill late" style="opacity:.85">Not billed</span>';
+  const others=i?i.lines.length-1:0;
+  let b='';
+  if(adm){
+    if(st==='unbilled')b=`<button class="btn sm" onclick="ledInvoice('${r.host}','${r.key}')">Make invoice for this job</button>`;
+    else if(st==='unpaid')b=`<select id="lp_${i.id}" style="width:auto"><option value="">Paid with...</option>${['Cash App','Venmo','PayPal','Zelle','Cash','Check','Other'].map(m=>`<option>${m}</option>`).join('')}</select><button class="btn sm" onclick="ledPaid(${i.id})">Mark paid</button><button class="btn ghost sm" onclick="invPdf(${i.id},1)">Email invoice</button>`;
+    else b=`<button class="btn sm" onclick="recPdf(${i.id},1)">Email receipt</button><button class="btn ghost sm" onclick="recPdf(${i.id},0)">Download receipt</button><button class="btn ghost sm" onclick="invPdf(${i.id},0)">Invoice PDF</button>`}
+  else if(i)b=`<button class="btn ghost sm" onclick="invPdf(${i.id},0)">Invoice PDF</button>${st==='paid'?`<button class="btn ghost sm" onclick="recPdf(${i.id},0)">Receipt</button>`:''}`;
+  return `<div class="card" style="border-left:4px solid ${st==='paid'?'#1f8a4c':over?'#d3252b':st==='unpaid'?'#e0a63a':'#a9a9b0'}"><div class="row"><div class="grow"><b>${esc(r.car)} \u00b7 ${esc(r.what)}</b><div class="sub">${adm?esc(r.hn)+' \u00b7 ':''}Done ${dlab(r.date)} \u00b7 ${money(r.amt)}</div></div>${pill}</div>
+  <div class="sub" style="color:var(--ink);margin-top:4px">${st==='paid'?`Paid ${i.paid_at?dlab(dstr(new Date(i.paid_at))):''}${i.paid_method?' with '+esc(i.paid_method):''} \u00b7 invoice #${i.id}`:st==='unpaid'?`Due ${dlab(due)}${over?' (past due)':''} \u00b7 invoice #${i.id}${others>0?' with other charges':''}`:`Would be due ${dlab(due)} once billed`}</div>${b?`<div class="btns" style="margin-top:8px">${b}</div>`:''}</div>`}
+function ledgerHtml(host,adm){
+  if(!S.ledger){loadLedger();return '<div class="card sub">Loading jobs...</div>'}
+  let rows=S.ledger.filter(r=>!host||r.host===host);const all=rows,f=host?'all':(S.ledF||'all');
+  const cnt=k=>all.filter(r=>ledState(r).st===k).length,overN=all.filter(r=>ledState(r).st!=='paid'&&addDays(r.date,DUE_DAYS())<todayS()).length;
+  const owed=all.filter(r=>ledState(r).st!=='paid').reduce((a,r)=>a+r.amt,0);
+  if(f!=='all')rows=rows.filter(r=>f==='overdue'?(ledState(r).st!=='paid'&&addDays(r.date,DUE_DAYS())<todayS()):ledState(r).st===f);
+  const chip=(k,t)=>`<button class="sw2${f===k?' on':''}" style="flex:none" onclick="S.ledF='${k}';render()">${t}</button>`;
+  return `<div class="card"><div class="kv"><span>Not billed yet</span><b>${cnt('unbilled')}</b></div><div class="kv"><span>Billed, not paid</span><b>${cnt('unpaid')}</b></div><div class="kv"><span>Past due</span><b style="${overN?'color:#d3252b':''}">${overN}</b></div><div class="kv"><span>Still owed (all not paid)</span><b>${money(owed)}</b></div><div class="kv"><span>Paid</span><b>${cnt('paid')}</b></div></div>
+  ${host?'':`<div class="sws" style="margin:8px 0;flex-wrap:wrap">${chip('all','All')}${chip('unbilled','Not billed')}${chip('unpaid','Not paid')}${chip('overdue','Past due')}${chip('paid','Paid')}</div>`}
+  ${rows.map(r=>ledRow(r,adm)).join('')||'<div class="card sub">Nothing here.</div>'}<div class="sub">Due date is ${DUE_DAYS()} days after the job is done.</div>`}
+function jobsView(){setTimeout(()=>loadPdf().catch(()=>{}),200);if(!S.inv)loadBills(true);
+  return head()+tabsA()+banner()+`<h1>Jobs</h1>`+invBar()+ledgerHtml(null,true)}
 async function loadBills(quiet){
+  S.ledger=null;
   const iv=await sb.from('invoices').select('*, profiles(name,email,phone)').order('id',{ascending:false}).limit(100);S.inv=iv.data||[];
   const tr=await sb.from('turns').select('id,day,host_id,charges,cars(name,size),profiles:host_id(name,email)').eq('status','done').is('invoice_id',null);S.unb=tr.data||[];
   const rq=await sb.from('requests').select('id,host_id,amount,kind,profiles:host_id(name,email)').eq('status','done').is('invoice_id',null).gt('amount',0);S.unbR=rq.data||[];
@@ -2326,6 +2371,7 @@ function hostsPage(byHost){
    ${(hs.partners[h.id]||[]).length?`<div class="kv"><span>View-only partners</span><span style="text-align:right">${hs.partners[h.id].map(x=>esc(x.email)+(x.partner_id?'':' (not joined)')).join('<br>')}</span></div>`:''}
    <div class="sub" style="margin-top:4px">Signed up ${esc(stampL(h.created_at))}${h.terms_at?' \u00b7 accepted terms '+esc(stampL(h.terms_at)):' \u00b7 has not accepted the terms'}</div>
    <div class="btns" style="margin-top:8px">${!h.approved?`<button class="btn dec ok" onclick="hostApprove('${h.id}',true)"><i class="cx g">\u2713</i>Approve</button>`:`<button class="btn ghost sm" onclick="hostApprove('${h.id}',false)">Un-approve</button>`}${h.approved?`<button class="btn ghost sm" onclick="hostPause('${h.id}',${!h.paused})">${h.paused?'Turn booking back on':'Pause booking'}</button>`:''}</div></div>
+   <h2>Jobs and payments</h2>${ledgerHtml(h.id,true)}
    <h2>Cars (${(byHost[h.id]||[]).length})</h2>${(byHost[h.id]||[]).map(carAcc).join('')||'<div class="card sub">No cars yet.</div>'}<button class="btn ghost full" style="margin-top:6px" onclick="S.edit='new';S.editHost='${h.id}';render()">+ Add a car</button>`;S.hostSel=null}
   const row=h=>drow(`S.hostSel='${h.id}';render();window.scrollTo(0,0)`,esc(h.name||h.email),(byHost[h.id]||[]).length+' car'+((byHost[h.id]||[]).length===1?'':'s')+(hs.due[h.id]?' \u00b7 '+money(hs.due[h.id])+' unpaid':''),pill(h),h.approved?(h.paused?'#e5484d':'#2fa866'):'#e0a63a');
   return `<h1>Hosts</h1><p class="sub">${hosts.length} host${hosts.length===1?'':'s'}, ${S.cars.length} car${S.cars.length===1?'':'s'}. Tap a host to see their cars.</p>${pend.length?`<h2>Waiting for your approval</h2>${pend.map(row).join('')}`:''}<h2>${pend.length?'Approved hosts':'All hosts'}</h2>${hosts.filter(h=>h.approved).map(row).join('')||'<div class="card sub">No approved hosts yet.</div>'}`}
@@ -2747,7 +2793,7 @@ function pricingView(){
 function hostView(){
   let b='';
   if(S.view==='alerts')return alertsView();
-  if(S.view==='bills')return bpTog(S.bsub==='pr'?pricingView():billsView());
+  if(S.view==='bills')return bpTog(S.bsub==='pr'?pricingView():S.bsub==='jobs'&&S.profile.role==='admin'?jobsView():billsView());
   if(S.view==='requests')return htTog(requestsView());
   if(S.view==='messages')return messagesView();
   if(S.view==='acct')b=acctView();
@@ -2762,7 +2808,7 @@ function hostView(){
 function adminView(){
   const byHost={};S.cars.forEach(c=>(byHost[c.host_id]=byHost[c.host_id]||[]).push(c));
   if(S.view==='alerts')return alertsView();
-  if(S.view==='bills')return bpTog(S.bsub==='pr'?pricingView():billsView());
+  if(S.view==='bills')return bpTog(S.bsub==='pr'?pricingView():S.bsub==='jobs'&&S.profile.role==='admin'?jobsView():billsView());
   if(S.view==='requests')return requestsView();
   if(S.view==='messages')return messagesView();
   let b='';
