@@ -1689,7 +1689,7 @@ async function jobStage(label){
   t.data=d;t.timeline=tl;render();
   const g=await getPos();if(g){const i=d.stages.length-1;d.stages[i].geo=g;await sb.from('turns').update({data:d}).eq('id',t.id);t.data=d}}
 const jobStageAt=(t,label)=>((t.data||{}).stages||[]).find(s=>s.label===label);
-function jobMins(t){const a=jobStageAt(t,'Left with the car'),b=((t.data||{}).stages||[]).slice().reverse().find(s=>/Parked back|Back with the car/.test(s.label));if(!a||!b)return 0;return Math.max(1,Math.round((new Date(b.t)-new Date(a.t))/60000))}
+function jobMins(t){const a=jobStageAt(t,'Left with the car')||jobStageAt(t,'Started the errand'),b=((t.data||{}).stages||[]).slice().reverse().find(s=>/Parked back|Back with the car|Finished the errand/.test(s.label));if(!a||!b)return 0;return Math.max(1,Math.round((new Date(b.t)-new Date(a.t))/60000))}
 const JA=(a,b)=>Object.assign({},a,b);
 function jobPick(key){const R=S.rep;R.jb=R.jb||{};return `<div class="fsel">${FLV.map(x=>`<button type="button" class="${R.jb[key]===x[0]?'on':''}" onclick="repSave();S.rep.jb['${key}']='${x[0]}';render()">${x[1]}</button>`).join('')}</div>`}
 const noTrk=(t,c,sfx)=>{const v=((S.rep||{}).jb||{})['notrk'+sfx];return v===undefined?!c.gps:!!v};
@@ -1710,11 +1710,14 @@ function jobSections(t){
     S0.push({h:d.addon_diag?'4. Back at the car':'3. Back at the car',it:[stage('Parked back')].concat(after(''),lock(c,'',null))});
   }
   else if(k==='runner'){
-    S0.push({h:'1. At the car',it:[fld('purpose','What and where',(d.detail||'').slice(0,60),{def:d.detail}),stage('Left with the car')].concat(before('',c))});
-    S0.push({h:'2. The errand',it:[stage('Arrived'),ph('rn_item','Pickup or drop-off photos','The item, and where it ended up',{multi:1}),ph('rn_rcpt','Receipts','Anything you bought',{multi:1,req:false}),fld('spent','Spent for the host ($, billed at cost)','0',{req:false}),stage('Done with the errand')]});
-    if(d.addon_diag)S0.push(dgSec(3));
+    S0.push({h:'Start',it:[txt('Do the stops and the car in whatever order the host asked for. The clock for billing runs from this tap to the last one.'),stage('Started the errand')]});
+    const ns=Math.max(1,+R.jb.nstops||1);
+    for(let i=1;i<=ns;i++)S0.push({h:'Stop '+i,it:[fld('stop'+i+'_name','Where is this stop','e.g. Toyota of Dallas, 500 Main St',{req:true}),stage('Arrived at stop '+i),ph('rn_stop_'+i,'Photos at this stop','The item, the counter, where you left it',{multi:1}),ph('rn_rcpt_'+i,'Receipt','Anything you bought here',{multi:1,req:false}),fld('spent'+i,'Spent here for the host ($, billed at cost)','0',{req:false}),stage('Left stop '+i)].concat(i===ns?[{type:'addstop'}]:[])});
+    if(d.addon_diag)S0.push(dgSec('Add-on'));
     fs();
-    S0.push({h:'Back at the car',it:[stage('Parked back')].concat(after(''),lock(c,'',null))});
+    S0.push({h:'When you get the car',it:[stage('Got the car')].concat(before('',c))});
+    S0.push({h:'When you leave the car',it:[stage('Left the car parked')].concat(after(''),lock(c,'',null))});
+    S0.push({h:'Finish',it:[stage('Finished the errand')]});
   }
   else if(k==='intake'){
     S0.push({h:'1. Identify the car',it:[ph('in_plate','License plate','Plate readable'),ph('in_vin','VIN','Dash or door jamb, readable'),fld('vin_txt','VIN, typed','17 characters',{req:false})].concat(before('',c),[ph('in_tires','Tires, all four','Show the tread',{multi:1}),ph('in_dash','Dash with the car on','Warning lights at start'),fld('keys','Keys you were given','e.g. 2 keys, 1 fob',{req:true})])});
@@ -1739,6 +1742,7 @@ function jobItems(t){return jobSections(t).flatMap(s=>s.it)}
 function jobRender(t){
   const R=S.rep;R.jb=R.jb||{};const d=t.data||{};
   return jobSections(t).map(s=>`<h2>${s.h}</h2><div class="card">${s.it.map(x=>{
+    if(x.type==='addstop')return `<button class="btn ghost sm" style="margin-top:10px" onclick="repSave();S.rep.jb.nstops=(+S.rep.jb.nstops||1)+1;render()">Add another stop</button>`;
     if(x.type==='txt')return `<div class="sub" style="color:var(--ink)">${x.h}</div>`;
     if(x.type==='stage'){const st=jobStageAt(t,x.label);return st?`<div class="kv"><span>${esc(x.label)}</span><b>${fmtT(st.t)}${st.geo?' <span class="sub">GPS</span>':''}</b></div>`:`<button class="btn full" style="margin:6px 0" onclick="jobStage('${x.label}')">${esc(x.label)}</button>`}
     if(x.type==='ph'){const ph=photosOf(t.id,p=>p.tag===x.tag);return `<div style="margin-top:8px">${phBtn(t.id,x.tag,x.label,x.multi,x.req,x.hint)}${x.req?'':''}</div>`.replace('class="lb"','class="lb"')}
@@ -1760,10 +1764,11 @@ function jobView(){
   ${jobRender(t)}
   <h2>Notes</h2><div class="card"><label>Notes for the host</label><textarea id="r_notes" rows="3" placeholder="Anything else the host should know">${esc(R.notes)}</textarea>${jobCharges(t,mins)}</div></div>
   <button class="btn full" onclick="postJob()">Finish and post the report</button>`}
+const spentSum=jb=>Object.keys(jb||{}).filter(k=>/^spent\d*$/.test(k)).reduce((a,k)=>a+(+jb[k]||0),0);
 function jobCharges(t,mins){const d=t.data||{},R=S.rep,k=t.kind,P=S.set,rows=[];
   if(k==='shop'||k==='runner')rows.push([JOBK[k]+', '+mins+' min (6-minute steps)',mins?money(timeCharge(mins)):'Needs the Left and Parked stamps']);
   if(k==='shop'&&(R.jb.paid||d.pay)==='chance'&&+R.jb.bill>0)rows.push(['Shop bill at cost, with receipt',money(+R.jb.bill)]);
-  if(k==='runner'&&+R.jb.spent>0)rows.push(['Spent at cost, with receipts',money(+R.jb.spent)]);
+  if(k==='runner'&&spentSum(R.jb)>0)rows.push(['Spent at cost, with receipts',money(spentSum(R.jb))]);
   if(d.fuel_to&&+R.jb.gas_amt>0&&!R.jb.gas_host)rows.push(['Gas to fill the tank, at cost with receipt',money(+R.jb.gas_amt)]);
   if(k==='intake')rows.push(['New car intake',money((t.size==='SUV'?P.price_intake_suv:P.price_intake_sedan))]);
   if(k==='photos')rows.push(['Listing photos',money(P.price_photos)]);
@@ -1779,6 +1784,7 @@ function jobMissing(t){const R=S.rep,d0=t.data||{};R.jb=R.jb||{};const ph=S.phot
     if(x.type==='lvl'&&!R.jb[x.key])m.push('pick: '+x.label);
     if(x.type==='lvl'&&x.key==='fuel_e'&&R.jb.fuel_e&&d0.fuel_to&&FLN[R.jb.fuel_e]<FLN[d0.fuel_to])m.push('the fuel level is below the '+flab(d0.fuel_to)+' the host asked for');
     if(x.type==='tick'&&x.req&&!R.jb[x.key])m.push('tick: '+x.label);
+    if(x.type==='stage'&&(/^(Arrived at|Left) stop /.test(x.label)||['Started the errand','Got the car','Left the car parked','Finished the errand'].includes(x.label))&&!jobStageAt(t,x.label))m.push('tap: '+x.label);
     if(x.type==='stage'&&['Left with the car','Parked back','Arrived at the location','Finished and left','Started shooting','Done shooting'].includes(x.label)&&!jobStageAt(t,x.label))m.push('tap: '+x.label)});
   return m}
 async function postJob(){
@@ -1792,7 +1798,7 @@ async function postJob(){
   const r=await sb.from('turns').update(row).eq('id',t.id);if(r.error)return say('Could not post: '+r.error.message,1);
   let err=null;
   for(let i=0;i<(d.reqs||[]).length;i++){const q=d.reqs[i],first=i===0;
-    const res=await sb.rpc('request_complete',{p_id:q.id,p_wait:(k==='shop'||k==='runner')&&first?mins:0,p_miles:0,p_bill:first?((k==='shop'&&pay==='chance')?(+jb.bill||0):(k==='runner'?(+jb.spent||0):0)):0,p_gas:first&&d.fuel_to&&!jb.gas_host?(+jb.gas_amt||0):0,p_note:(k==='diag'?(jb['dg_codes__'+String(q.car_id).slice(0,8)]||null):(jb.dg_codes||jb.shop_did||null))});
+    const res=await sb.rpc('request_complete',{p_id:q.id,p_wait:(k==='shop'||k==='runner')&&first?mins:0,p_miles:0,p_bill:first?((k==='shop'&&pay==='chance')?(+jb.bill||0):(k==='runner'?spentSum(jb):0)):0,p_gas:first&&d.fuel_to&&!jb.gas_host?(+jb.gas_amt||0):0,p_note:(k==='diag'?(jb['dg_codes__'+String(q.car_id).slice(0,8)]||null):(jb.dg_codes||jb.shop_did||null))});
     if(res.error){err=res.error.message;break}}
   try{localStorage.removeItem('draft_'+t.id)}catch(e){}
   S.rep={};S.nopOk=false;await loadReqs(true);
@@ -1804,9 +1810,10 @@ async function postJob(){
   say(err?'Posted, but billing said: '+err:'Posted. The host sees the report now. It goes on the next invoice.');
   if(!err&&S.profile.role==='admin')invAsk(t.host_id)}
 const JBG=[['jb_ext','Exterior, before'],['jb_int','Interior, before'],['jb_odo','Odometer, start'],['jb_fuel','Fuel gauge, start'],['in_plate','License plate'],['in_vin','VIN'],['in_tires','Tires'],['in_dash','Dash, car on'],['in_dmg_w','Existing damage, wide'],['in_dmg_c','Existing damage, close-up'],['sh_est','Estimate or work order'],['sh_inv','Final invoice'],['sh_stk','Next-service sticker'],['dg_plate','License plate'],['dg_vin','VIN'],['gasr','Gas receipt'],['gp_fuel','Fuel gauge after filling'],['dg_plug','Code reader plugged in'],['dg_scr','Reader results'],['rn_item','Pickup and drop-off'],['rn_rcpt','Receipts'],['lp','Listing photos'],['ja_ext','Exterior, after'],['ja_int','Interior, after'],['ja_odo','Odometer, final'],['ja_fuel','Fuel gauge, final'],['in_lbx','Lockbox setup']];
-const jobTagLab=tag=>{const b=String(tag).split('__')[0];const g=JBG.find(x=>x[0]===b);return g?g[1]:PLAB[b]};
-function jobPdfGroups(a,t){const g=[],d=t.data||{},vs=(d.reqs||[]).length>1?(d.reqs||[]).map(q=>['__'+String(q.car_id).slice(0,8),((q.car||{}).name||'Vehicle')+': ']):[['','']];
+const jobTagLab=tag=>{const b=String(tag).split('__')[0];const m=/^rn_(stop|rcpt)_(\d+)$/.exec(b);if(m)return (m[1]==='stop'?'Stop ':'Receipt, stop ')+m[2];const g=JBG.find(x=>x[0]===b);return g?g[1]:PLAB[b]};
+function jobPdfGroups(a,t){const g=[],d=t.data||{},jb0=d.jb||{},vs=(d.reqs||[]).length>1?(d.reqs||[]).map(q=>['__'+String(q.car_id).slice(0,8),((q.car||{}).name||'Vehicle')+': ']):[['','']];
   vs.forEach(v=>{JBG.forEach(x=>{const it=a.filter(p=>p.tag===x[0]+v[0]);if(it.length)g.push({title:v[1]+x[1],items:it})});
+    if(t.kind==='runner')for(let i=1;i<=12;i++){[['rn_stop_'+i,'Stop '+i+((jb0['stop'+i+'_name'])?': '+jb0['stop'+i+'_name']:'')],['rn_rcpt_'+i,'Receipt, stop '+i]].forEach(x=>{const it=a.filter(p=>p.tag===x[0]);if(it.length)g.push({title:x[1],items:it})})}
     const pr=['key','rcode','lock','loc','trk','spot'].flatMap(k=>a.filter(p=>p.kind==='proof'&&p.tag===k+v[0]));if(pr.length)g.push({title:v[1]+'Park and lock up',items:pr})});
   const used=new Set(g.flatMap(x=>x.items));const o=a.filter(p=>!used.has(p));if(o.length)g.push({title:'Other photos',items:o});return g}
 
@@ -2328,7 +2335,7 @@ async function turnPdf(t,photos,prog){
     const jm=(()=>{const a=st.find(x=>x.label==='Left with the car'),b=st.slice().reverse().find(x=>/Parked back/.test(x.label));return a&&b?Math.max(1,Math.round((new Date(b.t)-new Date(a.t))/60000)):0})();
     if(jm)kv('Billed time (6-minute steps)',jm+' min');
     if(t.kind==='shop'){sec('Shop');[['Shop',jb.shop_name],['Address',jb.shop_addr],['Who paid the shop',d.paid==='chance'?'Chance paid, billed to host at cost':'Host paid the shop'],['Shop bill',+jb.bill>0?money(+jb.bill):null],['Shop called with extra work',jb.extra_called?'Yes':'No']].filter(x=>x[1]).forEach(x=>kv(x[0],x[1]));if(jb.extra_note)para(jb.extra_note,11);if(jb.shop_did){para('What the shop did or found',11,1);para(jb.shop_did,11)}}
-    if(t.kind==='runner'){sec('Errand');if(jb.purpose)para(jb.purpose,11);if(+jb.spent>0)kv('Spent for the host, at cost',money(+jb.spent))}
+    if(t.kind==='runner'){sec('Errand stops');for(let i=1;jb['stop'+i+'_name']||i===1;i++){const a=st.find(x=>x.label==='Arrived at stop '+i),b=st.find(x=>x.label==='Left stop '+i);para('Stop '+i+': '+(jb['stop'+i+'_name']||''),11,1);if(a)kv('Arrived',fmtT(a.t)+(a.geo?'   GPS '+a.geo:''));if(b)kv('Left',fmtT(b.t));if(+jb['spent'+i]>0)kv('Spent here, at cost',money(+jb['spent'+i]));y+=3}if(spentSum(jb)>0)kv('Spent for the host, at cost, total',money(spentSum(jb)),1)}
     if(t.kind==='intake'){sec('Condition when I received it');kv('Keys I was given',jb.keys||'');if(jb.vin_txt)kv('VIN',jb.vin_txt);para('Existing damage',11,1);para(jb.dmg_where||'None found',11);para('This record shows the car looked like this before my work.',10.5)}
     if(t.kind==='photos'||jb.lp_loc){sec('Listing photos');if(jb.lp_loc)kv('Shot at',jb.lp_loc);if(jb.lp_time)kv('Time of day',jb.lp_time);if(jb.lp_note)para(jb.lp_note,11)}
     if(t.kind==='diag'||d.addon_diag){sec('Diagnostic check (code reader)');
