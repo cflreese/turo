@@ -79,6 +79,28 @@ h2{border-left:4px solid var(--blue);padding-left:9px;color:var(--tb)}
 .cc.w{background:#241c08;border-color:#7a5a16;color:var(--ta)}.cc.x{background:#2a1114;border-color:#8f2c30;color:var(--tr)}.cc.n{background:#0f1c33;border-color:#2f5b9e;color:var(--tb)}
 .cc .cbar{position:relative;height:6px;border-radius:4px;background:#0007;margin:6px 0 4px}.cc .cbar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--green)}.cc.w .cbar i{background:var(--amber)}.cc.x .cbar i{background:#e5484d}.cc .cbar s{position:absolute;left:91.67%;top:-3px;bottom:-3px;width:2px;background:#fff;opacity:.85}
 .callout{margin-top:12px;padding:10px 12px;border-radius:10px;background:#10203a;border:1px solid #2f5b9e;color:var(--tb);font-size:14px;line-height:1.4}.callout b{color:#fff;display:block;margin-bottom:3px}.callout div b{display:inline;color:#fff}
+
+/* READABILITY LAYER. Names bold and bright, explanations lighter, sections clearly separated. */
+:root{--mute:#a9b3c8}
+h1{font-size:28px;font-weight:800;letter-spacing:-.01em;color:#fff}
+h2{font-size:14px;font-weight:800;letter-spacing:.07em;color:#cfe2ff;margin:30px 0 10px;padding:8px 10px 8px 12px;background:#0f1a2e;border-left:5px solid var(--blue);border-radius:0 10px 10px 0}
+.card{border-color:#2d3750}
+.card>b:first-child,.card>.row>.grow>b:first-child,h3{font-size:16px;font-weight:700;color:#fff}
+.sub{color:#a9b3c8}
+.sub b,.sub strong{color:#fff;font-weight:700}
+label{color:#b9c3d9;font-weight:600}
+.kv span:first-child{color:#b9c3d9}.kv b{color:#fff;font-weight:700}
+/* pricing and key/value rows: name bright and bold, explanation soft, thin lines between rows */
+.pkv{padding:10px 0}.pkv+.pkv{border-top:1px solid #2a3350}
+.pkv>span{color:#fff;font-weight:700;font-size:15px}.pkv>span .sub{color:#a9b3c8;font-weight:400;font-size:13px;margin-top:2px;line-height:1.4}
+.pkv>b{color:#fff;font-weight:800;font-size:15px}
+.pnl{background:#0e1626;border:1px solid #2d4a7a;border-left:4px solid var(--blue);padding:6px 14px 12px}
+.pnl .sub[style]{color:#c3cde0!important}
+.ssh{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--tb);border-bottom:1px solid #2d4a7a;padding:14px 0 6px;margin:6px 0 8px}
+.gr3 span:first-child{color:#c3cde0}.gr3 b{color:#fff;font-weight:700}
+.drow b{font-size:16px;font-weight:700;color:#fff}.drow .sub{color:#a9b3c8}.drow .chev{color:var(--blue);font-weight:700}
+.drow{border-left-color:var(--blue);background:#141c2e}
+.pill{font-weight:600}
 </style></head><body><div class="wrap" id="app"><p class="sub">Loading…</p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -1747,29 +1769,7 @@ async function recPhotos(R,all){
 function printReport(sets){
   const w=window.open('','_blank');if(!w){return say('Your browser blocked the report window. Allow pop-ups and try again.',1)}
   const h=Object.keys(sets).map(k=>`<h2>${SETN[k]}</h2><table><tr>${sets[k].cols.map(c=>`<th>${esc(c[0])}</th>`).join('')}</tr>${sets[k].rows.map(r=>`<tr>${sets[k].cols.map(c=>`<td>${esc(typeof c[1]==='function'?c[1](r):r[c[1]])}</td>`).join('')}</tr>`).join('')}</table>`).join('');
-  w.document.write(`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Reese Consulting LLC export</title><style>body{font:13px -apple-system,sans-serif;padding:16px}table{border-collapse:collapse;width:100%;margin-bottom:18px}th,td{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f3f3f3}h1{font-size:18px}h2{font-size:15px}
-/* READABILITY LAYER. Names bold and bright, explanations lighter, sections clearly separated. */
-:root{--mute:#a9b3c8}
-h1{font-size:28px;font-weight:800;letter-spacing:-.01em;color:#fff}
-h2{font-size:14px;font-weight:800;letter-spacing:.07em;color:#cfe2ff;margin:30px 0 10px;padding:8px 10px 8px 12px;background:#0f1a2e;border-left:5px solid var(--blue);border-radius:0 10px 10px 0}
-.card{border-color:#2d3750}
-.card>b:first-child,.card>.row>.grow>b:first-child,h3{font-size:16px;font-weight:700;color:#fff}
-.sub{color:#a9b3c8}
-.sub b,.sub strong{color:#fff;font-weight:700}
-label{color:#b9c3d9;font-weight:600}
-.kv span:first-child{color:#b9c3d9}.kv b{color:#fff;font-weight:700}
-/* pricing and key/value rows: name bright and bold, explanation soft, thin lines between rows */
-.pkv{padding:10px 0}.pkv+.pkv{border-top:1px solid #2a3350}
-.pkv>span{color:#fff;font-weight:700;font-size:15px}.pkv>span .sub{color:#a9b3c8;font-weight:400;font-size:13px;margin-top:2px;line-height:1.4}
-.pkv>b{color:#fff;font-weight:800;font-size:15px}
-.pnl{background:#0e1626;border:1px solid #2d4a7a;border-left:4px solid var(--blue);padding:6px 14px 12px}
-.pnl .sub[style]{color:#c3cde0!important}
-.ssh{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--tb);border-bottom:1px solid #2d4a7a;padding:14px 0 6px;margin:6px 0 8px}
-.gr3 span:first-child{color:#c3cde0}.gr3 b{color:#fff;font-weight:700}
-.drow b{font-size:16px;font-weight:700;color:#fff}.drow .sub{color:#a9b3c8}.drow .chev{color:var(--blue);font-weight:700}
-.drow{border-left-color:var(--blue);background:#141c2e}
-.pill{font-weight:600}
-</style><h1>Reese Consulting LLC: records export</h1><p>Created ${esc(stampL(new Date().toISOString()))}. Use Share, then Print or Save as PDF.</p>${h}`);w.document.close()}
+  w.document.write(`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Reese Consulting LLC export</title><style>body{font:13px -apple-system,sans-serif;padding:16px}table{border-collapse:collapse;width:100%;margin-bottom:18px}th,td{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f3f3f3}h1{font-size:18px}h2{font-size:15px}</style><h1>Reese Consulting LLC: records export</h1><p>Created ${esc(stampL(new Date().toISOString()))}. Use Share, then Print or Save as PDF.</p>${h}`);w.document.close()}
 function recSet(k,val){S.rs[k]=val;if(k==='car'||k==='grp'||k==='host'||k==='from'||k==='to'){if(S.rs.tab==='act')loadActivity();else render()}else render()}
 function recDs(k,on){S.rs.ds[k]=on?1:0;render()}
 function recordsView(){setTimeout(()=>loadPdf().catch(()=>{}),200);
