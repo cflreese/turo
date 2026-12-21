@@ -957,7 +957,7 @@ function plCalc(day){
   S.useHere=!!(S.hereD&&day===todayS()&&!S.active);
   const P=plan(list,t0);const P0=plan(base,t0);S.useHere=false;
   return {C,inc,P,P0,t0,list}}
-const shortN=b=>((b.cars&&b.cars.name)||'Stop').replace(/^Shop run: /,'Shop · ').trim().split(/\s+/).slice(-1)[0];
+const shortN=b=>{const n=((b.cars&&b.cars.name)||'Stop').trim(),w=n.split(/\s+/).slice(-1)[0];return /^Shop run/.test(n)?'Shop run \u00b7 '+w:w};
 
 /* ---- planner state: snapshots, undo/redo, save ---- */
 const plD=()=>{const d=S.day;S.pin[d]=S.pin[d]||{};S.lock[d]=S.lock[d]||{};S.brk[d]=S.brk[d]||[];S.inc[d]=S.inc[d]||[];return d};
