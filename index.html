@@ -106,6 +106,30 @@ label{color:#b9c3d9;font-weight:600}
 .cact{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.ca{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:14px;background:#141c2e;border:1px solid #2d4a7a;color:#fff;font:inherit;font-size:13px;font-weight:700;text-decoration:none;cursor:pointer}.ca i{font-style:normal;font-size:22px}.ca.off{opacity:.35}
 .cact.c3{grid-template-columns:repeat(3,1fr)}
 .segs{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:12px 0 4px;border:1px solid #2d4a7a;border-radius:12px;overflow:hidden}.seg{padding:11px;background:#141c2e;color:#b9c3d9;border:0;font:inherit;font-weight:700}.seg.on{background:var(--blue);color:#06101f}
+
+/* PRO POLISH: compact, even spacing, one-row tab bar */
+.wrap{padding:12px 14px 80px}
+.top{padding:4px 0 10px}
+.tabs{flex-wrap:nowrap;overflow-x:auto;gap:2px;margin:6px -14px 10px;padding:0 10px;border-bottom:1px solid #222b40;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tabs::-webkit-scrollbar{display:none}
+.tabs .btn,.tabs .btn.ghost{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 11px;font-size:14px;font-weight:600;color:#9aa6bd;white-space:nowrap;flex:none}
+.tabs .btn.ghost{border-bottom-color:transparent!important}
+.tabs .btn:not(.ghost){color:#fff;background:none}
+.card{padding:12px 14px;margin:8px 0;border-radius:12px;border-color:#262f45;box-shadow:0 1px 0 #0006,0 6px 14px -10px #000a}
+.card .kv{padding:4px 0}
+.drow{padding:10px 12px;margin:6px 0;border-radius:12px;box-shadow:0 1px 0 #0006}
+.acc{margin:6px 0;border-radius:12px}
+h2{margin:22px 0 8px;padding:7px 10px 7px 12px;font-size:13px}
+h1{font-size:26px;margin:6px 0 4px}
+h1+.sub,h1+p.sub{margin:0 0 10px}
+.btn{border-radius:10px;padding:11px 15px;font-size:15px;letter-spacing:.005em}.btn.sm{padding:8px 12px;font-size:14px}
+.btn.full{margin-top:10px}
+.btns{gap:8px}
+input,select,textarea{padding:11px 12px;border-radius:10px;border-color:#2a3350;background:#0e1320}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px #5b9dff33}
+label{margin:10px 0 4px}
+.pill{padding:2px 9px;line-height:1.5}
+.segs{margin:10px 0 2px}
 </style></head><body><div class="wrap" id="app"><p class="sub">Loading…</p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -1840,8 +1864,8 @@ setInterval(()=>{loadAlerts();if(S.user&&S.profile&&!document.querySelector('tex
 const TABC={planner:'#5b9dff',cars:'#5b9dff',bookings:'#5b9dff',book:'#5b9dff',today:'#5b9dff',turn:'#e0a63a',history:'#5b9dff',requests:'#a58bff',messages:'#a58bff',bills:'#2fa866',pricing:'#2fa866',hosts:'#35c9b8',settings:'#6f7d99',records:'#6f7d99',acct:'#6f7d99'};
 function tabs(list){return `<div class="tabs">${list.map(t=>`<button class="btn ${S.view===t[0]?'':'ghost'} sm" style="border-bottom:3px solid ${TABC[t[0]]||'#6f7d99'}" onclick="nav('${t[0]}')">${t[1]}</button>`).join('')}</div>`}
 const PENDTXT='Chance needs to approve your account before you can book. He was alerted when you signed up. You can add your cars in the meantime.';
-const tabsH=()=>isRO()?tabs([['cars','Cars'],['bookings','Turns'],['bills','Invoices'],['records','Records']]):tabs([['cars','My cars'],['bookings','My turns'],['book','Book a turn'],['requests','Requests'],['bills','Billing'],['records','Records']]);
-const tabsA=()=>tabs([['today','Today'],['planner','Planner'],...(S.active?[['turn','Turn ●']]:[]),['history','History'],['requests','Requests'],['bills','Billing'],['hosts','Hosts'+((S.hosts||[]).filter(h=>!h.approved&&!h.partner_only&&!h.closed_at).length?' ●':'')],['records','Records']]);
+const tabsH=()=>isRO()?tabs([['cars','Cars'],['bookings','Turns'],['bills','Billing & Pricing'],['records','Records']]):tabs([['cars','My cars'],['bookings','My turns'],['book','Book a turn'],['requests','Requests'],['bills','Billing & Pricing'],['records','Records']]);
+const tabsA=()=>tabs([['today','Today'],['planner','Planner & Schedule'],...(S.active?[['turn','Turn ●']]:[]),['history','History'],['requests','Requests'],['bills','Billing & Pricing'],['hosts','Hosts'+((S.hosts||[]).filter(h=>!h.approved&&!h.partner_only&&!h.closed_at).length?' ●':'')],['records','Records']]);
 function prChart(){
   const P=S.set,h=+P.price_hour||50,mn=+P.price_run_min||20,step=h/10;
   const rows=[],cov=Math.floor(mn/step);for(let n=1;n<=20;n++)rows.push({lo:n===1?0:(n-1)*6+1,hi:n*6,c:Math.max(mn,n*step),n,n2:n});
