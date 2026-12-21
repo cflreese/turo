@@ -118,9 +118,9 @@ const S={user:null,profile:null,cars:[],hosts:[],view:'cars',edit:null,mode:'in'
 const $=id=>document.getElementById(id), v=id=>($(id)||{}).value||'';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const say=(m,e)=>{S.msg=e?null:m;S.err=e?m:null;render()};
-const nav=(view)=>{if(view==='pricing'){view='bills';S.bsub='pr'}else if(view==='bills')S.bsub='inv';S.view=view;S.hostSel=null;S.carSel=null;S.rqOpen=null;S.edit=null;S.msg=S.err=null;S.cancel=null;S.del=null;if(view==='book')bfInit();render();if(view==='today')loadBoard();if(view==='bookings'){loadMyBookings();loadOffers()};if(view==='history')loadHistory();if(view==='alerts')openAlerts();if(view==='bills')loadBills();if(view==='requests')loadReqs();if(view==='messages'){S.mh=null;loadMsgs()};if(view==='records'){S.rs.tab='act';loadActivity()};if(view==='hosts'){S.hs=null}if(view==='planner'){S.pt=null;S.wk=false;loadBoard();loadReqs();plLoad(S.day)}};
+const nav=(view)=>{if(view==='settings'){view='planner';S.psub='sch'}else if(view==='planner')S.psub='plan';if(view==='pricing'){view='bills';S.bsub='pr'}else if(view==='bills')S.bsub='inv';S.view=view;S.hostSel=null;S.carSel=null;S.rqOpen=null;S.edit=null;S.msg=S.err=null;S.cancel=null;S.del=null;if(view==='book')bfInit();render();if(view==='today')loadBoard();if(view==='bookings'){loadMyBookings();loadOffers()};if(view==='history')loadHistory();if(view==='alerts')openAlerts();if(view==='bills')loadBills();if(view==='requests')loadReqs();if(view==='messages'){S.mh=null;loadMsgs()};if(view==='records'){S.rs.tab='act';loadActivity()};if(view==='hosts'){S.hs=null}if(view==='planner'){S.pt=null;S.wk=false;loadBoard();loadReqs();plLoad(S.day)}};
 const banner=()=>(typeof navigator!=='undefined'&&navigator.onLine===false?'<div class="msg err">No signal. Photos you take are saved on this phone and upload when signal returns. Posting a report needs signal.</div>':'')+(S.qn?`<div class="msg err">${S.qn} photo${S.qn===1?'':'s'} saved on this phone, waiting to upload. Keep the app open and they send automatically.</div>`:'')+(S.err?`<div class="msg err">${esc(S.err)}</div>`:'')+(S.msg?`<div class="msg ok">${esc(S.msg)}</div>`:'')+invBar();
-const head=()=>`<div class="top"><div class="brand"><b>Reese Consulting LLC</b><div class="sub">Turo turnaround service</div></div>${S.user?`<div class="row" style="gap:8px"><button class="btn ghost sm" aria-label="Alerts" onclick="nav('alerts')">&#128276;${unread()?` <b class="bn">${unread()}</b>`:''}</button><button class="btn ghost sm" onclick="signOut()">Sign out</button></div>`:''}</div>`;
+const head=()=>`<div class="top"><div class="brand"><b>Reese Consulting LLC</b><div class="sub">Turo turnaround service</div></div>${S.user?`<div class="row" style="gap:8px"><button class="btn ghost sm" aria-label="Messages" onclick="nav('messages')">&#128172;${msgUnread()?` <b class="bn">${msgUnread()}</b>`:''}</button><button class="btn ghost sm" aria-label="Alerts" onclick="nav('alerts')">&#128276;${unread()?` <b class="bn">${unread()}</b>`:''}</button><button class="btn ghost sm" onclick="signOut()">Sign out</button></div>`:''}</div>`;
 
 /* ---------- dates and times ---------- */
 const pad=n=>String(n).padStart(2,'0');
@@ -287,6 +287,7 @@ async function boot(){
   render();
 }
 async function loadAll(){
+  loadMsgs(true).then(()=>{if(msgUnread())render()}).catch(()=>{});
   const p=await sb.from('profiles').select('*').eq('id',S.user.id).single();
   if(p.error){S.err='Could not load your profile: '+p.error.message;return}
   S.profile=p.data;
@@ -469,6 +470,10 @@ function recBox(c){const open=S.rec===c.id,a=S.recs[c.id];
 const CH_PHONE='940-358-2252',CH_EMAIL='cflreese@gmail.com';
 const chanceCard=()=>`<div class="ctop"><div class="av">C</div><h1>Chance Reese</h1><div class="sub">Reese Consulting LLC</div></div><div class="cact c3"><a class="ca" href="sms:9403582252"><i>\u{1F4AC}</i>Text</a><a class="ca" href="tel:9403582252"><i>\u{1F4DE}</i>Call</a><a class="ca" href="mailto:${CH_EMAIL}?subject=Reese%20Consulting%20LLC"><i>\u2709\uFE0F</i>Email</a></div><div class="card" style="margin-top:12px"><div class="kv"><span>Phone</span><b>${CH_PHONE}</b></div><div class="kv"><span>Email</span><b>${CH_EMAIL}</b></div><div class="kv"><span>Hours</span><b>Sun\u2013Fri, 8 AM\u20136 PM</b></div></div>`;
 const bpTog=h=>{const on=S.bsub==='pr'?'pr':'inv',b=(k,t)=>`<button class="seg${on===k?' on':''}" onclick="S.bsub='${k}';render();window.scrollTo(0,0)">${t}</button>`,t=`<div class="segs">${b('inv',S.profile&&S.profile.role==='admin'?'Billing':'Invoices')}${b('pr','Pricing')}</div>`,i=h.indexOf('<h1>');return i<0?h+t:h.slice(0,i)+t+h.slice(i)};
+const psTog=h=>{const on=S.psub==='sch'?'sch':'plan',b=(k,t)=>`<button class="seg${on===k?' on':''}" onclick="S.psub='${k}';render();window.scrollTo(0,0)">${t}</button>`,t=`<div class="segs">${b('plan','Planner')}${b('sch','Schedule')}</div>`,i=h.indexOf('<h1>');return i<0?h+t:h.slice(0,i)+t+h.slice(i)};
+const mSeen=()=>{try{return JSON.parse(localStorage.getItem('mseen_'+(S.user||{}).id)||'{}')}catch(e){return {}}};
+const msgUnread=()=>{if(!S.user||!S.profile)return 0;const adm=S.profile.role==='admin',sn=mSeen();return (S.msgs||[]).filter(x=>x.from_admin!==adm&&x.id>(sn[x.host_id]||0)).length};
+const msgMark=hid=>{if(!S.user)return;const sn=mSeen();let ch=false;(S.msgs||[]).filter(x=>x.host_id===hid).forEach(x=>{if(x.id>(sn[hid]||0)){sn[hid]=x.id;ch=true}});if(ch){try{localStorage.setItem('mseen_'+S.user.id,JSON.stringify(sn))}catch(e){}}};
 const drow=(click,title,sub,right,bar,img,on)=>`<button class="drow${on?' open':''}" ${bar?`style="border-left-color:${bar}"`:''} onclick="${click}">${img||''}<span class="grow"><b>${title}</b><span class="sub">${sub||''}</span></span>${right||''}<span class="chev">\u203a</span></button>`;
 S.open=S.open||{};
 const tog=k=>{S.open[k]=!S.open[k];render()};
@@ -1526,11 +1531,12 @@ async function sendMsg(hid){
   await loadMsgs(true);render();setTimeout(()=>{const e=$('msg_end');if(e)e.scrollIntoView()},50)
 }
 function thread(hid){
+  msgMark(hid);
   const m=(S.msgs||[]).filter(x=>x.host_id===hid),adm=S.profile.role==='admin';
   return `<div class="card">${m.map(x=>`<div style="margin:8px 0;text-align:${x.from_admin===adm?'right':'left'}"><div style="display:inline-block;max-width:85%;text-align:left;padding:8px 12px;border-radius:12px;background:${x.from_admin===adm?'#3a1313':'#202026'}">${esc(x.body)}</div><div class="sub">${x.from_admin?'Chance':'Host'} · ${dlab(dstr(new Date(x.created_at)))} ${fmtT(x.created_at)}</div></div>`).join('')||'<div class="sub">No messages yet.</div>'}<div id="msg_end"></div></div>
   <textarea id="msg_body" rows="2" placeholder="Write a message"></textarea><button class="btn full" style="margin-top:8px" onclick="sendMsg('${hid}')">Send</button>`}
 function messagesView(){
-  const adm=S.profile.role==='admin';
+  const adm=S.profile.role==='admin';msgMark(adm?S.mh:S.user.id);
   if(!adm)return head()+tabsH()+banner()+`<h1>Contact</h1>${chanceCard()}<h2>Messages in the app</h2>${thread(S.user.id)}`;
   const hs=S.hosts||[],last=h=>{const m=(S.msgs||[]).filter(x=>x.host_id===h.id);return m[m.length-1]};
   if(S.mh){const h=hs.find(x=>x.id===S.mh);return head()+tabsA()+banner()+`<button class="btn ghost sm" onclick="S.mh=null;render()">All hosts</button><h1>${esc((h||{}).name||(h||{}).email||'Host')}</h1>${thread(S.mh)}`}
@@ -1830,12 +1836,12 @@ function queueLate(late){
     sb.from('notifications').insert({user_id:r.host_id,title:'Heads up on your '+((r.cars||{}).name||'car'),body:'Chance can’t get it ready before the '+fmt(r.deadline)+' guest pick-up on '+dlab(r.day)+'. He will reach out to you directly.',view:'bookings',dedupe_key:key}).then(()=>{})
   }
 }
-setInterval(()=>{loadAlerts();if(S.user&&S.view==='messages'&&!document.querySelector('textarea:focus'))loadMsgs();if(S.user&&S.profile&&S.profile.role!=='admin'&&S.view==='bookings')loadOffers()},20000);
+setInterval(()=>{loadAlerts();if(S.user&&S.profile&&!document.querySelector('textarea:focus')){const b=msgUnread(),n0=(S.msgs||[]).length;loadMsgs(true).then(()=>{if(S.view==='messages'?(S.msgs||[]).length!==n0:msgUnread()!==b)render()})}if(S.user&&S.profile&&S.profile.role!=='admin'&&S.view==='bookings')loadOffers()},20000);
 const TABC={planner:'#5b9dff',cars:'#5b9dff',bookings:'#5b9dff',book:'#5b9dff',today:'#5b9dff',turn:'#e0a63a',history:'#5b9dff',requests:'#a58bff',messages:'#a58bff',bills:'#2fa866',pricing:'#2fa866',hosts:'#35c9b8',settings:'#6f7d99',records:'#6f7d99',acct:'#6f7d99'};
 function tabs(list){return `<div class="tabs">${list.map(t=>`<button class="btn ${S.view===t[0]?'':'ghost'} sm" style="border-bottom:3px solid ${TABC[t[0]]||'#6f7d99'}" onclick="nav('${t[0]}')">${t[1]}</button>`).join('')}</div>`}
 const PENDTXT='Chance needs to approve your account before you can book. He was alerted when you signed up. You can add your cars in the meantime.';
-const tabsH=()=>isRO()?tabs([['cars','Cars'],['bookings','Turns'],['bills','Invoices'],['records','Records'],['acct','Account']]):tabs([['cars','My cars'],['bookings','My turns'],['book','Book a turn'],['requests','Requests'],['messages','Contact'],['bills','Billing'],['records','Records'],['acct','Account']]);
-const tabsA=()=>tabs([['today','Today'],['planner','Planner'],...(S.active?[['turn','Turn ●']]:[]),['history','History'],['requests','Requests'],['messages','Messages'],['bills','Billing'],['hosts','Hosts'+((S.hosts||[]).filter(h=>!h.approved&&!h.partner_only&&!h.closed_at).length?' ●':'')],['settings','Schedule'],['records','Records'],['acct','Account']]);
+const tabsH=()=>isRO()?tabs([['cars','Cars'],['bookings','Turns'],['bills','Invoices'],['records','Records'],['acct','Account']]):tabs([['cars','My cars'],['bookings','My turns'],['book','Book a turn'],['requests','Requests'],['bills','Billing'],['records','Records'],['acct','Account']]);
+const tabsA=()=>tabs([['today','Today'],['planner','Planner'],...(S.active?[['turn','Turn ●']]:[]),['history','History'],['requests','Requests'],['bills','Billing'],['hosts','Hosts'+((S.hosts||[]).filter(h=>!h.approved&&!h.partner_only&&!h.closed_at).length?' ●':'')],['records','Records'],['acct','Account']]);
 function prChart(){
   const P=S.set,h=+P.price_hour||50,mn=+P.price_run_min||20,step=h/10;
   const rows=[],cov=Math.floor(mn/step);for(let n=1;n<=20;n++)rows.push({lo:n===1?0:(n-1)*6+1,hi:n*6,c:Math.max(mn,n*step),n,n2:n});
@@ -1906,8 +1912,7 @@ function adminView(){
   if(S.view==='messages')return messagesView();
   let b='';
   if(S.view==='today')b=boardView();
-  else if(S.view==='planner')b=plannerView2();
-  else if(S.view==='settings')b=settingsView();
+  else if(S.view==='planner')b=psTog(S.psub==='sch'?settingsView():plannerView2());
   else if(S.view==='turn')b=turnView();
   else if(S.view==='history')b=histView();
   else if(S.view==='acct')b=acctView();
@@ -1920,7 +1925,7 @@ function render(){
   if(S.terms){a.innerHTML=termsView();return}
   a.innerHTML=(!S.user?authView():S.recovery?authView():!S.profile?head()+banner()+'<p class="sub">Loading…</p>':S.profile.role==='admin'?adminView():hostView())+(S.user&&!S.recovery?timerBar():'');
   if(S.user&&S.profile&&S.profile.role==='admin'&&!S.homeTry)homeLoad();
-  if(S.user&&S.profile&&S.profile.role==='admin'&&(S.view==='today'||S.view==='planner')){drawMap();fetchDrives();if(S.here)hereCalc(false);if(S.view==='planner'){if(S.scrDay!==S.day+'|'+S.wk){const k=S.day+'|'+S.wk;setTimeout(()=>{const e=document.getElementById('plnow')||document.querySelector('.plb[data-id]');if(e){S.scrDay=k;e.scrollIntoView({block:'center'})}},250)}setTimeout(altAll,300);setTimeout(trafficCheck,700);if(S.pt&&S.pt.k==='r')setTimeout(()=>reqFit(S.pt.id),80)}}
+  if(S.user&&S.profile&&S.profile.role==='admin'&&(S.view==='today'||(S.view==='planner'&&S.psub!=='sch'))){drawMap();fetchDrives();if(S.here)hereCalc(false);if(S.view==='planner'){if(S.scrDay!==S.day+'|'+S.wk){const k=S.day+'|'+S.wk;setTimeout(()=>{const e=document.getElementById('plnow')||document.querySelector('.plb[data-id]');if(e){S.scrDay=k;e.scrollIntoView({block:'center'})}},250)}setTimeout(altAll,300);setTimeout(trafficCheck,700);if(S.pt&&S.pt.k==='r')setTimeout(()=>reqFit(S.pt.id),80)}}
 }
 if(location.hash==='#terms')S.terms=true;
 boot();
