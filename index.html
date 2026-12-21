@@ -270,6 +270,7 @@ a,.link{color:#c4262c}
 .tabs .btn:not(.ghost),.tabs .btn:not(.ghost):hover{background:none!important;border-radius:0!important}
 .tabs .btn.ghost{background:none!important;border-radius:0!important}
 .tabs .btn{padding:10px 11px 7px!important}
+.btn.dec+.btn.dec{margin-left:8px}
 </style></head><body><div class="wrap" id="app"><p class="sub">Loading…</p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -1699,7 +1700,7 @@ async function sendMsg(hid){
 function thread(hid){
   msgMark(hid);
   const m=(S.msgs||[]).filter(x=>x.host_id===hid),adm=S.profile.role==='admin';
-  return `<div class="card">${m.map(x=>`<div style="margin:8px 0;text-align:${x.from_admin===adm?'right':'left'}"><div style="display:inline-block;max-width:85%;text-align:left;padding:8px 12px;border-radius:12px;background:${x.from_admin===adm?'#3a1313':'#202026'}">${esc(x.body)}</div><div class="sub">${x.from_admin?'Chance':'Host'} · ${dlab(dstr(new Date(x.created_at)))} ${fmtT(x.created_at)}</div></div>`).join('')||'<div class="sub">No messages yet.</div>'}<div id="msg_end"></div></div>
+  return `<div class="card">${m.map(x=>`<div style="margin:8px 0;text-align:${x.from_admin===adm?'right':'left'}"><div style="display:inline-block;max-width:85%;text-align:left;padding:8px 12px;border-radius:12px;background:${x.from_admin===adm?'#fbe3e3':'#ececef'};color:#0b0b0c">${esc(x.body)}</div><div class="sub">${x.from_admin?'Chance':'Host'} · ${dlab(dstr(new Date(x.created_at)))} ${fmtT(x.created_at)}</div></div>`).join('')||'<div class="sub">No messages yet.</div>'}<div id="msg_end"></div></div>
   <textarea id="msg_body" rows="2" placeholder="Write a message"></textarea><button class="btn full" style="margin-top:8px" onclick="sendMsg('${hid}')">Send</button>`}
 function messagesView(){
   const adm=S.profile.role==='admin';msgMark(adm?S.mh:S.user.id);
