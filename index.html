@@ -55,7 +55,7 @@ a{color:var(--red)}.link{background:none;border:0;color:var(--red);cursor:pointe
 .plkey{font-size:10px;color:#8791a7;margin:6px 0}.plkey .k{display:inline-block;width:9px;height:9px;border-radius:3px;margin:0 3px 0 6px}.plkey .k.g{background:#2fa866}.plkey .k.a{background:#e0a63a}.plkey .k.r{background:#e5484d}.plkey .k.n{border:1px dashed #5b9dff}
 .pldue{background:#0f1a2e;border:1px solid #2c4a7a;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px;line-height:1.5}.pldue small{color:#98a2b8}.pldue .ok{color:#7ddc8a}.pldue .am{color:#ffcc66}.pldue .bad{color:#ff8a8a}.pled{border:1px solid #5b9dff}.plstep{display:flex;align-items:center;gap:10px;margin-top:10px}.plstep>div{flex:1;text-align:center}.plstep b{display:block;font-size:22px}.plstep small{font-size:11px;color:#98a2b8}.plstep .btn{min-width:72px}
 .pltool{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}.seg{display:flex;border:1px solid #2c3550;border-radius:10px;overflow:hidden}.seg button{background:#121826;color:var(--ink);border:0;padding:7px 14px;font-size:13px}.seg button.on{background:#5b9dff;color:#0b0d12;font-weight:700}.pltool .btn[disabled]{opacity:.35}
-.plb.b{background:repeating-linear-gradient(135deg,#222a3a 0 6px,#1a2030 6px 12px);border:1px dashed #6f7d99;color:#b3bdd3}.plnote{background:#241c0a;border:1px solid #8a6a1f;color:#ffd98a;border-radius:10px;padding:8px 10px;font-size:12px;margin:6px 0}
+.plb.dn{background:#1b1f27;border:1px solid #3a3f4a;color:#8d96a8;cursor:default;pointer-events:none}.plb.dn small{color:#7a8396}.plb.b{background:repeating-linear-gradient(135deg,#222a3a 0 6px,#1a2030 6px 12px);border:1px dashed #6f7d99;color:#b3bdd3}.plnote{background:#241c0a;border:1px solid #8a6a1f;color:#ffd98a;border-radius:10px;padding:8px 10px;font-size:12px;margin:6px 0}
 .wkrow{display:flex;gap:10px;width:100%;text-align:left;background:#121826;border:1px solid #262d3d;border-radius:12px;padding:10px;margin:6px 0;color:var(--ink)}.wkrow.off{opacity:.45}.wkd{width:70px}.wkd b{display:block;font-size:14px}.wkd small{color:#98a2b8;font-size:11px}.wkb{flex:1}.wkbar{position:relative;height:16px;background:#0e1118;border-radius:5px}.wkbar i{position:absolute;top:2px;bottom:2px;border-radius:3px}.wkt{font-size:11px;margin-top:5px;color:#98a2b8}.wkt .g{color:#7ddc8a}.wkt .v{color:#a58bff}
 /* COLOR SYSTEM. One meaning per color:
    blue = schedule and information, green = on track / done / money in,
@@ -266,6 +266,8 @@ async function loadBoard(quiet){
   await loadBusy(S.day);
   const r=await sb.from('bookings').select('*, cars(id,name,addr,spot,lockbox,size,eyes,instructions,profiles(name,phone,email))').eq('day',S.day).eq('status','scheduled');
   S.board=r.error?[]:r.data;if(r.error)S.err='Could not load the board: '+r.error.message;
+  try{const d=await sb.from('bookings').select('id,car_id,earliest,mins,cars(name,profiles(name))').eq('day',S.day).eq('status','done');const t=await sb.from('turns').select('car_id,started_at,finished_at').eq('day',S.day).eq('status','done');
+    const tm=t.data||[];S.doneB=(d.data||[]).map(b=>{const x=tm.find(z=>z.car_id===b.car_id),c=iso=>{const q=new Date(iso);return q.getHours()*60+q.getMinutes()};return {id:b.id,name:(b.cars||{}).name||'Car',host:(((b.cars||{}).profiles||{}).name||'').split(' ')[0],st:x&&x.started_at?c(x.started_at):b.earliest,en:x&&x.finished_at?c(x.finished_at):b.earliest+(b.mins||45),real:!!x}})}catch(e){S.doneB=[]}
   S.dueBy=S.dueBy||{};for(const id of [...new Set(S.board.map(b=>b.cars&&b.cars.id).filter(Boolean))]){const d=await sb.rpc('due_tasks',{p_car:id});S.dueBy[id]=d.error?[]:(d.data||[])}
   if(!quiet)render();
 }
@@ -1074,12 +1076,14 @@ function plannerView2(){
   const chips=X.C.length?`<div class="plsec">Waiting on you</div><div class="plchips">${X.C.map(c=>{const z=Z.solo[c.key],on=X.inc.includes(c.key),dot=z.self?'r':z.nl.length?'a':'g';return `<button class="plchip ${on?'on':''}" onclick="pzToggle('${c.key}')"><span class="pd ${dot}"></span>${on?'\u2713 ':'+ '}${esc(c.type==='early'?shortN({cars:{name:c.name}})+' early':(KIND[c.r.kind]||'')+' · '+shortN({cars:{name:(c.r.cars||{}).name||''}}))}<small>${c.type==='early'?'arrived '+fmtT(S.board.find(b=>b.id===c.id).dropped_at):fmt(c.r.time_min)}</small></button>`}).join('')}</div>`:'';
   // grid
   let grid='<div class="card sub">No stops on this day.</div>';
-  if(P.length){
-    const PX=1.25,nowT=day===today?nowMin():null,minSt=Math.min(...P.map(p=>p.st-(p.drive||0)),nowT!=null?nowT:1e9),maxEn=Math.max(...P.map(p=>Math.max(p.en,p.b.deadline||0)));
-    const lo=Math.floor((minSt-20)/60)*60,hi=Math.ceil((maxEn+20)/60)*60,H=(hi-lo)*PX,y=m=>(m-lo)*PX;
+  const DN=S.doneB||[];
+  if(P.length||DN.length){
+    const PX=1.25,nowT=day===today?nowMin():null,maxEn=Math.max(1440,...P.map(p=>Math.max(p.en,p.b.deadline||0)));
+    const lo=0,hi=Math.ceil((maxEn+20)/60)*60,H=(hi-lo)*PX,y=m=>(m-lo)*PX;
     let h=`<div style="margin-left:40px"><div class="plgrid" style="height:${H}px">`;const fl={};
     for(let m=lo;m<=hi;m+=60)h+=`<div class="plh" style="top:${y(m)}px"><span>${fmt(m).replace(':00','').replace(' ','')}</span></div>`;
-    if(nowT!=null&&nowT>=lo&&nowT<=hi)h+=`<div class="plnow" style="top:${y(nowT)}px"></div>`;
+    if(nowT!=null&&nowT>=lo&&nowT<=hi)h+=`<div class="plnow" id="plnow" style="top:${y(nowT)}px"></div>`;
+    DN.forEach(d=>{h+=`<div class="plb dn" data-lock="1" style="top:${y(d.st)}px;height:${Math.max(30,(d.en-d.st)*PX-2)}px"><b>\u2713 ${esc(shortN({cars:{name:d.name}}))}${d.host?' \u00b7 '+esc(d.host):''}</b><small>${fmt(d.st).replace(' ','')}\u2013${fmt(d.en).replace(' ','')} \u00b7 done${d.real?'':''}</small></div>`});
     P.forEach((p,i)=>{
       const cand=p.b.isCand||(p.b.cand&&p.b.id.startsWith('cand')),o=old[p.b.id],moved=o?Math.round(p.st-o.st):0;
       const cls=p.b.isBreak?(p.late>0?'r':'b'):ovr(p,23)?'x':p.late>0?'r':(p.b.want&&p.en>p.b.want)?'a':cand?'n':moved>=10?'a':'g',lk=!!((S.lock&&S.lock[day])||{})[p.b.id];
@@ -1089,7 +1093,7 @@ function plannerView2(){
       h+=`<button class="plb ${cls} ${S.sel===p.b.id?'sel':''} ${pins[p.b.id]!=null?'pin':''}" data-id="${p.b.id}" data-lock="${lk?1:0}" data-st="${Math.round(p.st)}" style="top:${y(p.st)}px;height:${hgt}px" onclick="plSel('${p.b.id}')"><b>${lk?'\ud83d\udd12 ':''}${cand?'<span class="plus">+</span>':''}${esc(shortN(p.b))}${host?' · '+esc(host):''}</b><small>${fmt(p.st).replace(' ','')}\u2013${fmt(p.en).replace(' ','')}${cls==='x'?' · \u26d4 past 23h':p.late>0?' · '+Math.round(p.late)+' late':''}${(p.b.cand&&p.b.cand.kind==='special')?(p.b.want?' · wanted '+fmt(p.b.want).replace(':00','').replace(' ',''):'')+' · must be done by '+fmt(p.b.deadline).replace(':00','').replace(' ',''):(p.b.want&&p.en>p.b.want&&!(p.late>0)?' · wanted '+fmt(p.b.want).replace(':00','').replace(' ',''):'')}${pins[p.b.id]!=null&&!lk?' · set by you':''}${lk?' · locked':''}</small></button>`;
       if(!p.b.isBreak&&p.b.deadline&&p.b.deadline>=lo&&p.b.deadline<=hi){const k=p.b.deadline;fl[k]=fl[k]==='r'||cls==='r'?'r':cls}});
     Object.keys(fl).forEach(k=>{h+=`<div class="plf ${fl[k]}" style="top:${y(+k)-6}px"><i>\u2691</i><small>${fmt(+k).replace(':00','').replace(' ','')}</small></div>`});
-    h+='</div></div><div class="plkey"><span class="k g"></span>fits <span class="k a"></span>pushed <span class="k r"></span>late <span class="k n"></span>+ not booked yet \u2691 must be done by</div>';
+    h+='</div></div><div class="plkey"><span class="k" style="background:#3a3f4a"></span>done <span class="k g"></span>fits <span class="k a"></span>pushed <span class="k r"></span>late <span class="k n"></span>+ not booked yet \u2691 must be done by</div>';
     grid=h}
   // editor
   let ed='';
@@ -1735,7 +1739,7 @@ function render(){
   const a=$('app');
   if(S.terms){a.innerHTML=termsView();return}
   a.innerHTML=(!S.user?authView():S.recovery?authView():!S.profile?head()+banner()+'<p class="sub">Loading…</p>':S.profile.role==='admin'?adminView():hostView())+(S.user&&!S.recovery?timerBar():'');
-  if(S.user&&S.profile&&S.profile.role==='admin'&&(S.view==='today'||S.view==='planner')){drawMap();fetchDrives();if(S.here)hereCalc(false);if(S.view==='planner'){setTimeout(altAll,300);setTimeout(trafficCheck,700);if(S.pt&&S.pt.k==='r')setTimeout(()=>reqFit(S.pt.id),80)}}
+  if(S.user&&S.profile&&S.profile.role==='admin'&&(S.view==='today'||S.view==='planner')){drawMap();fetchDrives();if(S.here)hereCalc(false);if(S.view==='planner'){if(S.scrDay!==S.day+'|'+S.wk){const k=S.day+'|'+S.wk;setTimeout(()=>{const e=document.getElementById('plnow')||document.querySelector('.plb[data-id]');if(e){S.scrDay=k;e.scrollIntoView({block:'center'})}},250)}setTimeout(altAll,300);setTimeout(trafficCheck,700);if(S.pt&&S.pt.k==='r')setTimeout(()=>reqFit(S.pt.id),80)}}
 }
 if(location.hash==='#terms')S.terms=true;
 boot();
