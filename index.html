@@ -2148,7 +2148,7 @@ function hostView(){
   let b='';
   if(S.view==='alerts')return alertsView();
   if(S.view==='bills')return bpTog(S.bsub==='pr'?pricingView():billsView());
-  if(S.view==='requests')return head()+tabsH()+banner()+htTog(requestsView());
+  if(S.view==='requests')return htTog(requestsView());
   if(S.view==='messages')return messagesView();
   if(S.view==='acct')b=acctView();
   else if(S.view==='records')b=recordsView();
