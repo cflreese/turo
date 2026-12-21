@@ -2025,7 +2025,7 @@ async function loadLedger(quiet){
     else{const r=R[t.request_id];used[t.request_id]=1;rows.push({key:'t'+t.id,date,host:t.host_id,hn:(t.profiles||{}).name||(t.profiles||{}).email||'Host',car:(t.cars||{}).name||'Car',what:(typeof JOBFLAB!=='undefined'&&JOBFLAB[t.kind])||KIND[t.kind]||'Job',amt:r?+r.amount||0:0,inv:r?r.invoice_id:null,turns:[],reqs:r?[r.id]:[]})}});
   (rq.data||[]).forEach(r=>{if(used[r.id]||!(+r.amount>0)||r.kind==='change')return;rows.push({key:'r'+r.id,date:r.day,host:r.host_id,hn:(r.profiles||{}).name||(r.profiles||{}).email||'Host',car:(r.cars||{}).name||'Car',what:KIND[r.kind]||'Request',amt:+r.amount||0,inv:r.invoice_id,turns:[],reqs:[r.id]})});
   rows.sort((a,b)=>(b.date||'').localeCompare(a.date||''));S.ledger=rows;if(!quiet)render()}
-function ledState(r){const i=r.inv?(S.inv||[]).find(x=>x.id===r.inv):null;if(!r.inv)return {st:'unbilled',i:null};if(i&&i.status==='paid')return {st:'paid',i};return {st:'unpaid',i}}
+function ledState(r){const i=r.inv?(S.inv||[]).find(x=>x.id===r.inv):null;if(!r.inv)return {st:'unbilled',i:null};if(i&&i.status==='paid')return {st:'paid',i};return {st:'unpaid',i:i||{id:r.inv,status:'sent',lines:[],paid_at:null}}}
 async function ledInvoice(host,key){const r=(S.ledger||[]).find(x=>x.key===key);if(!r)return;
   const x=await sb.rpc('create_invoice_for',{p_host:host,p_turns:r.turns,p_reqs:r.reqs});if(x.error)return say(x.error.message.replace(/^.*?:/,''),1);
   await loadBills(true);await loadLedger(true);S.invMade=x.data;render();say('Invoice #'+x.data+' made for this job.')}
@@ -2045,6 +2045,7 @@ function ledRow(r,adm){const {st,i}=ledState(r),due=addDays(r.date,DUE_DAYS()),o
   return `<div class="card" style="border-left:4px solid ${st==='paid'?'#1f8a4c':over?'#d3252b':st==='unpaid'?'#e0a63a':'#a9a9b0'}"><div class="row"><div class="grow"><b>${esc(r.car)} \u00b7 ${esc(r.what)}</b><div class="sub">${adm?esc(r.hn)+' \u00b7 ':''}Done ${dlab(r.date)} \u00b7 ${money(r.amt)}</div></div>${pill}</div>
   <div class="sub" style="color:var(--ink);margin-top:4px">${st==='paid'?`Paid ${i.paid_at?dlab(dstr(new Date(i.paid_at))):''}${i.paid_method?' with '+esc(i.paid_method):''} \u00b7 invoice #${i.id}`:st==='unpaid'?`Due ${dlab(due)}${over?' (past due)':''} \u00b7 invoice #${i.id}${others>0?' with other charges':''}`:`Would be due ${dlab(due)} once billed`}</div>${b?`<div class="btns" style="margin-top:8px">${b}</div>`:''}</div>`}
 function ledgerHtml(host,adm){
+  if(!S.inv&&!S.invLoading){S.invLoading=1;loadBills(true).then(()=>{S.invLoading=0;render()})}
   if(!S.ledger){loadLedger();return '<div class="card sub">Loading jobs...</div>'}
   let rows=S.ledger.filter(r=>!host||r.host===host);const all=rows,f=host?'all':(S.ledF||'all');
   const cnt=k=>all.filter(r=>ledState(r).st===k).length,overN=all.filter(r=>ledState(r).st!=='paid'&&addDays(r.date,DUE_DAYS())<todayS()).length;
