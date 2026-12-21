@@ -1582,7 +1582,7 @@ function fuelBase(c){const R=S.rep,bk=S.actBkFuel&&S.actBkFuel!=='unsure'?S.actB
   return null}
 function fuelVerdict(c){const R=S.rep,b=fuelBase(c);if(!R.fuel_back)return `<div class="fv n">Pick the level it came back at.</div>`;
   if(!b)return `<div class="fv n">No earlier level on file. Ask the host, or ask them to set \u201cKeep it at\u201d on the car.</div>`;
-  if(FLN[R.fuel_back]<FLN[b.lv])return `<div class="fv">Fill to ${flab(b.lv)}. Keep the receipt, the host reimburses at cost.<div class="sub" style="margin-top:2px">Start level from ${b.src}.</div></div>`;
+  if(FLN[R.fuel_back]<FLN[b.lv])return `<div class="fv">Fill to ${flab(b.lv)}. Keep the receipt, the host reimburses at cost.<div class="sub" style="margin-top:2px">Start level: ${b.src}.</div></div>`;
   return `<div class="fv n">No gas needed. It is at or above ${flab(b.lv)}.</div>`}
 const phBtn=(tid,tag,label,multi,req)=>{const ph=photosOf(tid,p=>p.tag===tag);return `${req?`<div class="lb">${label} ${ph.length?'<span class="okc">\u2713</span>':'<span class="rq">*</span>'}</div>`:''}${ph.length?'':'<div class="nop">No photo yet</div>'}${thumbList(ph,true)}${clipBtn(req?'Take photo':label,`uploadPhotos(this,'${tag}','turn')`)}`};
 const WORK=['Wash the exterior','Vacuum the interior','Wipe all surfaces','Empty trash'];
