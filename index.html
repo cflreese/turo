@@ -1040,11 +1040,12 @@ function boardView(){
 async function loadPhotos(ids){
   ids=(ids||[]).filter(Boolean);if(!ids.length)return;
   const r=await sb.from('turn_photos').select('id,turn_id,path,tag,kind,flag,permanent,created_at,sort_order').in('turn_id',ids).order('sort_order',{ascending:true,nullsFirst:false}).order('created_at');
-  const rows=r.data||[];ids.forEach(i=>S.photos[i]=[]);
-  if(!rows.length)return;
+  const rows=r.data||[];const nw={};ids.forEach(i=>nw[i]=[]);
+  if(!rows.length){Object.assign(S.photos,nw);return}
   const u=await sb.storage.from('turn-photos').createSignedUrls(rows.map(x=>x.path),3600);
   const map={};(u.data||[]).forEach(x=>map[x.path]=x.signedUrl);
-  rows.forEach(x=>S.photos[x.turn_id].push({id:x.id,path:x.path,tag:x.tag,kind:x.kind,flag:x.flag,permanent:x.permanent,at:x.created_at,so:x.sort_order,url:map[x.path]}));
+  rows.forEach(x=>nw[x.turn_id].push({id:x.id,path:x.path,tag:x.tag,kind:x.kind,flag:x.flag,permanent:x.permanent,at:x.created_at,so:x.sort_order,url:map[x.path]}));
+  Object.assign(S.photos,nw);
 }
 function compress(file,stamp){return new Promise(res=>{const img=new Image(),url=URL.createObjectURL(file);
   img.onload=()=>{const m=1600,sc=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);const g=c.getContext('2d');g.drawImage(img,0,0,c.width,c.height);if(stamp){const tx=new Date().toLocaleString([], {dateStyle:'medium',timeStyle:'short'}),fs=Math.max(16,Math.round(c.width/38));g.font='bold '+fs+'px sans-serif';const w=g.measureText(tx).width;g.fillStyle='rgba(0,0,0,.6)';g.fillRect(8,c.height-fs-18,w+16,fs+12);g.fillStyle='#fff';g.fillText(tx,16,c.height-14)}c.toBlob(b=>{URL.revokeObjectURL(url);res(b||file)},'image/jpeg',.82)};
