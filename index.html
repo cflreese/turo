@@ -223,7 +223,7 @@ function sim(seq,t0){let cur=t0,prev=null;return seq.map(b=>{
   const ready=cur+tr, st=Math.max(ready,b.earliest||0), en=st+b.mins;
   const r={b,fromHere:hd!=null,fromHome:hm!=null,st,en,drive,wait:st-ready,late:b.deadline&&en>b.deadline?en-b.deadline:0,over:Math.max(0,en-S.set.end_min),spare:b.deadline?b.deadline-en:null};
   cur=en;if(!bk)prev=b;return r})}
-const cost=r=>r.reduce((a,x)=>a+x.late*1000+x.over*500+x.wait+x.drive+(x.b.want&&x.en>x.b.want?(x.en-x.b.want)*20:0),0);
+const cost=r=>r.reduce((a,x)=>{const sl=x.b.deadline&&!x.b.isBreak?x.b.deadline-x.en:null;return a+x.late*1000+x.over*500+x.wait+x.drive+(x.b.want&&x.en>x.b.want?(x.en-x.b.want)*20:0)+(x.b.isBreak?0:x.en*0.2)+(sl!=null&&sl>=0&&sl<120?(120-sl)*0.5:0)},0);
 function perms(a){if(a.length<=1)return [a];const o=[];a.forEach((x,i)=>perms(a.slice(0,i).concat(a.slice(i+1))).forEach(p=>o.push([x].concat(p))));return o}
 function plan(list,t0){
   if(!list.length)return [];
