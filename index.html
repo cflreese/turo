@@ -133,9 +133,9 @@ label{margin:10px 0 4px}
 
 /* ROUND 2 POLISH */
 .ic{display:block;flex:none}.top .btn{display:inline-flex;align-items:center;gap:6px;color:#dfe7f5}.ca i{display:flex;color:var(--tb)}.ca.off i{color:inherit}
-.tgs{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin:8px 0 10px;padding:3px;background:#111827;border:1px solid #243049;border-radius:10px}
-.tg{padding:7px 8px;border:0;border-radius:8px;background:none;color:#a9b3c8;font:inherit;font-size:14px;font-weight:700;text-align:center}
-.tg.on{background:#2a4a82;color:#fff}
+.sws{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin:8px 0 10px;padding:3px;background:#111827;border:1px solid #243049;border-radius:10px}
+.sw2{padding:7px 8px;border:0;border-radius:8px;background:none;color:#a9b3c8;font:inherit;font-size:14px;font-weight:700;text-align:center}
+.sw2.on{background:#2a4a82;color:#fff}
 .tabs{border-bottom:0;margin-bottom:6px}
 .tabs .btn,.tabs .btn.ghost{padding:8px 11px 5px;line-height:1.2;border-bottom-width:3px}
 .days{padding:6px 0;gap:5px}
@@ -515,8 +515,8 @@ function recBox(c){const open=S.rec===c.id,a=S.recs[c.id];
 
 const CH_PHONE='940-358-2252',CH_EMAIL='cflreese@gmail.com';
 const chanceCard=()=>`<div class="ctop"><div class="av">C</div><h1>Chance Reese</h1><div class="sub">Reese Consulting LLC</div></div><div class="cact c3"><a class="ca" href="sms:9403582252"><i>${IC.text}</i>Text</a><a class="ca" href="tel:9403582252"><i>${IC.call}</i>Call</a><a class="ca" href="mailto:${CH_EMAIL}?subject=Reese%20Consulting%20LLC"><i>${IC.mail}</i>Email</a></div><div class="card" style="margin-top:12px"><div class="kv"><span>Phone</span><b>${CH_PHONE}</b></div><div class="kv"><span>Email</span><b>${CH_EMAIL}</b></div><div class="kv"><span>Hours</span><b>Sun\u2013Fri, 8 AM\u20136 PM</b></div></div>`;
-const bpTog=h=>{const on=S.bsub==='pr'?'pr':'inv',b=(k,t)=>`<button class="tg${on===k?' on':''}" onclick="S.bsub='${k}';render();window.scrollTo(0,0)">${t}</button>`,t=`<div class="tgs">${b('inv',S.profile&&S.profile.role==='admin'?'Billing':'Invoices')}${b('pr','Pricing')}</div>`,i=h.indexOf('<h1>');return i<0?h+t:h.slice(0,i)+t+h.slice(h.indexOf('</h1>',i)+5)};
-const psTog=h=>{const on=S.psub==='sch'?'sch':'plan',b=(k,t)=>`<button class="tg${on===k?' on':''}" onclick="S.psub='${k}';render();window.scrollTo(0,0)">${t}</button>`,t=`<div class="tgs">${b('plan','Planner')}${b('sch','Schedule')}</div>`,i=h.indexOf('<h1>');return i<0?h+t:h.slice(0,i)+t+h.slice(h.indexOf('</h1>',i)+5)};
+const bpTog=h=>{const on=S.bsub==='pr'?'pr':'inv',b=(k,t)=>`<button class="sw2${on===k?' on':''}" onclick="S.bsub='${k}';render();window.scrollTo(0,0)">${t}</button>`,t=`<div class="sws">${b('inv',S.profile&&S.profile.role==='admin'?'Billing':'Invoices')}${b('pr','Pricing')}</div>`,i=h.indexOf('<h1>');return i<0?h+t:h.slice(0,i)+t+h.slice(h.indexOf('</h1>',i)+5)};
+const psTog=h=>{const on=S.psub==='sch'?'sch':'plan',b=(k,t)=>`<button class="sw2${on===k?' on':''}" onclick="S.psub='${k}';render();window.scrollTo(0,0)">${t}</button>`,t=`<div class="sws">${b('plan','Planner')}${b('sch','Schedule')}</div>`,i=h.indexOf('<h1>');return i<0?h+t:h.slice(0,i)+t+h.slice(h.indexOf('</h1>',i)+5)};
 const mSeen=()=>{try{return JSON.parse(localStorage.getItem('mseen_'+(S.user||{}).id)||'{}')}catch(e){return {}}};
 const msgUnread=()=>{if(!S.user||!S.profile)return 0;const adm=S.profile.role==='admin',sn=mSeen();return (S.msgs||[]).filter(x=>x.from_admin!==adm&&x.id>(sn[x.host_id]||0)).length};
 const msgMark=hid=>{if(!S.user)return;const sn=mSeen();let ch=false;(S.msgs||[]).filter(x=>x.host_id===hid).forEach(x=>{if(x.id>(sn[hid]||0)){sn[hid]=x.id;ch=true}});if(ch){try{localStorage.setItem('mseen_'+S.user.id,JSON.stringify(sn))}catch(e){}}};
