@@ -414,28 +414,24 @@ input[type=checkbox]{width:20px;height:20px}
 /* LOOK UPDATE: more color, no white label chips, aligned buttons */
 html,body{background:#ececef}
 .card,.drow,.acc,.wkrow{box-shadow:0 1px 3px rgba(11,11,12,.08)}
-#app .btn.ghost{border:1.5px solid #0b0b0c!important}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
 .btns>.btn,.btns>select{flex:1 1 140px;min-width:0}
 .lrow{display:block!important;padding:12px 0;border-top:1px solid #e1e1e5}.lrow:first-of-type{border-top:0}
 .lrow .lt{color:#d3252b;font-weight:700;white-space:nowrap}
 .lb{margin-top:8px}.lb .btn{flex:1 1 0}
-.card.lcard{border-left:5px solid #d3252b!important}
-.plsum{background:#0b0b0c!important;color:#fff!important;border-left:5px solid #d3252b!important}
-.plsum b,.plsum span,.plsum small{color:#fff!important}.plsum .sub,.plsum .mut{color:#c9c9ce!important}
-.plgrid{background:#fff!important;border-left:2px solid #0b0b0c!important;border-radius:0 10px 10px 0;box-shadow:0 1px 3px rgba(11,11,12,.1)}
+.plgrid{background:#fff!important;border-left:1px solid #a9a9b0!important;border-radius:0 10px 10px 0;box-shadow:0 1px 3px rgba(11,11,12,.1)}
 .plh{border-top:1px solid #e3e3e7!important}
 .plh span{background:transparent!important;color:#0b0b0c!important;font-weight:700;font-size:11px!important;padding:0 8px 0 0!important}
-.sws{background:#0b0b0c!important;border-color:#0b0b0c!important}.sws .sw2{color:#d9d9de!important}.sws .sw2.on{background:#d3252b!important;color:#fff!important}
+.sws{background:#e6e6e8!important;border:1px solid #cfcfd4!important}.sws .sw2{color:#3a3a40!important}.sws .sw2.on{background:#fff!important;color:#0b0b0c!important;border:1px solid #a9a9b0}
 .sws{flex-wrap:nowrap}.sws .sw2{padding-left:6px;padding-right:6px;font-size:14px;white-space:nowrap}
 .pill{font-weight:700}
 .kv b{color:#0b0b0c}
-h2{border-bottom:2px solid #0b0b0c!important}
+h2{border-bottom:1px solid #cfcfd4!important}
 
 .sws{display:flex!important;gap:4px;padding:4px!important}.sws .sw2{flex:1 1 0!important;text-align:center;margin:0!important}
 .fchips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;margin:6px 0;-webkit-overflow-scrolling:touch}
-.fchip{flex:none;border:1.5px solid #0b0b0c;background:#fff;color:#0b0b0c;border-radius:999px;padding:7px 14px;font-weight:600;font-size:14px}
-.fchip.on{background:#d3252b;border-color:#d3252b;color:#fff}
+.fchip{flex:none;border:1px solid #a9a9b0;background:#fff;color:#0b0b0c;border-radius:999px;padding:7px 14px;font-weight:600;font-size:14px}
+.fchip.on{background:#fff;border-color:#0b0b0c;color:#0b0b0c;font-weight:700}
 .two{align-items:end}
 
 /* BUTTON LAYOUT: every group is a tidy grid, one button is full width, same height everywhere */
@@ -446,6 +442,16 @@ h2{border-bottom:2px solid #0b0b0c!important}
 .bone{display:flex!important;width:100%;justify-content:center;margin-top:10px}
 .bgrp>.btn+.btn,.btn.dec+.btn.dec{margin-left:0!important}
 #app .card select:not([style*='width:auto']){width:100%}
+
+/* ONE STYLE: 1px gray lines, no black outlines, no thick stripes, light toggles */
+#app .btn,#app .btn.ghost,#app .btn:not(.ghost),#app .btn.dec,#app .btn.dec.ok,#app .btn.dec.no,#app .btn.sm{border:1px solid #a9a9b0!important;background:#fff!important;color:#0b0b0c!important}
+.card,.card.warn,.card.lcard,.lcard,.al,.al.rd,.acc,.acc.on,.drow,.wkrow,.plsum,.msg{border:1px solid #dcdce0!important}
+.card[style*="border-left"],.card.pnl{border-left:1px solid #dcdce0!important}
+.plsum{background:#fff!important;color:#0b0b0c!important}
+.plb.n{border:1px dashed #a9a9b0!important}
+.fsel button.tgt{border:1px solid #a9a9b0!important}
+.plnow{border-top:1px solid #d3252b!important}
+.day.on{border-width:1px!important}
 </style></head><body><div class="wrap" id="app"><p class="sub">Loading…</p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
