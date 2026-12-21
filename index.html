@@ -1083,7 +1083,8 @@ function plannerView2(){
     let h=`<div style="margin-left:40px"><div class="plgrid" style="height:${H}px">`;const fl={};
     for(let m=lo;m<=hi;m+=60)h+=`<div class="plh" style="top:${y(m)}px"><span>${fmt(m).replace(':00','').replace(' ','')}</span></div>`;
     if(nowT!=null&&nowT>=lo&&nowT<=hi)h+=`<div class="plnow" id="plnow" style="top:${y(nowT)}px"></div>`;
-    DN.forEach(d=>{h+=`<div class="plb dn" data-lock="1" style="top:${y(d.st)}px;height:${Math.max(30,(d.en-d.st)*PX-2)}px"><b>\u2713 ${esc(shortN({cars:{name:d.name}}))}${d.host?' \u00b7 '+esc(d.host):''}</b><small>${fmt(d.st).replace(' ','')}\u2013${fmt(d.en).replace(' ','')} \u00b7 done${d.real?'':''}</small></div>`});
+    {const ends=[];DN.slice().sort((a,b)=>a.st-b.st).forEach(d=>{let c=ends.findIndex(e=>e<=d.st);if(c<0){c=ends.length;ends.push(0)}ends[c]=Math.max(d.en,d.st+30);d.col=c});const nc=Math.max(1,ends.length);DN.forEach(d=>{d.nc=nc})}
+    DN.forEach(d=>{h+=`<div class="plb dn" data-lock="1" style="top:${y(d.st)}px;height:${Math.max(38,(d.en-d.st)*PX-2)}px;left:calc(8px + ${d.col}*(100% - 52px)/${d.nc});right:auto;width:calc((100% - 52px)/${d.nc} - 3px)"><b>\u2713 ${esc(shortN({cars:{name:d.name}}))}${d.host?' \u00b7 '+esc(d.host):''}</b><small>${fmt(d.st).replace(' ','')}\u2013${fmt(d.en).replace(' ','')} \u00b7 done${d.real?'':''}</small></div>`});
     P.forEach((p,i)=>{
       const cand=p.b.isCand||(p.b.cand&&p.b.id.startsWith('cand')),o=old[p.b.id],moved=o?Math.round(p.st-o.st):0;
       const cls=p.b.isBreak?(p.late>0?'r':'b'):ovr(p,23)?'x':p.late>0?'r':(p.b.want&&p.en>p.b.want)?'a':cand?'n':moved>=10?'a':'g',lk=!!((S.lock&&S.lock[day])||{})[p.b.id];
