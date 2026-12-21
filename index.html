@@ -422,7 +422,7 @@ const $=id=>document.getElementById(id), v=id=>($(id)||{}).value||'';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const say=(m,e)=>{S.msg=e?null:m;S.err=e?m:null;render()};
 const nav=(view)=>{if(view==='settings'){view='planner';S.psub='sch'}else if(view==='planner')S.psub='plan';if(view==='pricing'){view='bills';S.bsub='pr'}else if(view==='bills')S.bsub='inv';S.view=view;S.hostSel=null;S.carSel=null;S.rqOpen=null;S.edit=null;S.msg=S.err=null;S.cancel=null;S.del=null;if(view==='book')bfInit();render();if(view==='today')loadBoard();if(view==='bookings'){loadMyBookings();loadOffers()};if(view==='history')loadHistory();if(view==='alerts')openAlerts();if(view==='bills')loadBills();if(view==='requests')loadReqs();if(view==='messages'){S.mh=null;loadMsgs()};if(view==='records'){S.rs.tab='act';loadActivity()};if(view==='hosts'){S.hs=null}if(view==='planner'){S.pt=null;S.wk=false;loadBoard();loadReqs();plLoad(S.day)}};
-const banner=()=>(typeof navigator!=='undefined'&&navigator.onLine===false?'<div class="msg err">No signal. Photos you take are saved on this phone and upload when signal returns. Posting a report needs signal.</div>':'')+(S.qn?`<div class="msg err">${S.qn} photo${S.qn===1?'':'s'} saved on this phone, waiting to upload. Keep the app open and they send automatically.</div>`:'')+(S.err?`<div class="msg err">${esc(S.err)}</div>`:'')+(S.msg?`<div class="msg ok">${esc(S.msg)}</div>`:'')+invBar();
+const banner=()=>(typeof navigator!=='undefined'&&navigator.onLine===false?'<div class="msg err">No signal. Photos you take are saved on this phone and upload when signal returns. Posting a report needs signal.</div>':'')+(S.qn?`<div class="msg err">${S.qn} photo${S.qn===1?'':'s'} saved on this phone, waiting to upload. Keep the app open and they send automatically.</div>`:'')+(S.err?`<div class="msg err">${esc(S.err)}</div>`:'')+(S.msg?`<div class="msg ok">${esc(S.msg)}</div>`:'')+invBar()+pdfBar();
 const _s=(p,w)=>`<svg class="ic" viewBox="0 0 24 24" width="${w||20}" height="${w||20}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const IC={chat:_s('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.2-4.2A8 8 0 1 1 21 12z"/>'),bell:_s('<path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>'),user:_s('<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.2 4-6 8-6s7.2 1.8 8 6"/>'),call:_s('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',24),mail:_s('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6.5L20.5 7"/>',24),text:_s('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.2-4.2A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/>',24),app:_s('<path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>',24)};
 const head=()=>`<div class="top"><div class="brand"><b>Reese Consulting LLC</b><div class="sub">Turo turnaround service</div></div>${S.user?`<div class="row" style="gap:8px"><button class="btn ghost sm" aria-label="Messages" onclick="nav('messages')">${IC.chat}${msgUnread()?` <b class="bn">${msgUnread()}</b>`:''}</button><button class="btn ghost sm" aria-label="Alerts" onclick="nav('alerts')">${IC.bell}${unread()?` <b class="bn">${unread()}</b>`:''}</button><button class="btn ghost sm" aria-label="Account" onclick="nav('acct')">${IC.user}</button></div>`:''}</div>`;
@@ -1674,6 +1674,7 @@ async function postTurn(){
   if(!hold){const gone=(S.dueAct||[]).filter(x=>x.freq==='once'&&(R.ctasks||{})[x.id]).map(x=>x.id);if(gone.length){const cc=S.cars.find(x=>x.id===t.car_id);if(cc)await sb.from('cars').update({tasks:(cc.tasks||[]).filter(x=>!gone.includes(x.id))}).eq('id',t.car_id)}}
   try{localStorage.removeItem('draft_'+t.id)}catch(e){}
   S.rep={};S.nopOk=false;await learn();await loadActive();await loadAll();S.view='today';S.day=t.day;await loadBoard(true);
+  if(!hold)turnReportPdf(Object.assign({},t,row));
   say(hold?'Put on hold. The host can see it.':'Posted. The host sees the report now. Your day below now starts from your real finish time.');if(!hold&&S.profile.role==='admin')invAsk(t.host_id)}
 async function learn(){
   const r=await sb.from('turns').select('size,base_mins,flags').eq('status','done').not('base_mins','is',null).order('finished_at',{ascending:false}).limit(80);
@@ -1722,6 +1723,7 @@ function turnCard(t){
   ${(t.charges||[]).map(x=>`<div class="kv"><span>${esc(x.label)}</span><span>${money(+x.price)}</span></div>`).join('')}${(t.charges||[]).length?`<div class="kv"><b>Extra charges</b><b>${money(tot)}</b></div>`:''}
   ${t.notes?`<div class="sub" style="color:var(--ink);margin-top:6px">Notes: ${esc(t.notes)}</div>`:''}
   ${repThumbs(t.id)}${(S.photos[t.id]||[]).length&&t.finished_at?`<div class="row" style="margin-top:6px"><span class="sub grow">${t.keep?'Photos are being kept.':'Photos delete on '+dlab(dstr(new Date(new Date(t.finished_at).getTime()+15*864e5)))+'.'}</span><button class="btn ghost sm" onclick="keepToggle('${t.id}',${!t.keep})">${t.keep?'Stop keeping':'Keep photos'}</button></div>`:''}
+  ${t.finished_at?`<div class="row" style="margin-top:8px"><button class="btn ghost sm" onclick="turnReportPdf('${t.id}')">Download report PDF</button></div>`:''}
   <details style="margin-top:6px"><summary class="sub">Timeline</summary>${(t.timeline||[]).map(x=>`<div class="kv"><span>${fmtT(x.t)}</span><span>${esc(x.label)}</span></div>`).join('')}</details></div>`}
 
 /* ---------- admin: settings ---------- */
@@ -2118,6 +2120,78 @@ async function invPdf(id,send){
   const m=invMail(i,0),sub=decodeURIComponent((m.match(/subject=([^&]*)/)||[])[1]||''),body=decodeURIComponent((m.match(/body=(.*)$/)||[])[1]||'').replace(/\r\n/g,'\n');
   const r=await pdfDeliver(invFile(i),b,sub,body);
   if(r==='saved'){say('PDF saved. Opening your email. Attach the PDF from your Files.');setTimeout(()=>{location.href=m},600)}}
+/* ---------- turn report PDF ---------- */
+async function pdfLoadImg(url,max){
+  try{const r=await fetch(url);const b=await r.blob();const u=URL.createObjectURL(b);
+    return await new Promise(res=>{const im=new Image();im.onload=()=>{let w=im.naturalWidth,h=im.naturalHeight;const k=Math.min(1,max/Math.max(w,h));w=Math.max(1,Math.round(w*k));h=Math.max(1,Math.round(h*k));const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(im,0,0,w,h);const d=cv.toDataURL('image/jpeg',0.62);URL.revokeObjectURL(u);res({d,w,h})};im.onerror=()=>{URL.revokeObjectURL(u);res(null)};im.src=u})}catch(e){return null}}
+function pdfGroups(a){
+  const g=[],by=f=>a.filter(f),add=(t,x)=>{if(x.length)g.push({title:t,items:x})};
+  add('Exterior, came back',by(p=>p.tag==='ret_ext'));add('Interior, came back',by(p=>p.tag==='ret_int'));add('Came back, before cleaning',by(p=>p.tag==='ret'));
+  add('Fuel gauge and odometer, came back',by(p=>['fuelb','odop'].includes(p.tag)));
+  [...new Set(by(p=>p.kind==='evidence').map(p=>p.flag||'Other'))].forEach(f=>add('What I found: '+f,by(p=>p.kind==='evidence'&&(p.flag||'Other')===f)));
+  add('Eyes & Ears proof',by(p=>p.tag==='eyes'));add('Gas and wash receipts',by(p=>['gasr','washr'].includes(p.tag)));
+  add('Exterior, finished',by(p=>p.tag==='clean_ext'));add('Interior, finished',by(p=>p.tag==='clean_int'));add('Finished photos',by(p=>p.tag==='clean'||p.tag==='after'));
+  add('Fuel gauge and odometer, left it',by(p=>['fuell','odoe'].includes(p.tag)));
+  add('Park and lock up',['key','rcode','lock','loc','spot'].flatMap(k=>by(p=>p.kind==='proof'&&p.tag===k)));
+  const used=new Set(g.flatMap(x=>x.items));add('Other photos',a.filter(p=>!used.has(p)));
+  return g}
+async function turnPdf(t,photos,prog){
+  await loadPdf();
+  const D=new window.jspdf.jsPDF({unit:'pt',format:'letter',compress:true}),W=612,H=792,M=40,CW=W-2*M,c=t.cars||{},ink=()=>D.setTextColor(11,11,12);
+  const head=()=>{D.setFillColor(11,11,12);D.rect(0,0,W,58,'F');D.setFillColor(211,37,43);D.rect(0,58,W,3,'F');D.setTextColor(255,255,255);D.setFont('helvetica','bold');D.setFontSize(16);D.text('Reese Consulting LLC',M,28);D.setFont('helvetica','normal');D.setFontSize(10);D.text('Turo turnaround service  |  940-358-2252',M,44);D.setFont('helvetica','bold');D.setFontSize(13);D.text('Turn report',W-M,28,{align:'right'});D.setFont('helvetica','normal');D.setFontSize(10);D.text(pc(c.name||''),W-M,44,{align:'right'});ink();return 84};
+  let y=head();const np=()=>{D.addPage();y=head()},need=h=>{if(y+h>H-46)np()};
+  const sec=x=>{need(44);y+=8;D.setFillColor(211,37,43);D.rect(M,y-8,8,8,'F');D.setFont('helvetica','bold');D.setFontSize(11.5);ink();D.text(pc(x).toUpperCase(),M+14,y);D.setDrawColor(11,11,12);D.setLineWidth(1.2);D.line(M,y+5,W-M,y+5);y+=21};
+  const kv=(a,b,bold)=>{const L=D.splitTextToSize(pc(b),CW*0.58);need(L.length*14+6);D.setFont('helvetica',bold?'bold':'normal');D.setFontSize(bold?12:11);ink();D.text(pc(a),M,y);D.setFont('helvetica','bold');L.forEach((l,i)=>D.text(l,W-M,y+i*14,{align:'right'}));y+=L.length*14+3;D.setDrawColor(140,140,145);D.setLineWidth(.5);D.line(M,y-9,W-M,y-9)};
+  const para=(x,sz,b)=>{D.setFont('helvetica',b?'bold':'normal');D.setFontSize(sz||11);ink();const L=D.splitTextToSize(pc(x),CW);L.forEach(l=>{need(sz?sz+4:15);D.text(l,M,y);y+=(sz||11)+4})};
+  const mins=t.actual_mins,dur=mins?(Math.floor(mins/60)?Math.floor(mins/60)+'h ':'')+(mins%60)+'m':'';
+  D.setFont('helvetica','bold');D.setFontSize(22);ink();D.text(pc(c.name||'Car'),M,y);y+=20;
+  D.setFont('helvetica','normal');D.setFontSize(11);D.text(pc([((c.profiles||{}).name)||'',t.day?dlab(t.day):'',t.started_at?fmtT(t.started_at)+(t.finished_at?' to '+fmtT(t.finished_at):''):'',dur].filter(Boolean).join('  |  ')),M,y);y+=18;
+  const pill=(txt,x,g)=>{D.setFont('helvetica','bold');D.setFontSize(10.5);const w=D.getTextWidth(pc(txt))+16;D.setFillColor(...(g?[223,243,232]:[255,255,255]));D.setDrawColor(g?31:11,g?138:11,g?76:12);D.setLineWidth(1.3);D.roundedRect(x,y-11,w,18,5,5,'FD');ink();D.text(pc(txt),x+8,y+1.5);return x+w+6};
+  let px=pill(t.status==='hold'?'On hold':'Done',M,t.status!=='hold');pill(photos.length+' photos',px,false);y+=18;
+  const tot=(t.charges||[]).reduce((a,x)=>a+(+x.price||0),0),miles=(()=>{const a=parseFloat(String(t.odo||'').replace(/,/g,'')),b=parseFloat(String(t.odo_end||'').replace(/,/g,''));return !isNaN(a)&&!isNaN(b)&&b>=a?String(Math.round((b-a)*10)/10):null})();
+  if(t.status==='hold'){sec('Result');para('Chance could not do this turn (car not found or no access). No charge.',11)}
+  else{
+    const fr=[['Fuel came back',t.fuel_back?flab(t.fuel_back):null],['Fuel left at',t.fuel_left?flab(t.fuel_left):t.fuel],['Gas, at cost with receipt',+t.gas>0?money(+t.gas):null],['Wash, at cost with receipt',+t.wash>0?money(+t.wash):null],['Odometer on arrival',t.odo],['Final odometer',t.odo_end],['Miles driven',miles],['Lockbox code reset to',t.reset_to],['Parked at',t.parked_at]].filter(x=>x[1]);
+    if(fr.length){sec('Fuel, miles and parking');fr.forEach(x=>kv(x[0],x[1]))}
+    if(t.fuel_back&&t.fuel_start&&FLN[t.fuel_back]<FLN[t.fuel_start]){y+=4;para('The car came back lower on fuel than it started ('+flab(t.fuel_start)+' to '+flab(t.fuel_back)+'). Turo gives hosts 72 hours after the trip ends to submit a fuel claim. The gauge photos are in this report.',10.5,1)}
+    if((t.flags||[]).length){sec('What I found');(t.flags||[]).forEach(f=>{const n=photos.filter(p=>p.kind==='evidence'&&p.flag===f).length,nt=(t.flag_notes||{})[f];para(f+(n?'  ('+n+' photo'+(n>1?'s':'')+')':''),11.5,1);if(nt)para(nt,10.5);y+=3})}
+    const nd=(t.tasks||[]).filter(x=>!x.done);if(nd.length){sec('Not done');nd.forEach(x=>para('- '+x.label+(x.result==='skip'?' (skipped'+(x.reason?': '+x.reason:'')+')':x.result==='na'?' (not needed'+(x.reason?': '+x.reason:'')+')':''),11))}
+    const dn=(t.tasks||[]).filter(x=>x.done).map(x=>x.label);if(dn.length){sec('Done');para(dn.join(', '),11)}
+    sec('Charges');if(t.base_price!=null)kv('Turn, '+String(c.size||'sedan').toLowerCase(),money(+t.base_price));(t.charges||[]).forEach(x=>kv(x.label,money(+x.price)));kv('Total',money((+t.base_price||0)+tot),1)}
+  if(t.notes){sec('Note from Chance');para(t.notes,11)}
+  const groups=pdfGroups(photos),total=photos.length;let done=0;
+  const CWc=Math.floor((CW-16)/3),CH=Math.round(CWc*0.75),GAP=8;
+  if(total){np()}
+  for(const g of groups){
+    need(30+CH+GAP);sec(g.title+' ('+g.items.length+')');let col=0;
+    for(const p of g.items){
+      if(col===0&&y+CH+GAP>H-46){np();sec(g.title+' (continued)')}
+      const x=M+col*(CWc+GAP);D.setFillColor(43,46,54);D.rect(x,y,CWc,CH,'F');
+      const im=await pdfLoadImg(p.url,720);done++;if(prog)prog(done,total);
+      if(im){const ar=im.w/im.h;let w=CWc,h=CWc/ar;if(h>CH){h=CH;w=CH*ar}D.addImage(im.d,'JPEG',x+(CWc-w)/2,y+(CH-h)/2,w,h)}else{D.setTextColor(255,255,255);D.setFontSize(9);D.text('Photo not available',x+CWc/2,y+CH/2,{align:'center'})}
+      D.setFillColor(11,11,12);D.rect(x,y+CH-13,CWc,13,'F');D.setTextColor(255,255,255);D.setFont('helvetica','bold');D.setFontSize(7.5);
+      const lab=pc((p.flag||PLAB[p.tag]||'Photo')+' | '+(p.at?fmtT(p.at):''));D.text(lab.length>40?lab.slice(0,39)+'...':lab,x+4,y+CH-4);ink();
+      col++;if(col===3){col=0;y+=CH+GAP}}
+    if(col>0)y+=CH+GAP;y+=4}
+  if((t.timeline||[]).length){need(60);sec('Timeline');(t.timeline||[]).forEach(x=>kv(fmtT(x.t),x.label))}
+  need(40);y+=6;D.setFont('helvetica','normal');D.setFontSize(10);ink();D.text('Questions about a charge? Please tell me within 10 days.',M,y);
+  const n=D.getNumberOfPages();for(let i=1;i<=n;i++){D.setPage(i);D.setFont('helvetica','normal');D.setFontSize(9);D.setTextColor(40,40,44);D.text('Reese Consulting LLC  |  Turn report  |  '+pc(c.name||''),M,H-22);D.setFont('helvetica','bold');D.text('Page '+i+' of '+n,W-M,H-22,{align:'right'})}
+  return D.output('blob')}
+const pdfFileOf=t=>'Reese-Turn-Report-'+String((t.cars||{}).name||'car').replace(/[^A-Za-z0-9]+/g,'-')+'-'+(t.day||'')+'.pdf';
+async function turnReportPdf(tidOrT,fromPost){
+  const t=typeof tidOrT==='string'?[...(S.turns||[]),...(S.hist||[])].find(x=>x.id===tidOrT):tidOrT;if(!t)return say('Could not find that turn.',1);
+  if(S.pdfJob&&S.pdfJob.state==='building')return say('A report PDF is already being built.',1);
+  S.pdfJob={tid:t.id,state:'building',n:0,total:0,name:pdfFileOf(t),car:(t.cars||{}).name};render();
+  try{await loadPhotos([t.id]);const ph=S.photos[t.id]||[];S.pdfJob.total=ph.length;
+    const blob=await turnPdf(t,ph,(n,tot)=>{S.pdfJob.n=n;S.pdfJob.total=tot;const e=$('pdfn');if(e)e.textContent=n+' of '+tot});
+    S.pdfJob.blob=blob;S.pdfJob.state='ready';S.pdfJob.mb=(blob.size/1048576).toFixed(1)}
+  catch(e){S.pdfJob.state='error';S.pdfJob.err=String(e&&e.message||e).slice(0,120)}
+  render()}
+const pdfBar=()=>{const j=S.pdfJob;if(!j)return '';
+  if(j.state==='building')return `<div class="msg ok">Building the report PDF for ${esc(j.car||'')}. Keep the app open. <b id="pdfn">${j.n} of ${j.total}</b></div>`;
+  if(j.state==='error')return `<div class="msg err">The report PDF did not build (${esc(j.err||'')}). <button class="link" onclick="S.pdfJob=null;render()">Close</button></div>`;
+  return `<div class="card"><b>Report PDF ready</b><div class="sub">${esc(j.car||'')} \u00b7 ${j.mb} MB</div><div class="btns" style="margin-top:8px"><button class="btn sm" onclick="pdfJobShare()">Send or save PDF</button><button class="btn ghost sm" onclick="S.pdfJob=null;render()">Close</button></div></div>`};
+async function pdfJobShare(){const j=S.pdfJob;if(!j||!j.blob)return;const r=await pdfDeliver(j.name,j.blob,'Turn report: '+(j.car||''),'Your turn report from Reese Consulting LLC is attached.');if(r==='saved')say('PDF saved. Attach it from your Files.')}
 const dayOf=iso=>iso?new Date(iso).toLocaleDateString('en-CA'):'';
 function recFilterQ(q,col,R,dateIsTs){if(R.car&&col.car)q=q.eq(col.car,R.car);if(R.host&&col.host)q=q.eq(col.host,R.host);const d=col.date;if(R.from)q=q.gte(d,dateIsTs?R.from+'T00:00:00':R.from);if(R.to)q=q.lte(d,dateIsTs?R.to+'T23:59:59':R.to);return q}
 async function gatherExport(R,all){
