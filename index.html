@@ -409,6 +409,30 @@ input[type=checkbox]{width:20px;height:20px}
 .gsb .rt{width:30px;height:30px;border-radius:8px;background:#e8e8ec;display:flex;align-items:center;justify-content:center;flex:none}
 .gsb .rt svg{width:18px;height:18px}
 .gsb b{font-size:14px;font-weight:600;display:block}.gsb .s{font-size:12px;color:#3a3a40;display:block}
+
+/* LOOK UPDATE: more color, no white label chips, aligned buttons */
+html,body{background:#ececef}
+.card,.drow,.acc,.wkrow{box-shadow:0 1px 3px rgba(11,11,12,.08)}
+#app .btn:not(.ghost):not(.dec):not(.sm.ghost){background:#d3252b!important;color:#fff!important;border:1px solid #a81a20!important}
+#app .btn:not(.ghost):not(.dec) .bt{background:rgba(255,255,255,.22)!important;color:#fff!important}
+#app .btn:not(.ghost):not(.dec) .bt svg{stroke:#fff}
+#app .btn.ghost{border:1.5px solid #0b0b0c!important}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btns>.btn,.btns>select{flex:1 1 140px;min-width:0}
+.lrow{display:block!important;padding:12px 0;border-top:1px solid #e1e1e5}.lrow:first-of-type{border-top:0}
+.lrow .lt{color:#d3252b;font-weight:700;white-space:nowrap}
+.lb{margin-top:8px}.lb .btn{flex:1 1 0}
+.card.lcard{border-left:5px solid #d3252b!important}
+.plsum{background:#0b0b0c!important;color:#fff!important;border-left:5px solid #d3252b!important}
+.plsum b,.plsum span,.plsum small{color:#fff!important}.plsum .sub,.plsum .mut{color:#c9c9ce!important}
+.plgrid{background:#fff!important;border-left:2px solid #0b0b0c!important;border-radius:0 10px 10px 0;box-shadow:0 1px 3px rgba(11,11,12,.1)}
+.plh{border-top:1px solid #e3e3e7!important}
+.plh span{background:transparent!important;color:#0b0b0c!important;font-weight:700;font-size:11px!important;padding:0 8px 0 0!important}
+.sws{background:#0b0b0c!important;border-color:#0b0b0c!important}.sws .sw2{color:#d9d9de!important}.sws .sw2.on{background:#d3252b!important;color:#fff!important}
+.sws{flex-wrap:nowrap}.sws .sw2{padding-left:6px;padding-right:6px;font-size:14px;white-space:nowrap}
+.pill{font-weight:700}
+.kv b{color:#0b0b0c}
+h2{border-bottom:2px solid #0b0b0c!important}
 </style></head><body><div class="wrap" id="app"><p class="sub">Loading…</p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -1027,7 +1051,7 @@ function boardView(){
     if(Object.keys(bring).length||hostSup.length||ee.length)h+=`<div class="card"><b>What to bring today</b>${Object.keys(bring).map(k=>`<div class="kv"><span>• ${esc(k)}</span><span style="text-align:right">${bring[k].map(esc).join(', ')}</span></div>`).join('')}${ee.length?`<div class="kv"><span>• Tire gauge, wiper and washer check</span><span style="text-align:right">${ee.map(p=>esc(p.b.cars.name)).join(', ')}</span></div>`:''}${hostSup.length?`<div class="sub" style="margin-top:4px">Host leaves in the car: ${hostSup.map(esc).join(', ')}</div>`:''}</div>`}
   if(late.length){const lt=m=>m>=120?Math.round(m/60)+' hr':Math.round(m)+' min';const nd=nextOpenDays(2).find(d=>d>S.day);const e=S.set.start_min;
     const row=p=>{const c=p.b.cars||{},hs=c.profiles||{},fn=(hs.name||'host').split(' ')[0],dl=Math.min(S.set.end_min,Math.max(p.b.deadline||0,e+(p.b.mins||45)+60));
-      return `<div class="lrow"><div class="grow"><b>${esc(c.name)}</b><div class="sub">${esc(hs.name||'')} · deadline ${fmt(p.b.deadline)}</div></div><span class="lt">${lt(p.late)} late</span>${!p.b.shop&&hs.email?`<a class="btn ghost sm" href="${lateMail(p)}" style="text-decoration:none">Email ${esc(fn)}</a>`:''}${!p.b.shop&&nd?`<button class="btn ghost sm" onclick="quickOffer('${p.b.id}','${nd}',${e},${dl})">Offer ${dlab(nd)}</button>`:''}</div>`};
+      return `<div class="lrow"><div class="row"><div class="grow"><b>${esc(c.name)}</b><div class="sub">${esc(hs.name||'')} · deadline ${fmt(p.b.deadline)}</div></div><span class="lt">${lt(p.late)} late</span></div><div class="btns lb">${!p.b.shop&&hs.email?`<a class="btn ghost sm" href="${lateMail(p)}" style="text-decoration:none">Email ${esc(fn)}</a>`:''}${!p.b.shop&&nd?`<button class="btn ghost sm" onclick="quickOffer('${p.b.id}','${nd}',${e},${dl})">Offer ${dlab(nd)}</button>`:''}</div></div>`};
     const first=late.slice(0,3),more=late.slice(3);
     h+=`<div class="card lcard"><b>${late.length} car${late.length>1?'s':''} would miss a pick-up</b><div class="sub">Email the host, or offer them another day (it asks them to pick a new time).</div>${first.map(row).join('')}${more.length?`<details><summary class="sub" style="cursor:pointer;margin-top:8px">${more.length} more</summary>${more.map(row).join('')}</details>`:''}<div class="btns" style="margin-top:10px"><button class="btn sm" onclick="nav('planner')">See it in the Planner</button></div></div>`}
   {const dr=(S.reqs||[]).filter(r=>r.status==='accepted'&&r.day===S.day&&r.kind!=='special'&&r.kind!=='shop');if(dr.length)h+=`<div class="card warn"><b>Also on ${dlab(S.day)} (not in the route above)</b>${dr.map(r=>`<div class="kv"><span>${KIND[r.kind]}: ${esc((r.cars||{}).name||'')}</span><span style="text-align:right">${r.time_min!=null?fmt(r.time_min):''} ${esc(r.shop_name||'')}</span></div>`).join('')}<div class="sub">Block that time in your head when you read the stops below.</div></div>`}
