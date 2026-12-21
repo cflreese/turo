@@ -90,7 +90,7 @@ const $=id=>document.getElementById(id), v=id=>($(id)||{}).value||'';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const say=(m,e)=>{S.msg=e?null:m;S.err=e?m:null;render()};
 const nav=(view)=>{S.view=view;S.hostSel=null;S.carSel=null;S.rqOpen=null;S.edit=null;S.msg=S.err=null;S.cancel=null;S.del=null;if(view==='book')bfInit();render();if(view==='today')loadBoard();if(view==='bookings'){loadMyBookings();loadOffers()};if(view==='history')loadHistory();if(view==='alerts')openAlerts();if(view==='bills')loadBills();if(view==='requests')loadReqs();if(view==='messages'){S.mh=null;loadMsgs()};if(view==='records'){S.rs.tab='act';loadActivity()};if(view==='hosts'){S.hs=null}if(view==='planner'){S.pt=null;S.wk=false;loadBoard();loadReqs();plLoad(S.day)}};
-const banner=()=>(typeof navigator!=='undefined'&&navigator.onLine===false?'<div class="msg err">No signal. Photos you take are saved on this phone and upload when signal returns. Posting a report needs signal.</div>':'')+(S.qn?`<div class="msg err">${S.qn} photo${S.qn===1?'':'s'} saved on this phone, waiting to upload. Keep the app open and they send automatically.</div>`:'')+(S.err?`<div class="msg err">${esc(S.err)}</div>`:'')+(S.msg?`<div class="msg ok">${esc(S.msg)}</div>`:'');
+const banner=()=>(typeof navigator!=='undefined'&&navigator.onLine===false?'<div class="msg err">No signal. Photos you take are saved on this phone and upload when signal returns. Posting a report needs signal.</div>':'')+(S.qn?`<div class="msg err">${S.qn} photo${S.qn===1?'':'s'} saved on this phone, waiting to upload. Keep the app open and they send automatically.</div>`:'')+(S.err?`<div class="msg err">${esc(S.err)}</div>`:'')+(S.msg?`<div class="msg ok">${esc(S.msg)}</div>`:'')+invBar();
 const head=()=>`<div class="top"><div class="brand"><b>Reese Consulting LLC</b><div class="sub">Turo turnaround service</div></div>${S.user?`<div class="row" style="gap:8px"><button class="btn ghost sm" aria-label="Alerts" onclick="nav('alerts')">&#128276;${unread()?` <b class="bn">${unread()}</b>`:''}</button><button class="btn ghost sm" onclick="signOut()">Sign out</button></div>`:''}</div>`;
 
 /* ---------- dates and times ---------- */
@@ -1255,7 +1255,7 @@ async function postTurn(){
   if(!hold){const gone=(S.dueAct||[]).filter(x=>x.freq==='once'&&(R.ctasks||{})[x.id]).map(x=>x.id);if(gone.length){const cc=S.cars.find(x=>x.id===t.car_id);if(cc)await sb.from('cars').update({tasks:(cc.tasks||[]).filter(x=>!gone.includes(x.id))}).eq('id',t.car_id)}}
   try{localStorage.removeItem('draft_'+t.id)}catch(e){}
   S.rep={};S.nopOk=false;await learn();await loadActive();await loadAll();S.view='today';S.day=t.day;await loadBoard(true);
-  say(hold?'Put on hold. The host can see it.':'Posted. The host sees the report now. Your day below now starts from your real finish time.')}
+  say(hold?'Put on hold. The host can see it.':'Posted. The host sees the report now. Your day below now starts from your real finish time.');if(!hold&&S.profile.role==='admin')invAsk(t.host_id)}
 async function learn(){
   const r=await sb.from('turns').select('size,base_mins,flags').eq('status','done').not('base_mins','is',null).order('finished_at',{ascending:false}).limit(80);
   const g={Sedan:[],SUV:[]};
@@ -1355,13 +1355,26 @@ const ageDays=iso=>Math.floor((Date.now()-new Date(iso).getTime())/86400000);
 async function loadBills(quiet){
   const iv=await sb.from('invoices').select('*, profiles(name,email)').order('id',{ascending:false}).limit(100);S.inv=iv.data||[];
   const tr=await sb.from('turns').select('id,day,host_id,charges,cars(name,size),profiles:host_id(name,email)').eq('status','done').is('invoice_id',null);S.unb=tr.data||[];
+  const rq=await sb.from('requests').select('id,host_id,amount,kind,profiles:host_id(name,email)').eq('status','done').is('invoice_id',null).gt('amount',0);S.unbR=rq.data||[];
   if(!quiet)render();
 }
 async function rpc(fn,args,ok){
   const r=await sb.rpc(fn,args);if(r.error)return say(r.error.message,1);
   await loadBills(true);say(ok||'Done.')
 }
-function mkInv(h){rpc('create_invoice',{p_host:h,p_credit_label:v('cl_'+h).trim()||null,p_credit:+v('ca_'+h)||0},'Invoice created. The host was alerted.')}
+const unbAll=()=>(S.unb||[]).map(t=>({host_id:t.host_id,p:t.profiles,amt:turnTotal(t)})).concat((S.unbR||[]).map(r=>({host_id:r.host_id,p:r.profiles,amt:+r.amount||0})));
+const unbFor=h=>{const a=unbAll().filter(x=>x.host_id===h);return {n:a.length,tot:a.reduce((x,y)=>x+y.amt,0),p:(a[0]||{}).p}};
+async function mkInvGo(h,cl,ca){
+  const r=await sb.rpc('create_invoice',{p_host:h,p_credit_label:cl||null,p_credit:ca||0});if(r.error)return say(r.error.message.replace(/^.*?:/,''),1);
+  await loadBills(true);S.invMade=r.data;S.invNow=null;S.msg=null;render();window.scrollTo(0,0)}
+function mkInv(h){mkInvGo(h,v('cl_'+h).trim(),+v('ca_'+h)||0)}
+function invNow(h){mkInvGo(h,'',0)}
+async function invAsk(h){await loadBills(true);S.invNow=h;render()}
+function invBar(){
+  if(!S.profile||S.profile.role!=='admin')return '';
+  if(S.invMade){const i=(S.inv||[]).find(x=>x.id===S.invMade);if(i)return `<div class="card" style="border-left:4px solid #5ad17a"><b>Invoice #${i.id} created \u00b7 ${money(i.total)}</b><div class="sub">${esc((i.profiles||{}).name||'The host')} was alerted in the app. Send them the PDF:</div><div class="btns" style="margin-top:8px"><button class="btn" onclick="invPdf(${i.id},1)">Email to host (PDF)</button><button class="btn ghost" onclick="invPdf(${i.id},0)">Save PDF to phone</button><button class="btn ghost sm" onclick="S.invMade=null;render()">Done</button></div></div>`}
+  const h=S.invNow;if(!h)return '';const g=unbFor(h);if(!g.n)return '';
+  return `<div class="card" style="border-left:4px solid #e0a63a"><b>Bill ${esc((g.p||{}).name||'this host')} now \u00b7 ${money(g.tot)}</b><div class="sub">${g.n} finished item${g.n>1?'s':''} not yet billed. Make the invoice, then email the PDF or save it to your phone.</div><div class="btns" style="margin-top:8px"><button class="btn" onclick="invNow('${h}')">Create invoice</button><button class="btn ghost sm" onclick="S.invNow=null;render()">Later</button></div></div>`}
 function addCr(id){rpc('invoice_credit',{p_id:id,p_label:v('crl_'+id).trim(),p_amount:+v('cra_'+id)||0},'Credit added.')}
 const invLines=i=>i.lines.map(l=>`<div class="kv"><span>${esc(l.label)}</span><span class="${l.amount<0?'good':''}">${l.amount<0?'-':''}${money(Math.abs(l.amount))}</span></div>`).join('');
 function invCard(i,adm){
@@ -1373,13 +1386,13 @@ function invCard(i,adm){
   ${adm&&i.status==='paid'?`<div class="btns" style="margin-top:8px"><button class="btn ghost sm" onclick="if(confirm('Mark the payment as returned and add the $30 fee?'))rpc('invoice_returned',{p_id:${i.id}},'Marked returned. $30 fee added.')">Payment returned</button></div>`:''}</div>`}
 function billsView(){setTimeout(()=>loadPdf().catch(()=>{}),200);
   const adm=S.profile.role==='admin',inv=S.inv||[],unb=S.unb||[],by={};
-  unb.forEach(t=>(by[t.host_id]=by[t.host_id]||{p:t.profiles,t:[]}).t.push(t));
+  unbAll().forEach(t=>(by[t.host_id]=by[t.host_id]||{p:t.p,t:[]}).t.push(t));
   const pay=S.set.pay_info?`<div class="card"><b>How to pay</b><div class="sub" style="color:var(--ink);white-space:pre-wrap">${esc(S.set.pay_info)}</div></div>`:'';
-  if(adm)return head()+tabsA()+banner()+`<h2>Ready to invoice</h2>${Object.keys(by).map(h=>{const g=by[h],tot=g.t.reduce((a,t)=>a+turnTotal(t),0);return `<div class="card"><div class="row"><div class="grow"><h3>${esc((g.p||{}).name||(g.p||{}).email||'Host')}</h3><div class="sub">${g.t.length} finished turn${g.t.length>1?'s':''} not yet billed</div></div><b>${money(tot)}</b></div><div class="two" style="margin-top:8px"><input id="cl_${h}" placeholder="Credit reason (optional)"><input id="ca_${h}" inputmode="decimal" placeholder="$ credit"></div><button class="btn full" style="margin-top:8px" onclick="mkInv('${h}')">Create and send invoice</button></div>`}).join('')||'<div class="card sub">Nothing waiting. Finished turns show up here until you invoice them.</div>'}
+  if(adm)return head()+tabsA()+banner()+`<h2>Ready to invoice</h2>${Object.keys(by).map(h=>{const g=by[h],tot=g.t.reduce((a,t)=>a+t.amt,0);return `<div class="card"><div class="row"><div class="grow"><h3>${esc((g.p||{}).name||(g.p||{}).email||'Host')}</h3><div class="sub">${g.t.length} finished item${g.t.length>1?'s':''} not yet billed</div></div><b>${money(tot)}</b></div><div class="two" style="margin-top:8px"><input id="cl_${h}" placeholder="Credit reason (optional)"><input id="ca_${h}" inputmode="decimal" placeholder="$ credit"></div><button class="btn full" style="margin-top:8px" onclick="mkInv('${h}')">Create invoice</button></div>`}).join('')||'<div class="card sub">Nothing waiting. Finished turns show up here until you invoice them.</div>'}
   <h2>Open invoices</h2>${inv.filter(i=>i.status==='sent'||i.status==='draft').map(i=>invCard(i,1)).join('')||'<div class="card sub">Nothing open.</div>'}${disc('inv_paid','Paid and cancelled',inv.filter(i=>!(i.status==='sent'||i.status==='draft')).length,inv.filter(i=>!(i.status==='sent'||i.status==='draft')).slice(0,S.open.inv_paid_n||10).map(i=>invCard(i,1)).join('')+more('inv_paid_n',inv.filter(i=>!(i.status==='sent'||i.status==='draft')).length,10,S.open.inv_paid_n||10))}
   <p class="sub">Reminders go to hosts automatically at 3 and 7 days. At 14 days unpaid, that host can’t book new turns until they pay. Payment instructions are set under Schedule.</p>`;
-  const un=unb.reduce((a,t)=>a+turnTotal(t),0);
-  return head()+tabsH()+banner()+`<h2>Invoices</h2>${unb.length?`<div class="card"><b>Coming on your next invoice</b><div class="sub" style="color:var(--ink)">${unb.length} finished turn${unb.length>1?'s':''}, about ${money(un)}.</div></div>`:''}${S.profile.paused?'<div class="card warn"><b class="late">Booking is paused</b><div class="sub" style="color:var(--ink)">An invoice is more than 14 days unpaid. Pay it and booking opens again.</div></div>':''}${pay}${inv.map(i=>invCard(i,0)).join('')||'<div class="card sub">No invoices yet. Chance sends one after finished turns.</div>'}<p class="sub">Questions about a charge? Tell Chance within 10 days of the invoice.</p>`}
+  const un=unbAll().reduce((a,t)=>a+t.amt,0);
+  return head()+tabsH()+banner()+`<h2>Invoices</h2>${unbAll().length?`<div class="card"><b>Coming on your next invoice</b><div class="sub" style="color:var(--ink)">${unbAll().length} finished item${unbAll().length>1?'s':''}, about ${money(un)}.</div></div>`:''}${S.profile.paused?'<div class="card warn"><b class="late">Booking is paused</b><div class="sub" style="color:var(--ink)">An invoice is more than 14 days unpaid. Pay it and booking opens again.</div></div>':''}${pay}${inv.map(i=>invCard(i,0)).join('')||'<div class="card sub">No invoices yet. Chance sends one after finished turns.</div>'}<p class="sub">Questions about a charge? Tell Chance within 10 days of the invoice.</p>`}
 
 /* ---------- requests: shop runs, runner, listing photos, special ---------- */
 const timeCharge=m=>{const h=+S.set.price_hour||50,mn=+S.set.price_run_min||20;return Math.max(mn,Math.ceil(Math.max(+m||0,1)/6)*h/10)};
@@ -1429,7 +1442,7 @@ function reqCard(r,adm,inner){
   ${adm&&r.status==='new'?`<input id="rn_${r.id}" placeholder="Note to host (optional)" style="margin-top:8px"><div class="btns" style="margin-top:8px"><button class="btn sm" onclick="rpc2('request_decide',{p_id:${r.id},p_accept:true,p_note:v('rn_${r.id}')||null},'Accepted. The host was told.')">Accept</button><button class="btn ghost sm" onclick="rpc2('request_decide',{p_id:${r.id},p_accept:false,p_note:v('rn_${r.id}')||null},'Declined. The host was told.')">Decline</button></div>`:''}
   ${adm&&r.status==='accepted'?`<div style="margin-top:8px">${r.kind==='shop'||r.kind==='runner'?`<label>Total minutes: driving plus time at the ${r.kind==='shop'?'shop':'stop'}</label><input id="rw_${r.id}" inputmode="numeric" placeholder="e.g. 55" oninput="$('rp_${r.id}').textContent=this.value?'Charge: '+money(timeCharge(this.value)):''"><div class="sub" id="rp_${r.id}" style="color:var(--ink);font-weight:600"></div>${r.kind==='shop'&&r.pay==='chance'?`<label>Shop bill you paid ($)</label><input id="rb_${r.id}" inputmode="decimal" placeholder="0">`:''}${r.kind==='shop'?`<button class="btn ghost sm" style="margin-top:8px" onclick="rqMiles(${r.id})">Estimate the driving time from Google</button>`:''}`:''}<button class="btn full" style="margin-top:8px" onclick="rpc2('request_complete',{p_id:${r.id},p_wait:+v('rw_${r.id}')||0,p_miles:0,p_bill:+v('rb_${r.id}')||0,p_note:null},'Done. It goes on this host’s next invoice.')">Mark done and add to invoice</button></div>`:''}
   ${open&&(!adm||r.status==='accepted')?`<div class="btns" style="margin-top:8px"><button class="btn ghost sm" onclick="if(confirm('Cancel this request?'))rpc2('request_cancel',{p_id:${r.id}},'Cancelled.')">Cancel request</button></div>`:''}</div>`}
-async function rpc2(fn,args,ok){const r=await sb.rpc(fn,args);if(r.error)return say(r.error.message,1);await loadReqs(true);if(S.profile.role==='admin')await loadBoard(true);say(ok||'Done.')}
+async function rpc2(fn,args,ok){const r=await sb.rpc(fn,args);if(r.error)return say(r.error.message,1);await loadReqs(true);if(S.profile.role==='admin')await loadBoard(true);say(ok||'Done.');if(fn==='request_complete'&&S.profile.role==='admin'){const q=(S.reqs||[]).find(x=>x.id===args.p_id);if(q)invAsk(q.host_id)}}
 async function rqMiles(id){
   const r=S.reqs.find(x=>x.id===id);if(!r)return;
   try{await loadMaps();const x=await dirLeg(r.cars.addr,r.shop_addr);if(!x)return say('Google could not find that route. Add the minutes yourself.',1);
@@ -1566,7 +1579,7 @@ async function addDmg(carId,hid){
   const r=await sb.from('car_damage').insert({car_id:carId,host_id:hid,note:n,by_admin:S.profile.role==='admin',photo_path:path});if(r.error)return say(r.error.message,1);
   await loadDmg();say('Logged. The other side was alerted.')
 }
-const dmgBox=c=>`<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><div class="sub"><b style="color:var(--ink)">Known damage</b> (so nobody is blamed for it later)</div>${(S.dmg||[]).filter(d=>d.car_id===c.id).map(d=>`<div class="kv"><span>${esc(d.note)}</span><span class="sub">${d.by_admin?'Chance':'Host'} · ${dlab(dstr(new Date(d.created_at)))}</span></div>${d.url?`<div class="thumbs"><div class="th"><img src="${d.url}" onclick="window.open('${d.url}','_blank')" alt="damage"></div></div>`:''}`).join('')||'<div class="sub">None logged.</div>'}<div class="row" style="margin-top:6px"><input id="dm_${c.id}" placeholder="e.g. Scratch on rear bumper"><button class="btn ghost sm" onclick="addDmg('${c.id}','${c.host_id}')">Log</button></div><input id="dp_${c.id}" type="file" accept="image/*" style="margin-top:6px"></div>`;
+const dmgBox=c=>`<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><div class="sub"><b style="color:var(--ink)">Known damage</b> (so nobody is blamed for it later)</div>${(S.dmg||[]).filter(d=>d.car_id===c.id).map(d=>`<div class="kv"><span>${esc(d.note)}</span><span class="sub">${d.by_admin?'Chance':'Host'} · ${dlab(dstr(new Date(d.created_at)))}</span></div>${d.url?`<div class="thumbs"><div class="th"><img src="${d.url}" onclick="window.open('${d.url}','_blank')" alt="damage"></div></div>`:''}`).join('')||'<div class="sub">None logged.</div>'}<div class="row" style="margin-top:6px"><input id="dm_${c.id}" placeholder="e.g. Scratch on rear bumper"><button class="btn ghost sm" onclick="addDmg('${c.id}','${c.host_id}')">Log</button></div><label class="btn ghost sm" style="cursor:pointer;display:inline-block;margin-top:6px"><span id="dpt_${c.id}">Add a photo of it (optional)</span><input id="dp_${c.id}" type="file" accept="image/*" hidden onchange="$('dpt_${c.id}').textContent=this.files&&this.files[0]?'\u2713 Photo ready':'Add a photo of it (optional)'"></label></div>`;
 async function bfAsap(carId){
   if(!isOpen(todayS()))return say('Today is not a working day. Pick the next open day in Book a turn.',1);
   bfInit(carId);const c=S.cars.find(x=>x.id===carId)||{},it=S.bf.items[0];
