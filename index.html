@@ -105,6 +105,7 @@ label{color:#b9c3d9;font-weight:600}
 .ctop{text-align:center;margin:6px 0 14px}.av{width:72px;height:72px;border-radius:50%;margin:4px auto 8px;background:#1d2b4a;border:2px solid var(--blue);color:#fff;font-size:32px;font-weight:700;display:flex;align-items:center;justify-content:center}.ctop h1{margin:0 0 6px}
 .cact{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.ca{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:14px;background:#141c2e;border:1px solid #2d4a7a;color:#fff;font:inherit;font-size:13px;font-weight:700;text-decoration:none;cursor:pointer}.ca i{font-style:normal;font-size:22px}.ca.off{opacity:.35}
 .cact.c3{grid-template-columns:repeat(3,1fr)}
+.segs{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:12px 0 4px;border:1px solid #2d4a7a;border-radius:12px;overflow:hidden}.seg{padding:11px;background:#141c2e;color:#b9c3d9;border:0;font:inherit;font-weight:700}.seg.on{background:var(--blue);color:#06101f}
 </style></head><body><div class="wrap" id="app"><p class="sub">Loading…</p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -117,7 +118,7 @@ const S={user:null,profile:null,cars:[],hosts:[],view:'cars',edit:null,mode:'in'
 const $=id=>document.getElementById(id), v=id=>($(id)||{}).value||'';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const say=(m,e)=>{S.msg=e?null:m;S.err=e?m:null;render()};
-const nav=(view)=>{S.view=view;S.hostSel=null;S.carSel=null;S.rqOpen=null;S.edit=null;S.msg=S.err=null;S.cancel=null;S.del=null;if(view==='book')bfInit();render();if(view==='today')loadBoard();if(view==='bookings'){loadMyBookings();loadOffers()};if(view==='history')loadHistory();if(view==='alerts')openAlerts();if(view==='bills')loadBills();if(view==='requests')loadReqs();if(view==='messages'){S.mh=null;loadMsgs()};if(view==='records'){S.rs.tab='act';loadActivity()};if(view==='hosts'){S.hs=null}if(view==='planner'){S.pt=null;S.wk=false;loadBoard();loadReqs();plLoad(S.day)}};
+const nav=(view)=>{if(view==='pricing'){view='bills';S.bsub='pr'}else if(view==='bills')S.bsub='inv';S.view=view;S.hostSel=null;S.carSel=null;S.rqOpen=null;S.edit=null;S.msg=S.err=null;S.cancel=null;S.del=null;if(view==='book')bfInit();render();if(view==='today')loadBoard();if(view==='bookings'){loadMyBookings();loadOffers()};if(view==='history')loadHistory();if(view==='alerts')openAlerts();if(view==='bills')loadBills();if(view==='requests')loadReqs();if(view==='messages'){S.mh=null;loadMsgs()};if(view==='records'){S.rs.tab='act';loadActivity()};if(view==='hosts'){S.hs=null}if(view==='planner'){S.pt=null;S.wk=false;loadBoard();loadReqs();plLoad(S.day)}};
 const banner=()=>(typeof navigator!=='undefined'&&navigator.onLine===false?'<div class="msg err">No signal. Photos you take are saved on this phone and upload when signal returns. Posting a report needs signal.</div>':'')+(S.qn?`<div class="msg err">${S.qn} photo${S.qn===1?'':'s'} saved on this phone, waiting to upload. Keep the app open and they send automatically.</div>`:'')+(S.err?`<div class="msg err">${esc(S.err)}</div>`:'')+(S.msg?`<div class="msg ok">${esc(S.msg)}</div>`:'')+invBar();
 const head=()=>`<div class="top"><div class="brand"><b>Reese Consulting LLC</b><div class="sub">Turo turnaround service</div></div>${S.user?`<div class="row" style="gap:8px"><button class="btn ghost sm" aria-label="Alerts" onclick="nav('alerts')">&#128276;${unread()?` <b class="bn">${unread()}</b>`:''}</button><button class="btn ghost sm" onclick="signOut()">Sign out</button></div>`:''}</div>`;
 
@@ -467,6 +468,7 @@ function recBox(c){const open=S.rec===c.id,a=S.recs[c.id];
 
 const CH_PHONE='940-358-2252',CH_EMAIL='cflreese@gmail.com';
 const chanceCard=()=>`<div class="ctop"><div class="av">C</div><h1>Chance Reese</h1><div class="sub">Reese Consulting LLC</div></div><div class="cact c3"><a class="ca" href="sms:9403582252"><i>\u{1F4AC}</i>Text</a><a class="ca" href="tel:9403582252"><i>\u{1F4DE}</i>Call</a><a class="ca" href="mailto:${CH_EMAIL}?subject=Reese%20Consulting%20LLC"><i>\u2709\uFE0F</i>Email</a></div><div class="card" style="margin-top:12px"><div class="kv"><span>Phone</span><b>${CH_PHONE}</b></div><div class="kv"><span>Email</span><b>${CH_EMAIL}</b></div><div class="kv"><span>Hours</span><b>Sun\u2013Fri, 8 AM\u20136 PM</b></div></div>`;
+const bpTog=h=>{const on=S.bsub==='pr'?'pr':'inv',b=(k,t)=>`<button class="seg${on===k?' on':''}" onclick="S.bsub='${k}';render();window.scrollTo(0,0)">${t}</button>`,t=`<div class="segs">${b('inv',S.profile&&S.profile.role==='admin'?'Billing':'Invoices')}${b('pr','Pricing')}</div>`,i=h.indexOf('<h1>');return i<0?h+t:h.slice(0,i)+t+h.slice(i)};
 const drow=(click,title,sub,right,bar,img,on)=>`<button class="drow${on?' open':''}" ${bar?`style="border-left-color:${bar}"`:''} onclick="${click}">${img||''}<span class="grow"><b>${title}</b><span class="sub">${sub||''}</span></span>${right||''}<span class="chev">\u203a</span></button>`;
 S.open=S.open||{};
 const tog=k=>{S.open[k]=!S.open[k];render()};
@@ -1832,8 +1834,8 @@ setInterval(()=>{loadAlerts();if(S.user&&S.view==='messages'&&!document.querySel
 const TABC={planner:'#5b9dff',cars:'#5b9dff',bookings:'#5b9dff',book:'#5b9dff',today:'#5b9dff',turn:'#e0a63a',history:'#5b9dff',requests:'#a58bff',messages:'#a58bff',bills:'#2fa866',pricing:'#2fa866',hosts:'#35c9b8',settings:'#6f7d99',records:'#6f7d99',acct:'#6f7d99'};
 function tabs(list){return `<div class="tabs">${list.map(t=>`<button class="btn ${S.view===t[0]?'':'ghost'} sm" style="border-bottom:3px solid ${TABC[t[0]]||'#6f7d99'}" onclick="nav('${t[0]}')">${t[1]}</button>`).join('')}</div>`}
 const PENDTXT='Chance needs to approve your account before you can book. He was alerted when you signed up. You can add your cars in the meantime.';
-const tabsH=()=>isRO()?tabs([['cars','Cars'],['bookings','Turns'],['bills','Invoices'],['records','Records'],['acct','Account']]):tabs([['cars','My cars'],['bookings','My turns'],['book','Book a turn'],['requests','Requests'],['messages','Contact'],['bills','Invoices'],['pricing','Pricing'],['records','Records'],['acct','Account']]);
-const tabsA=()=>tabs([['today','Today'],['planner','Planner'],...(S.active?[['turn','Turn ●']]:[]),['history','History'],['requests','Requests'],['messages','Messages'],['bills','Billing'],['pricing','Pricing'],['hosts','Hosts'+((S.hosts||[]).filter(h=>!h.approved&&!h.partner_only&&!h.closed_at).length?' ●':'')],['settings','Schedule'],['records','Records'],['acct','Account']]);
+const tabsH=()=>isRO()?tabs([['cars','Cars'],['bookings','Turns'],['bills','Invoices'],['records','Records'],['acct','Account']]):tabs([['cars','My cars'],['bookings','My turns'],['book','Book a turn'],['requests','Requests'],['messages','Contact'],['bills','Billing'],['records','Records'],['acct','Account']]);
+const tabsA=()=>tabs([['today','Today'],['planner','Planner'],...(S.active?[['turn','Turn ●']]:[]),['history','History'],['requests','Requests'],['messages','Messages'],['bills','Billing'],['hosts','Hosts'+((S.hosts||[]).filter(h=>!h.approved&&!h.partner_only&&!h.closed_at).length?' ●':'')],['settings','Schedule'],['records','Records'],['acct','Account']]);
 function prChart(){
   const P=S.set,h=+P.price_hour||50,mn=+P.price_run_min||20,step=h/10;
   const rows=[],cov=Math.floor(mn/step);for(let n=1;n<=20;n++)rows.push({lo:n===1?0:(n-1)*6+1,hi:n*6,c:Math.max(mn,n*step),n,n2:n});
@@ -1884,8 +1886,7 @@ function pricingView(){
 function hostView(){
   let b='';
   if(S.view==='alerts')return alertsView();
-  if(S.view==='pricing')return pricingView();
-  if(S.view==='bills')return billsView();
+  if(S.view==='bills')return bpTog(S.bsub==='pr'?pricingView():billsView());
   if(S.view==='requests')return requestsView();
   if(S.view==='messages')return messagesView();
   if(S.view==='acct')b=acctView();
@@ -1900,8 +1901,7 @@ function hostView(){
 function adminView(){
   const byHost={};S.cars.forEach(c=>(byHost[c.host_id]=byHost[c.host_id]||[]).push(c));
   if(S.view==='alerts')return alertsView();
-  if(S.view==='pricing')return pricingView();
-  if(S.view==='bills')return billsView();
+  if(S.view==='bills')return bpTog(S.bsub==='pr'?pricingView():billsView());
   if(S.view==='requests')return requestsView();
   if(S.view==='messages')return messagesView();
   let b='';
