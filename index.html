@@ -104,6 +104,7 @@ label{color:#b9c3d9;font-weight:600}
 
 .ctop{text-align:center;margin:6px 0 14px}.av{width:72px;height:72px;border-radius:50%;margin:4px auto 8px;background:#1d2b4a;border:2px solid var(--blue);color:#fff;font-size:32px;font-weight:700;display:flex;align-items:center;justify-content:center}.ctop h1{margin:0 0 6px}
 .cact{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.ca{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:14px;background:#141c2e;border:1px solid #2d4a7a;color:#fff;font:inherit;font-size:13px;font-weight:700;text-decoration:none;cursor:pointer}.ca i{font-style:normal;font-size:22px}.ca.off{opacity:.35}
+.cact.c3{grid-template-columns:repeat(3,1fr)}
 </style></head><body><div class="wrap" id="app"><p class="sub">Loading…</p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -464,6 +465,8 @@ async function delRec(id,path,car){if(S.recDel!==id){S.recDel=id;return render()
 function recBox(c){const open=S.rec===c.id,a=S.recs[c.id];
   return `<div style="margin-top:8px"><button class="btn ghost sm" onclick="openRec('${c.id}')">${open?'Hide photo record':'Photo record (mess evidence and lockbox proof)'}</button>${open?(a?(a.length?`<div class="sub" style="margin-top:6px">Kept permanently with the date and time. Only you can delete them here${S.profile.role==='admin'?'':' (Chance can too)'}.</div><div class="thumbs">${a.map(x=>`<div class="th"><span class="tg">${esc(x.label)}</span><img src="${x.url}" onclick="window.open('${x.url}','_blank')" alt="photo"><div class="sub" style="font-size:11px">${esc(stampOf(x.at))}</div><button class="${S.recDel===x.id?'btn sm':'x'}" onclick="delRec('${x.id}','${esc(x.path)}','${c.id}')">${S.recDel===x.id?'Delete?':'✕'}</button></div>`).join('')}</div>`:'<div class="sub" style="margin-top:6px">Nothing saved for this car yet.</div>'):'<div class="sub" style="margin-top:6px">Loading…</div>'):''}</div>`}
 
+const CH_PHONE='940-358-2252',CH_EMAIL='cflreese@gmail.com';
+const chanceCard=()=>`<div class="ctop"><div class="av">C</div><h1>Chance Reese</h1><div class="sub">Reese Consulting LLC</div></div><div class="cact c3"><a class="ca" href="sms:9403582252"><i>\u{1F4AC}</i>Text</a><a class="ca" href="tel:9403582252"><i>\u{1F4DE}</i>Call</a><a class="ca" href="mailto:${CH_EMAIL}?subject=Reese%20Consulting%20LLC"><i>\u2709\uFE0F</i>Email</a></div><div class="card" style="margin-top:12px"><div class="kv"><span>Phone</span><b>${CH_PHONE}</b></div><div class="kv"><span>Email</span><b>${CH_EMAIL}</b></div><div class="kv"><span>Hours</span><b>Sun\u2013Fri, 8 AM\u20136 PM</b></div></div>`;
 const drow=(click,title,sub,right,bar,img,on)=>`<button class="drow${on?' open':''}" ${bar?`style="border-left-color:${bar}"`:''} onclick="${click}">${img||''}<span class="grow"><b>${title}</b><span class="sub">${sub||''}</span></span>${right||''}<span class="chev">\u203a</span></button>`;
 S.open=S.open||{};
 const tog=k=>{S.open[k]=!S.open[k];render()};
@@ -1526,7 +1529,7 @@ function thread(hid){
   <textarea id="msg_body" rows="2" placeholder="Write a message"></textarea><button class="btn full" style="margin-top:8px" onclick="sendMsg('${hid}')">Send</button>`}
 function messagesView(){
   const adm=S.profile.role==='admin';
-  if(!adm)return head()+tabsH()+banner()+`<h1>Messages</h1>${thread(S.user.id)}`;
+  if(!adm)return head()+tabsH()+banner()+`<h1>Contact</h1>${chanceCard()}<h2>Messages in the app</h2>${thread(S.user.id)}`;
   const hs=S.hosts||[],last=h=>{const m=(S.msgs||[]).filter(x=>x.host_id===h.id);return m[m.length-1]};
   if(S.mh){const h=hs.find(x=>x.id===S.mh);return head()+tabsA()+banner()+`<button class="btn ghost sm" onclick="S.mh=null;render()">All hosts</button><h1>${esc((h||{}).name||(h||{}).email||'Host')}</h1>${thread(S.mh)}`}
   return head()+tabsA()+banner()+`<h1>Messages</h1>${hs.map(h=>{const l=last(h);return `<div class="card" onclick="S.mh='${h.id}';render()" style="cursor:pointer"><div class="row"><div class="grow"><h3>${esc(h.name||h.email)}</h3><div class="sub">${l?esc((l.from_admin?'You: ':'')+l.body).slice(0,80):'No messages yet'}</div></div><span class="sub">${l?dlab(dstr(new Date(l.created_at))):''}</span></div></div>`}).join('')||'<div class="card sub">No hosts yet.</div>'}`}
@@ -1829,7 +1832,7 @@ setInterval(()=>{loadAlerts();if(S.user&&S.view==='messages'&&!document.querySel
 const TABC={planner:'#5b9dff',cars:'#5b9dff',bookings:'#5b9dff',book:'#5b9dff',today:'#5b9dff',turn:'#e0a63a',history:'#5b9dff',requests:'#a58bff',messages:'#a58bff',bills:'#2fa866',pricing:'#2fa866',hosts:'#35c9b8',settings:'#6f7d99',records:'#6f7d99',acct:'#6f7d99'};
 function tabs(list){return `<div class="tabs">${list.map(t=>`<button class="btn ${S.view===t[0]?'':'ghost'} sm" style="border-bottom:3px solid ${TABC[t[0]]||'#6f7d99'}" onclick="nav('${t[0]}')">${t[1]}</button>`).join('')}</div>`}
 const PENDTXT='Chance needs to approve your account before you can book. He was alerted when you signed up. You can add your cars in the meantime.';
-const tabsH=()=>isRO()?tabs([['cars','Cars'],['bookings','Turns'],['bills','Invoices'],['records','Records'],['acct','Account']]):tabs([['cars','My cars'],['bookings','My turns'],['book','Book a turn'],['requests','Requests'],['messages','Messages'],['bills','Invoices'],['pricing','Pricing'],['records','Records'],['acct','Account']]);
+const tabsH=()=>isRO()?tabs([['cars','Cars'],['bookings','Turns'],['bills','Invoices'],['records','Records'],['acct','Account']]):tabs([['cars','My cars'],['bookings','My turns'],['book','Book a turn'],['requests','Requests'],['messages','Contact'],['bills','Invoices'],['pricing','Pricing'],['records','Records'],['acct','Account']]);
 const tabsA=()=>tabs([['today','Today'],['planner','Planner'],...(S.active?[['turn','Turn ●']]:[]),['history','History'],['requests','Requests'],['messages','Messages'],['bills','Billing'],['pricing','Pricing'],['hosts','Hosts'+((S.hosts||[]).filter(h=>!h.approved&&!h.partner_only&&!h.closed_at).length?' ●':'')],['settings','Schedule'],['records','Records'],['acct','Account']]);
 function prChart(){
   const P=S.set,h=+P.price_hour||50,mn=+P.price_run_min||20,step=h/10;
