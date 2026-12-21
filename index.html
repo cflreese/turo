@@ -422,7 +422,7 @@ const $=id=>document.getElementById(id), v=id=>($(id)||{}).value||'';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const say=(m,e)=>{S.msg=e?null:m;S.err=e?m:null;render()};
 const nav=(view)=>{if(view==='settings'){view='planner';S.psub='sch'}else if(view==='planner')S.psub='plan';if(view==='pricing'){view='bills';S.bsub='pr'}else if(view==='bills')S.bsub='inv';S.view=view;S.hostSel=null;S.carSel=null;S.rqOpen=null;S.edit=null;S.msg=S.err=null;S.cancel=null;S.del=null;if(view==='book')bfInit();render();if(view==='today')loadBoard();if(view==='bookings'){loadMyBookings();loadOffers()};if(view==='history')loadHistory();if(view==='alerts')openAlerts();if(view==='bills')loadBills();if(view==='requests')loadReqs();if(view==='messages'){S.mh=null;loadMsgs()};if(view==='records'){S.rs.tab='act';loadActivity()};if(view==='hosts'){S.hs=null}if(view==='planner'){S.pt=null;S.wk=false;loadBoard();loadReqs();plLoad(S.day)}};
-const banner=()=>(typeof navigator!=='undefined'&&navigator.onLine===false?'<div class="msg err">No signal. Photos you take are saved on this phone and upload when signal returns. Posting a report needs signal.</div>':'')+(S.qn?`<div class="msg err">${S.qn} photo${S.qn===1?'':'s'} saved on this phone, waiting to upload. Keep the app open and they send automatically.</div>`:'')+(S.err?`<div class="msg err">${esc(S.err)}</div>`:'')+(S.msg?`<div class="msg ok">${esc(S.msg)}</div>`:'')+invBar()+pdfBar();
+const banner=()=>(typeof navigator!=='undefined'&&navigator.onLine===false?'<div class="msg err">No signal. Photos you take are saved on this phone and upload when signal returns. Posting a report needs signal.</div>':'')+(S.qn?`<div class="msg err">${S.qn} photo${S.qn===1?'':'s'} saved on this phone, waiting to upload. Keep the app open and they send automatically.</div>`:'')+(S.err?`<div class="msg err">${esc(S.err)}</div>`:'')+(S.msg?`<div class="msg ok">${esc(S.msg)}</div>`:'')+invBar()+sendBar()+pdfBar();
 const _s=(p,w)=>`<svg class="ic" viewBox="0 0 24 24" width="${w||20}" height="${w||20}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const IC={chat:_s('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.2-4.2A8 8 0 1 1 21 12z"/>'),bell:_s('<path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>'),user:_s('<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.2 4-6 8-6s7.2 1.8 8 6"/>'),call:_s('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',24),mail:_s('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6.5L20.5 7"/>',24),text:_s('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.2-4.2A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/>',24),app:_s('<path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>',24)};
 const head=()=>`<div class="top"><div class="brand"><b>Reese Consulting LLC</b><div class="sub">Turo turnaround service</div></div>${S.user?`<div class="row" style="gap:8px"><button class="btn ghost sm" aria-label="Messages" onclick="nav('messages')">${IC.chat}${msgUnread()?` <b class="bn">${msgUnread()}</b>`:''}</button><button class="btn ghost sm" aria-label="Alerts" onclick="nav('alerts')">${IC.bell}${unread()?` <b class="bn">${unread()}</b>`:''}</button><button class="btn ghost sm" aria-label="Account" onclick="nav('acct')">${IC.user}</button></div>`:''}</div>`;
@@ -1681,7 +1681,7 @@ function turnView(){
   ${R.found?'':`<div class="kv" style="margin-top:10px"><span>Time on the clock<div class="sub">Counted automatically. Pauses are left out.</div></span><b><span class="tmv">${clk(elapsed(t))}</span></b></div>`}</div>
   ${R.found?'':`<h2>7. Charges</h2><div class="card">${ch.map(x=>`<div class="kv"><span>${esc(x.label)}<div class="sub">${esc(x.why)}</div></span><b>${money(x.price)}</b></div>`).join('')||'<div class="sub">Nothing beyond the flat turn price.</div>'}${(R.ex||[]).map((x,i)=>`<div class="row" style="margin-top:8px"><input id="r_xl${i}" value="${esc(x.label)}" placeholder="What did you do? e.g. Coffee stain, rear seat"><input id="r_xp${i}" style="width:90px" inputmode="decimal" value="${esc(x.price)}" placeholder="$"><button class="btn ghost sm" onclick="rmEx(${i})">✕</button></div>`).join('')}
   <button class="btn ghost sm" style="margin-top:8px" onclick="addEx()">+ Other charge</button>${ch.length?`<div class="kv" style="border-top:1px solid var(--line);margin-top:8px;padding-top:6px"><b>Extra charges</b><b>${money(total)}</b></div>`:''}</div>`}</div>
-  <button class="btn full" onclick="postTurn()">${R.found?'Put on hold and tell the host':'Finish and post the report'}</button>`}
+  ${R.found?`<button class="btn full" onclick="postTurn()">Put on hold and tell the host</button>`:`<button class="btn full" onclick="postTurn('send')">Finish, invoice and email the host</button><button class="btn ghost full" style="margin-top:8px" onclick="postTurn()">Finish only, I will invoice later</button>`}`}
 /* ---------- jobs: shop run, diagnostic check, intake, listing photos, runner ---------- */
 const JOBK={shop:'Shop run',runner:'Runner trip',intake:'New car intake',photos:'Listing photos',diag:'Diagnostic check'};
 const JOBFLAB={shop:'Shop run report',runner:'Runner report',intake:'New car intake report',photos:'Listing photos report',diag:'Diagnostic check report'};
@@ -1782,7 +1782,7 @@ function jobView(){
   <div id="repwrap" oninput="repSave()"><label class="chk"><input type="checkbox" ${S.geo!==false?'checked':''} onchange="S.geo=this.checked;try{localStorage.setItem('geo',this.checked?'1':'0')}catch(e){}"> Stamp my photos and times with my location</label>
   ${jobRender(t)}
   <h2>Notes</h2><div class="card"><label>Notes for the host</label><textarea id="r_notes" rows="3" placeholder="Anything else the host should know">${esc(R.notes)}</textarea>${jobCharges(t,mins)}</div></div>
-  <button class="btn full" onclick="postJob()">Finish and post the report</button>`}
+  <button class="btn full" onclick="postJob('send')">Finish, invoice and email the host</button><button class="btn ghost full" style="margin-top:8px" onclick="postJob()">Finish only, I will invoice later</button>`}
 const spentSum=jb=>Object.keys(jb||{}).filter(k=>/^spent\d*$/.test(k)).reduce((a,k)=>a+(+jb[k]||0),0);
 function jobCharges(t,mins){const d=t.data||{},R=S.rep,k=t.kind,P=S.set,rows=[];
   if(k==='shop'||k==='runner')rows.push([JOBK[k]+', '+mins+' min (6-minute steps)',mins?money(timeCharge(mins)):'Needs the Left and Parked stamps']);
@@ -1806,7 +1806,30 @@ function jobMissing(t){const R=S.rep,d0=t.data||{};R.jb=R.jb||{};const ph=S.phot
     if(x.type==='stage'&&(/^(Arrived at|Done with) step /.test(x.label)||['Got the car','Parked the car'].includes(x.label))&&!jobStageAt(t,x.label))m.push('tap: '+x.label);
     if(x.type==='stage'&&['Left with the car','Parked back','Arrived at the location','Finished and left','Started shooting','Done shooting'].includes(x.label)&&!jobStageAt(t,x.label))m.push('tap: '+x.label)});
   return m}
-async function postJob(){
+
+const invSubject=(i,car)=>'Invoice #'+i.id+' and report'+(car?': '+car:'')+' | Reese Consulting LLC';
+function invBody(i,car){const nm=((i.profiles||{}).name||'there').split(' ')[0],lines=i.lines.map(l=>'  '+l.label+': '+(l.amount<0?'-':'')+money(Math.abs(l.amount))).join('\n');
+  const pay=S.set.pay_info?'\n\nHow to pay:\n'+S.set.pay_info:'\n\nReply to this email or call 940-358-2252 to arrange payment.';
+  return 'Hi '+nm+',\n\nAttached are invoice #'+i.id+' and the full report with photos'+(car?' for '+car:'')+'.\n\n'+lines+'\n  Total: '+money(i.total)+pay+'\n\nPlease pay within 14 days. Questions about a charge? Please tell me within 10 days.'+SIGN}
+async function finishSend(hostId,turns,reqs,t){
+  S.sendPack={state:'building',car:(t.cars||{}).name};render();
+  try{const r=await sb.rpc('create_invoice_for',{p_host:hostId,p_turns:turns,p_reqs:reqs});if(r.error)throw new Error(r.error.message);
+    await loadBills(true);const inv=(S.inv||[]).find(x=>x.id===r.data);if(!inv)throw new Error('The invoice was made but could not be loaded.');
+    await loadPdf();const ib=invDoc(inv).output('blob');
+    await turnAll(t,{pdfOnly:true});const rep=S.pdfJob&&S.pdfJob.pdf;if(!rep)throw new Error('The report did not build.');
+    S.pdfJob=null;S.sendPack={state:'ready',inv,invBlob:ib,repBlob:rep,repName:pdfFileOf(t),car:(t.cars||{}).name}}
+  catch(e){S.sendPack={state:'error',err:String(e&&e.message||e).slice(0,160)}}
+  render()}
+const sendBar=()=>{const j=S.sendPack;if(!j)return '';
+  if(j.state==='building')return `<div class="msg ok">Making the invoice and the report PDF${j.car?' for '+esc(j.car):''}. Keep the app open. This takes a minute.</div>`;
+  if(j.state==='error')return `<div class="msg err">Could not finish the invoice and report (${esc(j.err||'')}). The job itself is posted. You can invoice from Billing. <button class="link" onclick="S.sendPack=null;render()">Close</button></div>`;
+  const pr=j.inv.profiles||{};
+  return `<div class="card" style="border-left:4px solid #1f8a4c"><b>Ready to send to ${esc(pr.name||'the host')}</b><div class="sub">Invoice #${j.inv.id} \u00b7 ${money(j.inv.total)} and the report PDF, in one email.</div>${pr.email?`<div class="kv"><span>Send to</span><b>${esc(pr.email)}</b></div><button class="btn ghost sm" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(pr.email)}');say('Email address copied.')">Copy the address</button>`:`<div class="sub late">No email on file for this host.</div>`}<div class="btns" style="margin-top:8px"><button class="btn" onclick="sendPackGo()">Email the invoice and report</button><button class="btn ghost sm" onclick="S.sendPack=null;render()">Close</button></div><div class="sub" style="font-size:12px;margin-top:6px">Your email app opens with both PDFs attached. Paste the address in To, then send.</div></div>`};
+async function sendPackGo(){const j=S.sendPack;if(!j||j.state!=='ready')return;const pr=j.inv.profiles||{},sub=invSubject(j.inv,j.car),body=invBody(j.inv,j.car);
+  const files=[new File([j.invBlob],invFile(j.inv),{type:'application/pdf'}),new File([j.repBlob],j.repName,{type:'application/pdf'})];
+  try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:sub,text:body});return}}catch(e){if(e&&e.name==='AbortError')return}
+  saveBlob(files[0].name,j.invBlob);setTimeout(()=>saveBlob(files[1].name,j.repBlob),400);say('Both PDFs saved. Opening your email. Attach them from your Files.');setTimeout(()=>{location.href=mailto(pr.email,sub,body)},900)}
+async function postJob(mode){
   repSave();const t=S.active,R=S.rep,d=t.data||{},k=t.kind;
   if(t.paused_at){const pf=PAUSEFIELDS(t);await sb.from('turns').update(pf).eq('id',t.id);Object.assign(t,pf)}
   if(!S.nopOk){const m=jobMissing(t);if(m.length){S.nopOk=true;return say('Missing: '+m.join('; ')+'. Your photos are your proof if there is ever a dispute. Add them, or tap the button again to post anyway.',1)}}
@@ -1825,6 +1848,7 @@ async function postJob(){
   const merged=Object.assign({},t,row,{charges:lines.map(l=>({label:l.label,price:l.amount}))});
   await sb.from('turns').update({charges:merged.charges}).eq('id',t.id);
   await loadActive();await loadAll();S.view='today';
+  if(mode==='send'&&!err&&S.profile.role==='admin'){say('Posted. Making the invoice and report to email...');finishSend(t.host_id,[],(d.reqs||[]).map(q=>q.id),merged);return}
   turnAll(merged);
   say(err?'Posted, but billing said: '+err:'Posted. The host sees the report now. It goes on the next invoice.');
   if(!err&&S.profile.role==='admin')invAsk(t.host_id)}
@@ -1836,7 +1860,7 @@ function jobPdfGroups(a,t){const g=[],d=t.data||{},jb0=d.jb||{},vs=(d.reqs||[]).
     const pr=['key','rcode','lock','loc','trk','spot'].flatMap(k=>a.filter(p=>p.kind==='proof'&&p.tag===k+v[0]));if(pr.length)g.push({title:v[1]+'Park and lock up',items:pr})});
   const used=new Set(g.flatMap(x=>x.items));const o=a.filter(p=>!used.has(p));if(o.length)g.push({title:'Other photos',items:o});return g}
 
-async function postTurn(){
+async function postTurn(mode){
   repSave();const t=S.active,R=S.rep,c=t.cars||{},hold=!!R.found;
   if(t.paused_at){const pf=PAUSEFIELDS(t);await sb.from('turns').update(pf).eq('id',t.id);Object.assign(t,pf)}
   if(!hold&&c.eyes&&c.eyes!=='off'&&!R.eyes)return say('The Eyes & Ears check was ordered by the host and has to be done before you post. Tick it in step 2, or use “Couldn’t do it” if you can’t reach the car.',1);
@@ -1857,6 +1881,7 @@ async function postTurn(){
   if(!hold){const gone=(S.dueAct||[]).filter(x=>x.freq==='once'&&(R.ctasks||{})[x.id]).map(x=>x.id);if(gone.length){const cc=S.cars.find(x=>x.id===t.car_id);if(cc)await sb.from('cars').update({tasks:(cc.tasks||[]).filter(x=>!gone.includes(x.id))}).eq('id',t.car_id)}}
   try{localStorage.removeItem('draft_'+t.id)}catch(e){}
   S.rep={};S.nopOk=false;await learn();await loadActive();await loadAll();S.view='today';S.day=t.day;await loadBoard(true);
+  if(mode==='send'&&!hold&&S.profile.role==='admin'){say('Posted. Making the invoice and report to email...');finishSend(t.host_id,[t.id],[],Object.assign({},t,row));return}
   if(!hold)turnAll(Object.assign({},t,row));
   say(hold?'Put on hold. The host can see it.':'Posted. The host sees the report now. Your day below now starts from your real finish time.');if(!hold&&S.profile.role==='admin')invAsk(t.host_id)}
 async function learn(){
@@ -1957,7 +1982,7 @@ const baseFor=size=>+(size==='SUV'?S.set.price_suv:S.set.price_sedan)||0;
 const turnTotal=t=>baseFor((t.cars||{}).size)+(t.charges||[]).reduce((a,c)=>a+(+c.price||0),0);
 const ageDays=iso=>Math.floor((Date.now()-new Date(iso).getTime())/86400000);
 async function loadBills(quiet){
-  const iv=await sb.from('invoices').select('*, profiles(name,email)').order('id',{ascending:false}).limit(100);S.inv=iv.data||[];
+  const iv=await sb.from('invoices').select('*, profiles(name,email,phone)').order('id',{ascending:false}).limit(100);S.inv=iv.data||[];
   const tr=await sb.from('turns').select('id,day,host_id,charges,cars(name,size),profiles:host_id(name,email)').eq('status','done').is('invoice_id',null);S.unb=tr.data||[];
   const rq=await sb.from('requests').select('id,host_id,amount,kind,profiles:host_id(name,email)').eq('status','done').is('invoice_id',null).gt('amount',0);S.unbR=rq.data||[];
   if(!quiet)render();
@@ -2319,20 +2344,31 @@ async function pdfDeliver(name,blob,subject,text,mime){
   try{if(subject&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:subject,text:text||''});return 'shared'}}catch(e){if(e&&e.name==='AbortError')return 'cancelled'}
   saveBlob(name,blob);return 'saved'}
 function invDoc(i){
-  const D=pdfNew('Invoice #'+i.id,'Sent '+dlab(dstr(new Date(i.sent_at))));let y=92;
-  D.setFont('helvetica','bold');D.setFontSize(10);D.setTextColor(20);D.text('Bill to',40,y);D.setFont('helvetica','normal');D.text(pc((i.profiles||{}).name||''),40,y+14);if((i.profiles||{}).email)D.text(pc(i.profiles.email),40,y+27);
-  const st=i.status==='paid'?'PAID '+dlab(dstr(new Date(i.paid_at))):i.status==='void'?'CANCELLED':'UNPAID';D.setFont('helvetica','bold');D.text(st,D.internal.pageSize.getWidth()-40,y,{align:'right'});
-  D.__y=y+48;
-  D.autoTable({startY:D.__y,head:[['Description','Amount']],body:i.lines.map(l=>[pc(l.label),(l.amount<0?'-':'')+money(Math.abs(l.amount))]),foot:[['Total',money(i.total)]],styles:{fontSize:10,cellPadding:5},headStyles:{fillColor:[40,50,70]},footStyles:{fillColor:[235,238,244],textColor:20,fontStyle:'bold'},columnStyles:{1:{halign:'right',cellWidth:100}},margin:{left:40,right:40}});
-  let z=D.lastAutoTable.finalY+26;D.setFont('helvetica','normal');D.setFontSize(10);D.setTextColor(40);
-  if(S.set.pay_info){D.setFont('helvetica','bold');D.text('How to pay',40,z);D.setFont('helvetica','normal');const L=D.splitTextToSize(pc(S.set.pay_info),500);D.text(L,40,z+14);z+=14+L.length*12+12}
-  D.setFontSize(9);D.setTextColor(100);D.text('Questions about a charge? Please reply within 10 days.',40,z);
+  const D=new window.jspdf.jsPDF({unit:'pt',format:'letter',compress:true}),W=612,H=792,M=44,ink=()=>D.setTextColor(11,11,12),pr=i.profiles||{};
+  D.setFillColor(11,11,12);D.rect(0,0,W,70,'F');D.setFillColor(211,37,43);D.rect(0,70,W,3,'F');
+  D.setTextColor(255,255,255);D.setFont('helvetica','bold');D.setFontSize(18);D.text('Reese Consulting LLC',M,34);
+  D.setFont('helvetica','normal');D.setFontSize(10);D.text('Turo turnaround service  |  Texas',M,52);
+  D.setFont('helvetica','bold');D.setFontSize(22);D.text('INVOICE',W-M,36,{align:'right'});D.setFont('helvetica','normal');D.setFontSize(10);D.text('940-358-2252  |  cflreese@gmail.com',W-M,54,{align:'right'});
+  const issued=new Date(i.sent_at),due=new Date(issued.getTime()+14*864e5),paid=i.status==='paid',void_=i.status==='void';
+  let y=108;ink();D.setFont('helvetica','bold');D.setFontSize(9);D.setTextColor(90,90,95);D.text('BILL TO',M,y);D.text('INVOICE DETAILS',W-M-190,y);
+  ink();D.setFontSize(12);D.text(pc(pr.name||''),M,y+17);D.setFont('helvetica','normal');D.setFontSize(10.5);let by=y+32;if(pr.email){D.text(pc(pr.email),M,by);by+=14}if(pr.phone){D.text(pc(pr.phone),M,by);by+=14}
+  const kv=(k,v,yy,b)=>{D.setFont('helvetica','normal');D.setFontSize(10.5);ink();D.text(k,W-M-190,yy);D.setFont('helvetica',b?'bold':'normal');D.text(pc(v),W-M,yy,{align:'right'})};
+  kv('Invoice number','#'+i.id,y+17,1);kv('Issued',dlab(dstr(issued)),y+32);kv('Payment due',paid||void_?'':dlab(dstr(due)),y+46);kv('Status',paid?'PAID '+dlab(dstr(new Date(i.paid_at))):void_?'CANCELLED':'UNPAID',y+60,1);
+  const start=Math.max(by,y+60)+22;
+  const sub=i.lines.filter(l=>l.amount>=0).reduce((a,l)=>a+l.amount,0),cr=i.lines.filter(l=>l.amount<0).reduce((a,l)=>a+l.amount,0);
+  const foot=[];if(cr<0){foot.push(['Subtotal',money(sub)]);foot.push(['Credits',(cr<0?'-':'')+money(Math.abs(cr))])}foot.push([paid?'Total paid':'Total due',money(i.total)]);
+  D.autoTable({startY:start,head:[['Description','Amount']],body:i.lines.map(l=>[pc(l.label),(l.amount<0?'-':'')+money(Math.abs(l.amount))]),foot,theme:'plain',styles:{fontSize:10.5,cellPadding:{top:6,bottom:6,left:6,right:6},textColor:[11,11,12],lineColor:[180,180,185],lineWidth:{bottom:.6}},headStyles:{fillColor:[11,11,12],textColor:[255,255,255],fontStyle:'bold',lineWidth:0},footStyles:{fontStyle:'bold',fontSize:11.5,fillColor:[238,238,240],lineWidth:0},columnStyles:{1:{halign:'right',cellWidth:96}},margin:{left:M,right:M}});
+  let z=D.lastAutoTable.finalY+26;const need=h=>{if(z+h>H-60){D.addPage();z=60}};
+  if(!paid&&!void_){need(80);D.setFillColor(238,238,240);const pay=S.set.pay_info?D.splitTextToSize(pc(S.set.pay_info),W-2*M-24):['Reply to this email or call 940-358-2252 to arrange payment.'];const bh=34+pay.length*13;D.rect(M,z-14,W-2*M,bh,'F');D.setFillColor(211,37,43);D.rect(M,z-14,4,bh,'F');D.setFont('helvetica','bold');D.setFontSize(11);ink();D.text('How to pay',M+14,z+2);D.setFont('helvetica','normal');D.setFontSize(10.5);D.text(pay,M+14,z+18);z+=bh+8}
+  need(70);D.setFont('helvetica','normal');D.setFontSize(10);D.setTextColor(40,40,44);
+  [`Please pay within 14 days of the invoice date. Accounts with an invoice unpaid after 14 days are paused until it is settled.`,`A $30 fee applies to a payment that is returned.`,`The full report with photos for each job is sent with this invoice and is saved to your account.`,`Questions about a charge? Please tell me within 10 days.`].forEach(t=>{const L=D.splitTextToSize(pc(t),W-2*M);need(L.length*13);D.text(L,M,z);z+=L.length*13+3});
+  const n=D.getNumberOfPages();for(let k=1;k<=n;k++){D.setPage(k);D.setFont('helvetica','normal');D.setFontSize(9);D.setTextColor(60,60,64);D.text('Reese Consulting LLC  |  Invoice #'+i.id+'  |  940-358-2252',M,H-24);D.text('Page '+k+' of '+n,W-M,H-24,{align:'right'})}
   return D}
 const invFile=i=>'Reese-Invoice-'+i.id+'.pdf';
 async function invPdf(id,send){
   const i=(S.inv||[]).find(x=>x.id===id);if(!i)return;
   try{await loadPdf()}catch(e){return say('The PDF tool did not load. Check your signal and try again.',1)}
-  const b=pdfBlob(invDoc(i));
+  const b=invDoc(i).output('blob');
   if(!send){saveBlob(invFile(i),b);return say('Invoice PDF downloaded.')}
   const m=invMail(i,0),sub=decodeURIComponent((m.match(/subject=([^&]*)/)||[])[1]||''),body=decodeURIComponent((m.match(/body=(.*)$/)||[])[1]||'').replace(/\r\n/g,'\n');
   const r=await pdfDeliver(invFile(i),b,sub,body);
@@ -2444,7 +2480,7 @@ async function turnReportPdf(tidOrT,fromPost){
   render()}
 
 
-async function turnAll(tidOrT){
+async function turnAll(tidOrT,opt){
   const t=typeof tidOrT==='string'?[...(S.turns||[]),...(S.hist||[])].find(x=>x.id===tidOrT):tidOrT;if(!t)return say('Could not find that report.',1);
   if(S.pdfJob&&S.pdfJob.state==='building')return say('Something is already being built. Wait for it to finish.',1);
   S.pdfJob={tid:t.id,state:'building',n:0,total:0,what:'all',name:pdfFileOf(t).replace('.pdf','.zip'),car:(t.cars||{}).name};render();
@@ -2454,7 +2490,8 @@ async function turnAll(tidOrT){
     if(t.report_path){try{const d=await sb.storage.from('turn-reports').download(t.report_path);if(d.data)pdf=d.data}catch(e){}}
     if(!pdf){pdf=await turnPdf(t,ph,(n,tot)=>{S.pdfJob.n=n;S.pdfJob.total=tot;const e=$('pdfn');if(e)e.textContent=n+' of '+tot});
       if(S.profile.role==='admin'&&t.finished_at&&t.host_id){try{const path=t.host_id+'/'+t.id+'.pdf',u=await sb.storage.from('turn-reports').upload(path,pdf,{contentType:'application/pdf',upsert:true});if(!u.error){const up=await sb.from('turns').update({report_path:path}).eq('id',t.id);if(!up.error)t.report_path=path}}catch(e){}}}
-    if(!ph.length){S.pdfJob.blob=pdf;S.pdfJob.what='pdf';S.pdfJob.name=pdfFileOf(t);S.pdfJob.state='ready';S.pdfJob.mb=(pdf.size/1048576).toFixed(1);render();return}
+    if(opt&&opt.pdfOnly){S.pdfJob={tid:t.id,state:'ready',what:'pdf',pdf,blob:pdf,name:pdfFileOf(t),car:(t.cars||{}).name,mb:(pdf.size/1048576).toFixed(1)};render();return}
+    if(!ph.length){S.pdfJob.pdf=pdf;S.pdfJob.blob=pdf;S.pdfJob.what='pdf';S.pdfJob.name=pdfFileOf(t);S.pdfJob.state='ready';S.pdfJob.mb=(pdf.size/1048576).toFixed(1);render();return}
     const z=new JSZip();z.file(pdfFileOf(t),pdf);let miss=0;const used=new Set();window.__pdfT=t;
     for(const g of pdfGroups(ph)){const dir='Photos/'+(g.title.replace(/[^A-Za-z0-9 ,.-]+/g,'').trim().slice(0,60)||'Photos');let k=0;
       for(const p of g.items){k++;try{const b=await (await fetch(p.url)).blob();let nm=dir+'/'+String(k).padStart(2,'0')+(p.at?' '+new Date(p.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(/[: ]/g,'-'):'')+'.jpg';while(used.has(nm))nm=nm.replace('.jpg','b.jpg');used.add(nm);z.file(nm,b)}catch(e){miss++}}}
