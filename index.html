@@ -401,6 +401,14 @@ input[type=checkbox]{width:20px;height:20px}
 .rem.g{background:#f3faf6;border-color:#1f8a4c}.rem.g .rt{background:#dff3e8;color:#1f8a4c}
 .rem.r .rt{background:#fbe0e1;color:#d3252b}
 .fsel button.tgt{border:2px solid #0b0b0c}
+
+/* GAS BOX */
+.gsx{margin:4px 0 8px}
+.gpill{display:inline-block;background:#dff3e8;border:1px solid #1f8a4c;border-radius:8px;padding:2px 9px;font-size:12px;font-weight:600;margin-bottom:6px}
+.gsb{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #a9a9b0;border-radius:12px;padding:8px;margin-bottom:8px}
+.gsb .rt{width:30px;height:30px;border-radius:8px;background:#e8e8ec;display:flex;align-items:center;justify-content:center;flex:none}
+.gsb .rt svg{width:18px;height:18px}
+.gsb b{font-size:14px;font-weight:600;display:block}.gsb .s{font-size:12px;color:#3a3a40;display:block}
 </style></head><body><div class="wrap" id="app"><p class="sub">Loading…</p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -607,7 +615,7 @@ async function loadAll(){
   }
 }
 async function loadActive(){
-  const r=await sb.from('turns').select('*, cars(name,addr,size,eyes,spot,lockbox,instructions,cloth_seats,fuel_target,profiles(name,phone))').eq('status','working').order('started_at',{ascending:false}).limit(1);
+  const r=await sb.from('turns').select('*, cars(name,addr,size,eyes,spot,lockbox,instructions,cloth_seats,fuel_target,fuel_type,gas_station,gas_addr,profiles(name,phone))').eq('status','working').order('started_at',{ascending:false}).limit(1);
   S.active=r.data&&r.data[0]?r.data[0]:null;
   if(S.active)await loadPhotos([S.active.id]);
   S.lastT=null;if(S.active){try{const lt=await sb.from('turns').select('id,day,fuel,odo,gas,wash,fuel_left,fuel_back,finished_at').eq('car_id',S.active.car_id).eq('status','done').order('finished_at',{ascending:false}).limit(1);S.lastT=lt.data&&lt.data[0]||null}catch(e){}
@@ -690,7 +698,8 @@ async function changePw(){
 }
 
 /* ---------- cars ---------- */
-const FIELDS=[['name','Car (year, make, model)','e.g. 2021 Toyota Camry'],['plate','License plate','e.g. ABC 1234'],['addr','Where it is parked (address)','e.g. 410 Elm St, Dallas TX'],['spot','Spot / level','e.g. Level 2, spot 31'],['lockbox','Lockbox / gate code','e.g. Behind front tire, code 0000'],['gps','GPS tracker spot','e.g. Under rear seat'],['color','Color','e.g. Silver'],['vin4','Last 4 of VIN','e.g. 4821'],['fuel_type','Fuel type','Gas, diesel, hybrid or electric']];
+const FIELDS=[['name','Car (year, make, model)','e.g. 2021 Toyota Camry'],['plate','License plate','e.g. ABC 1234'],['addr','Where it is parked (address)','e.g. 410 Elm St, Dallas TX'],['spot','Spot / level','e.g. Level 2, spot 31'],['lockbox','Lockbox / gate code','e.g. Behind front tire, code 0000'],['gps','GPS tracker spot','e.g. Under rear seat'],['color','Color','e.g. Silver'],['vin4','Last 4 of VIN','e.g. 4821'],['fuel_type','Gas type',''],['gas_station','Preferred gas station','Name, e.g. Shell'],['gas_addr','Gas station address','e.g. 1420 N Central Expy, Dallas, TX']];
+const GTYPES=['Regular (87)','Midgrade (89)','Premium (91 or higher)','Diesel','Hybrid, regular gas','Electric, no gas','Not sure'];
 const LOCKN={plate:'License plate',reg_exp:'Registration expires',ins_exp:'Insurance expires'};
 async function saveCar(){
   const row={size:v('c_size'),eyes:v('c_eyes'),instructions:v('c_instructions').trim()};
@@ -725,7 +734,7 @@ function carForm(c){c=c||{size:'Sedan',eyes:'off'};
   if(S.ctFor!==S.edit){S.ctFor=S.edit;S.ctasks=JSON.parse(JSON.stringify(c.tasks||[]));S.cstash=null}
   if(S.cstash)c=Object.assign({},c,S.cstash);
   return `<div class="card"><h3>${c.id?'Edit car':'Add a car'}</h3>
-  ${FIELDS.map(f=>`<label>${f[1]}</label><input id="c_${f[0]}" value="${esc(c[f[0]])}" placeholder="${f[2]}">`).join('')}
+  ${FIELDS.map(f=>f[0]==='fuel_type'?`<label>${f[1]}</label><select id="c_fuel_type"><option value="">Choose\u2026</option>${GTYPES.map(g=>`<option ${c.fuel_type===g?'selected':''}>${g}</option>`).join('')}${c.fuel_type&&!GTYPES.includes(c.fuel_type)?`<option selected>${esc(c.fuel_type)}</option>`:''}</select>`:`<label>${f[1]}</label><input id="c_${f[0]}" value="${esc(c[f[0]])}" placeholder="${f[2]}">`).join('')}
   ${['reg_exp','ins_exp'].map(k=>`<label>${LOCKN[k]}</label><input id="c_${k}" type="date" value="${esc(c[k]||'')}">`).join('')}
   <div class="sub">Registration and insurance dates trigger a warning 30 days before they run out.</div>
   ${c.id?`<label>Cover photo</label><label class="btn ghost sm" style="cursor:pointer;display:inline-block">${c.cover_path?'Change photo':'Add a photo'}<input type="file" accept="image/*" hidden onchange="uploadCover(this,'${c.id}')"></label>`:'<div class="sub">You can add a cover photo after saving.</div>'}
@@ -1583,6 +1592,9 @@ async function startTurn(bid){
 const shortD=d=>{const p=String(d||'').slice(0,10).split('-');return p.length===3?(+p[1])+'/'+(+p[2])+'/'+p[0].slice(2):''};
 const lastTx=(k,f)=>{const L=S.lastT;if(!L)return '<div class="sub" style="font-size:12px">Last turn: none yet</div>';const x=L[k];return `<div class="sub" style="font-size:12px">Last turn ${shortD(L.day)}: ${x==null||x===''?'not logged':esc(f?f(x):x)}</div>`};
 const FLV=[['empty','Empty'],['1q','¼'],['half','½'],['3q','¾'],['full','Full']],FLN={full:4,'3q':3,half:2,'1q':1,empty:0},flab=k=>(FLV.find(x=>x[0]===k)||[0,''])[1];
+const isEV=c=>(c.fuel_type||'').startsWith('Electric');
+const gasBox=(c,mini)=>{if(isEV(c))return remBox('g','check','Electric, no gas','');if(!c.gas_addr&&!c.gas_station&&!c.fuel_type)return '';
+  return `<div class="gsx">${c.fuel_type&&c.fuel_type!=='Not sure'?`<span class="gpill">${esc(c.fuel_type)}</span>`:''}${c.gas_addr||c.gas_station?`<div class="gsb"><span class="rt">${biSvg('gas')}</span><span><b>${esc(c.gas_station||'Preferred gas station')}</b>${c.gas_addr?`<span class="s">${esc(c.gas_addr)}</span>`:''}</span></div>${c.gas_addr?`<a class="btn sm" href="${mapsNav(c.gas_addr)}" target="_blank" rel="noopener" style="text-decoration:none">Navigate to gas</a>`:''}`:''}</div>`};
 const remBox=(k,ic,title,sub)=>`<div class="rem ${k}"><span class="rt">${biSvg(ic)}</span><span><b>${title}</b>${sub?`<span class="s">${sub}</span>`:''}</span></div>`;
 const fuelPick=(key,val,tg)=>`<div class="fsel">${FLV.map(x=>`<button type="button" class="${val===x[0]?'on':''}${tg===x[0]?' tgt':''}" onclick="repSave();S.rep.${key}='${x[0]}';repSave();render()">${x[1]}</button>`).join('')}</div>`;
 function fuelBase(c){const R=S.rep,bk=S.actBkFuel&&S.actBkFuel!=='unsure'?S.actBkFuel:null,ll=S.lastT&&S.lastT.fuel_left||null;
@@ -1590,14 +1602,14 @@ function fuelBase(c){const R=S.rep,bk=S.actBkFuel&&S.actBkFuel!=='unsure'?S.actB
   if(ll&&!R.driven)return {lv:ll,src:'you left it at this level last time'};
   if(c.fuel_target&&FLN[c.fuel_target]!=null)return {lv:c.fuel_target,src:'the host\u2019s \u201cKeep it at\u201d setting'};
   return null}
-function fuelVerdict(c){const R=S.rep,b=fuelBase(c);if(!R.fuel_back)return remBox('','gas','Pick the level it came back at','');
+function fuelVerdict(c){const R=S.rep,b=fuelBase(c);if(isEV(c))return remBox('g','check','Electric, no gas needed','');if(!R.fuel_back)return remBox('','gas','Pick the level it came back at','');
   if(!b)return remBox('','alert','No target level on file','Ask the host, or ask them to set \u201cKeep it at\u201d on the car.');
-  if(FLN[R.fuel_back]<FLN[b.lv])return remBox('','gas','Fill to '+flab(b.lv),'Keep the receipt, the host reimburses at cost. Start level: '+b.src+'.');
+  if(FLN[R.fuel_back]<FLN[b.lv])return remBox('','gas','Fill to '+flab(b.lv),'Keep the receipt, the host reimburses at cost. Start level: '+b.src+'.')+gasBox(c,1);
   return remBox('g','check','No gas needed','It is at or above '+flab(b.lv)+'.')}
-function fuelRemind(c){const R=S.rep,b=fuelBase(c);if(!R.fuel_back)return remBox('','gas','Pick the level it came back at in Step 1','');
+function fuelRemind(c){const R=S.rep,b=fuelBase(c);if(isEV(c))return remBox('g','check','Electric, no gas needed','');if(!R.fuel_back)return remBox('','gas','Pick the level it came back at in Step 1','');
   if(!b)return remBox('','alert','No target level on file','Ask the host, or ask them to set \u201cKeep it at\u201d on the car.');
   if(R.fuel_left){return FLN[R.fuel_left]>=FLN[b.lv]?remBox('g','check','Left at '+flab(R.fuel_left),'That matches the target.'):remBox('r','alert','Left at '+flab(R.fuel_left)+', the target is '+flab(b.lv),'Fill more, or change the level if the photo shows different.')}
-  return FLN[R.fuel_back]<FLN[b.lv]?remBox('','gas','Fill to '+flab(b.lv)+' before you leave','Came back at '+flab(R.fuel_back)+'. Keep the receipt, the host reimburses at cost.'):remBox('g','check','No gas needed','It came back at '+flab(R.fuel_back)+', at or above the target '+flab(b.lv)+'.')}
+  return FLN[R.fuel_back]<FLN[b.lv]?remBox('','gas','Fill to '+flab(b.lv)+' before you leave','Came back at '+flab(R.fuel_back)+'. Keep the receipt, the host reimburses at cost.')+gasBox(c,1):remBox('g','check','No gas needed','It came back at '+flab(R.fuel_back)+', at or above the target '+flab(b.lv)+'.')}
 const phBtn=(tid,tag,label,multi,req)=>{const ph=photosOf(tid,p=>p.tag===tag);return `${req?`<div class="lb">${label} ${ph.length?'<span class="okc">\u2713</span>':'<span class="rq">*</span>'}</div>`:''}${ph.length?'':'<div class="nop">No photo yet</div>'}${thumbList(ph,true)}${clipBtn(req?'Take photo':label,`uploadPhotos(this,'${tag}','turn')`)}`};
 const WORK=['Wash the exterior','Vacuum the interior','Wipe all surfaces','Empty trash'];
 function turnView(){
@@ -1619,18 +1631,18 @@ function turnView(){
   ${phBtn(t.id,'odop','Odometer photo, arrival',false,true)}</div>
   <div class="card"><div class="sub" style="color:var(--ink)"><b>What did you see?</b> Tick anything you find and write down what you checked. Odors can’t be photographed, so a written note is your proof for those.</div>${FLG.map((f,i)=>`<label class="chk"><input type="checkbox" id="r_f${i}" ${R.flags[i]?'checked':''} onchange="repToggle()"> ${f[0]}</label>${R.flags[i]?(()=>{const od=f[1]==='odor',ph=photosOf(t.id,p=>p.kind==='evidence'&&p.flag===f[0]),nt=(R.fnotes[i]||'').trim(),ok=od?!!nt:ph.length>0;return `<div class="card ${ok?'':'warn'}" style="margin:4px 0 10px"><label>${od?'Describe it (required)':'Notes (what you saw, where)'} ${ok?'\u2713':''}</label><textarea id="r_fn${i}" rows="2" placeholder="${od?'e.g. Strong smoke smell in the whole cabin, ash in the cupholders':'e.g. Dried stain on the rear seat, about the size of a plate'}">${esc(R.fnotes[i]||'')}</textarea><div class="sub" style="color:var(--ink);margin-top:6px">${od?'A photo is optional.':'<b>Photo needed</b> to charge for it.'} Saved to this car’s record with the date and time, never auto-deleted.</div>${thumbList(ph,true)}${clipBtn('Take photo',`evUp(this,${i})`)}</div>`})():''}`).join('')}<div class="sub">The price attaches automatically in Charges at the bottom. Flagging damage is only a courtesy.</div></div>
   <h2>2. Clean</h2><div class="card"><div class="sub" style="color:var(--ink)">Work top to bottom:</div><ul class="sub" style="color:var(--ink);margin:6px 0 0 18px;padding:0">${WORK.map(x=>`<li>${x}</li>`).join('')}${c.cloth_seats?'<li><b>Quick steam of the cloth seats</b></li>':''}</ul>${(S.dueAct||[]).map(t2=>{const x=(R.tk||{})[t2.id]||{res:'done'},res=x.res||'done';return `<div style="border-top:1px solid var(--line);margin-top:8px;padding-top:6px"><b>${esc(t2.label)}</b> <span class="sub">(host’s task, ${t2.mins} min${t2.supply==='chance'?', you bring supplies':t2.supply==='host'?', host leaves supplies':''})</span><select id="r_tk_${t2.id}" onchange="repToggle()" style="margin-top:4px"><option value="done" ${res==='done'?'selected':''}>Done</option><option value="skip" ${res==='skip'?'selected':''}>Skipped</option><option value="na" ${res==='na'?'selected':''}>Not needed</option></select>${res!=='done'?`<input id="r_tw_${t2.id}" value="${esc(x.why||'')}" placeholder="${res==='skip'?'Why? e.g. no supplies in the car':'Why? e.g. tires were already at 35 PSI'}">`:''}</div>`}).join('')}${c.eyes&&c.eyes!=='off'?(()=>{const ph=photosOf(t.id,p=>p.tag==='eyes'),ok=R.eyes&&ph.length>0;return `<div class="card ${ok?'':'warn'}" style="margin:10px 0 0"><label class="chk"><input type="checkbox" id="r_eyes" ${R.eyes?'checked':''} onchange="repToggle()"> <span><b>Eyes &amp; Ears check (required, the host ordered it)</b> +$5<div class="sub">Tire tread and pressure, wipers, washer fluid, warning lights, and a fluid top-off if the host left fluid.</div></span></label><label>What you found</label><textarea id="r_en" rows="2" placeholder="e.g. Tires 34 PSI, tread good, wipers worn, no warning lights">${esc(R.en||'')}</textarea><div class="sub" style="color:var(--ink);margin-top:6px"><b>Proof photos needed</b> ${ph.length?'\u2713':''}: tires, dash warning lights, wipers, fluid level.</div>${phBtn(t.id,'eyes','Take proof photos',true)}</div>`})():''}</div>
-  <h2>3. Gas, wash and parking</h2><div class="card">
+  <h2>3. Gas and wash</h2><div class="card">${gasBox(c)?`<div class="lb" style="margin-top:0">Gas for this car</div>${gasBox(c)}`:''}
   <div class="two"><div><label>Gas $ (only if you bought gas)</label><input id="r_gas" inputmode="decimal" value="${esc(R.gas)}" placeholder="e.g. 38.50">${lastTx('gas',x=>money(+x))}</div><div><label>Wash $ (only if you paid for a wash)</label><input id="r_wash" inputmode="decimal" value="${esc(R.wash)}" placeholder="e.g. 14.00">${lastTx('wash',x=>money(+x))}</div></div>
   ${+R.gas>0?`<div class="lb">Gas receipt ${(S.photos[t.id]||[]).some(p=>p.tag==='gasr')?'<span class="okc">\u2713</span>':'<span class="rq">*</span>'}</div>${phBtn(t.id,'gasr','Take photo')}<div class="sub" style="font-size:12px">Billed at cost with this receipt, no markup.</div>`:''}
   ${+R.wash>0?`<div class="lb">Wash receipt ${(S.photos[t.id]||[]).some(p=>p.tag==='washr')?'<span class="okc">\u2713</span>':'<span class="rq">*</span>'}</div>${phBtn(t.id,'washr','Take photo')}`:''}
   <label>Paid with</label><select id="r_paid" onchange="repSave()"><option value="host" ${R.paid!=='chance'?'selected':''}>Host’s card</option><option value="chance" ${R.paid==='chance'?'selected':''}>My card (host reimburses)</option></select>
-  <label>Parked at</label><input id="r_parked" value="${esc(R.parked!==undefined?R.parked:c.spot)}" placeholder="e.g. Level 2, spot 31"></div>
+  </div>
   <h2>4. Finished photos</h2><div class="card"><div class="sub" style="color:var(--ink)"><b>Completed clean photos:</b> how the car looks now that you are done. Every side, the interior, wheels and dash. They delete 15 days after the turn unless kept. Flagged turns are kept automatically.</div>${phBtn(t.id,'clean','Take clean photos',true)}</div>
   <div class="card"><div class="lb" style="margin-top:0">Fuel when you leave</div>${fuelRemind(c)}
   ${phBtn(t.id,'fuell','Fuel gauge photo, left it',false,true)}<div class="sub" style="font-size:12px;margin-top:8px">Level you left it at</div>${fuelPick('fuel_left',R.fuel_left,(fuelBase(c)||{}).lv)}
   <div class="two" style="margin-top:12px"><div><label>Final odometer</label><input id="r_odo_end" value="${esc(R.odo_end)}" placeholder="e.g. 48,219"></div><div></div></div>
   ${phBtn(t.id,'odoe','Odometer photo, final',false,true)}</div>
-  <div class="card"><div class="sub" style="color:var(--ink)"><b>Proof photos.</b> Stamped with the date and time it is added, and kept in this car’s record permanently. Both you and the host can see and delete them later.</div>${proofList(c).map(x=>{const ph=photosOf(t.id,p=>p.kind==='proof'&&p.tag===x[0]);return `<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:8px"><b>${x[1]}</b> ${ph.length?'✓':'<span style="color:var(--red)">*</span>'}<div class="sub">${x[2]}</div>${thumbList(ph,true)}${clipBtn('Take photo',`uploadPhotos(this,'${x[0]}','proof')`)}</div>`}).join('')}</div>`}
+  <div class="card"><div class="sub" style="color:var(--ink)"><b>Proof photos.</b> Stamped with the date and time it is added, and kept in this car’s record permanently. Both you and the host can see and delete them later.</div>${proofList(c).map(x=>{const ph=photosOf(t.id,p=>p.kind==='proof'&&p.tag===x[0]);return `<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:8px"><b>${x[1]}</b> ${ph.length?'✓':'<span style="color:var(--red)">*</span>'}<div class="sub">${x[2]}</div>${thumbList(ph,true)}${clipBtn('Take photo',`uploadPhotos(this,'${x[0]}','proof')`)}${x[0]==='spot'?`<label style="margin-top:10px">Parked at</label><input id="r_parked" value="${esc(R.parked!==undefined?R.parked:c.spot)}" placeholder="e.g. Level 2, spot 31"><div class="sub" style="font-size:12px">Where you left it. The host sees this in the report.</div>`:''}</div>`}).join('')}</div>`}
   <h2>${R.found?'Notes':'5. Notes and time'}</h2><div class="card"><label>Notes for the host</label><textarea id="r_notes" rows="3" placeholder="e.g. Rear seat stain came out. Front-right tire was low, filled to 35 PSI.">${esc(R.notes)}</textarea>
   ${R.found?'':`<div class="kv" style="margin-top:10px"><span>Time on the clock<div class="sub">Counted automatically. Pauses are left out.</div></span><b><span class="tmv">${clk(elapsed(t))}</span></b></div>`}</div>
   ${R.found?'':`<h2>6. Charges</h2><div class="card">${ch.map(x=>`<div class="kv"><span>${esc(x.label)}<div class="sub">${esc(x.why)}</div></span><b>${money(x.price)}</b></div>`).join('')||'<div class="sub">Nothing beyond the flat turn price.</div>'}${(R.ex||[]).map((x,i)=>`<div class="row" style="margin-top:8px"><input id="r_xl${i}" value="${esc(x.label)}" placeholder="What did you do? e.g. Coffee stain, rear seat"><input id="r_xp${i}" style="width:90px" inputmode="decimal" value="${esc(x.price)}" placeholder="$"><button class="btn ghost sm" onclick="rmEx(${i})">✕</button></div>`).join('')}
