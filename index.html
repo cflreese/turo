@@ -1729,8 +1729,10 @@ function jobSections(t){
     S0.push({h:'Park and lock up',it:[ph('in_lbx','Lockbox setup','Where it is and how it works',{multi:1,req:false})].concat(lock(c,'',null))});
   }
   else if(k==='photos'){
-    S0.push({h:'1. The shoot',it:[stage('Started shooting'),ph('lp','Listing photos','Front 3/4, side, rear 3/4, interior front, dash, rear seat, trunk, wheels',{multi:1}),fld('lp_loc','Where you shot them','e.g. Lot behind the building',{req:true}),fld('lp_time','Time of day','e.g. 10 AM, overcast',{req:true}),ta('lp_note','Anything the host should know about the photos','',{req:false}),stage('Done shooting')]});
-    if(d.addon_diag)S0.push(dgSec(2));
+    S0.push({h:'1. Before you move the car',it:[txt('You move the car for the shoot, so record how it started.')].concat(before('',c)).concat([stage('Started shooting')])});
+    S0.push({h:'2. The shoot',it:[ph('lp','Listing photos','Front 3/4, side, rear 3/4, interior front, dash, rear seat, trunk, wheels',{multi:1}),fld('lp_loc','Where you shot them','e.g. Lot behind the building',{req:true}),fld('lp_time','Time of day','e.g. 10 AM, overcast',{req:true}),ta('lp_note','Anything the host should know about the photos','',{req:false}),stage('Done shooting')]});
+    if(d.addon_diag)S0.push(dgSec(3));
+    S0.push({h:'Back at the car',it:[stage('Parked back')].concat(after(''),lock(c,'',null))});
   }
   else if(k==='diag'){
     (d.reqs||[]).forEach((q,i)=>{const cc=q.car||{},sfx='__'+String(q.car_id).slice(0,8),ph1=(tag,l,h,o)=>ph(tag+sfx,l,h,Object.assign({carId:q.car_id},o));
