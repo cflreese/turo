@@ -732,7 +732,7 @@ function carForm(c){c=c||{size:'Sedan',eyes:'off'};
   <div class="two"><div><label>Size</label><select id="c_size"><option ${c.size==='Sedan'?'selected':''}>Sedan</option><option ${c.size==='SUV'?'selected':''}>SUV</option></select><div class="sub">Sedan or compact ${mon0(sp('price_sedan',20))}. SUV, truck or 3-row ${mon0(sp('price_suv',30))}.</div></div>
   <div><label>Eyes &amp; Ears check (+${mon0(PRICES.eyes)})</label><select id="c_eyes">${Object.keys(EYES).map(k=>`<option value="${k}" ${c.eyes===k?'selected':''}>${EYES[k]}</option>`).join('')}</select></div></div>
   <label class="chk"><input type="checkbox" id="c_cloth" ${c.cloth_seats?'checked':''}> Cloth seats (Chance gives them a quick steam each turn)</label>
-  <label>Keep it at (fuel level)</label><select id="c_fuel_target"><option value="">Not sure</option>${[['full','Full'],['3q','\u00be'],['half','\u00bd'],['1q','\u00bc']].map(x=>`<option value="${x[0]}" ${c.fuel_target===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select><div class="sub">Used for a first turn, or after someone else drove the car.</div>
+  <label>Keep it at (fuel level)</label><select id="c_fuel_target"><option value="">Not sure</option>${[['1q','\u00bc'],['half','\u00bd'],['3q','\u00be'],['full','Full']].map(x=>`<option value="${x[0]}" ${c.fuel_target===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select><div class="sub">Used for a first turn, or after someone else drove the car.</div>
   <label>Special instructions</label><textarea id="c_instructions" rows="3" placeholder="e.g. Park nose-in. Leave the sunshade up.">${esc(c.instructions)}</textarea>
   <label>Extra tasks for this car</label><div class="sub">Anything beyond the standard turn, like checking tread or wiping door seals. The minutes are added to each booking when the task is due.</div>
   ${(S.ctasks||[]).map((t,i)=>`<div style="border:1px solid var(--line);border-radius:10px;padding:8px;margin-top:8px"><input id="ct_l${i}" value="${esc(t.label)}" placeholder="e.g. Check tire tread" onchange="ctCheck()">${taskGuard(t,i,(S.cstash?S.cstash.eyes:c.eyes)!=='off')}<div class="two" style="margin-top:6px"><div><label>Minutes</label><input id="ct_m${i}" inputmode="numeric" value="${t.mins||''}"></div><div><label>How often</label><select id="ct_f${i}">${Object.keys(FREQ).map(k=>`<option value="${k}" ${(t.freq||'every')===k?'selected':''}>${FREQ[k]}</option>`).join('')}</select></div></div><label>Supplies</label><select id="ct_s${i}"><option value="" ${!t.supply?'selected':''}>None needed</option><option value="chance" ${t.supply==='chance'?'selected':''}>Chance brings them</option><option value="host" ${t.supply==='host'?'selected':''}>I leave them in the car</option></select><button class="btn ghost sm" style="margin-top:6px" onclick="ctRm(${i})">Remove task</button></div>`).join('')}
@@ -896,7 +896,7 @@ function claimClock(b,m,finMs){
 function updCC(){document.querySelectorAll('.cc[data-r0]').forEach(e=>{const x=ccBody(+e.dataset.r0,Date.now(),e.dataset.m||'h');e.className='cc '+x.cls;e.innerHTML=x.html})}
 setInterval(updCC,60000);
 const timeOpts=(sel,from,to)=>{let o='';for(let m=from;m<=to;m+=15)o+=`<option value="${m}" ${sel===m?'selected':''}>${fmt(m)}</option>`;return o};
-const FUELS=[['unsure','Not sure'],['full','Full'],['3q','3/4'],['half','1/2'],['1q','1/4'],['empty','Near empty']];
+const FUELS=[['unsure','Not sure'],['empty','Near empty'],['1q','1/4'],['half','1/2'],['3q','3/4'],['full','Full']];
 const HEADS=[['smoke','Smoke or strong odor'],['pets','Pets rode in it'],['mess','Heavy mess or stains likely'],['seats','Child seats left in'],['damage','Damage to report']];
 const priceFor=c=>baseFor(c.size)+(c.eyes&&c.eyes!=='off'?PRICES.eyes:0);
 function breakdown(it){
@@ -1582,7 +1582,7 @@ async function startTurn(bid){
   S.rep={};await loadActive();await loadBoard(true);S.view='turn';S.msg=S.err=null;render()}
 const shortD=d=>{const p=String(d||'').slice(0,10).split('-');return p.length===3?(+p[1])+'/'+(+p[2])+'/'+p[0].slice(2):''};
 const lastTx=(k,f)=>{const L=S.lastT;if(!L)return '<div class="sub" style="font-size:12px">Last turn: none yet</div>';const x=L[k];return `<div class="sub" style="font-size:12px">Last turn ${shortD(L.day)}: ${x==null||x===''?'not logged':esc(f?f(x):x)}</div>`};
-const FLV=[['full','Full'],['3q','¾'],['half','½'],['1q','¼'],['empty','Empty']],FLN={full:4,'3q':3,half:2,'1q':1,empty:0},flab=k=>(FLV.find(x=>x[0]===k)||[0,''])[1];
+const FLV=[['empty','Empty'],['1q','¼'],['half','½'],['3q','¾'],['full','Full']],FLN={full:4,'3q':3,half:2,'1q':1,empty:0},flab=k=>(FLV.find(x=>x[0]===k)||[0,''])[1];
 const remBox=(k,ic,title,sub)=>`<div class="rem ${k}"><span class="rt">${biSvg(ic)}</span><span><b>${title}</b>${sub?`<span class="s">${sub}</span>`:''}</span></div>`;
 const fuelPick=(key,val,tg)=>`<div class="fsel">${FLV.map(x=>`<button type="button" class="${val===x[0]?'on':''}${tg===x[0]?' tg':''}" onclick="repSave();S.rep.${key}='${x[0]}';repSave();render()">${x[1]}</button>`).join('')}</div>`;
 function fuelBase(c){const R=S.rep,bk=S.actBkFuel&&S.actBkFuel!=='unsure'?S.actBkFuel:null,ll=S.lastT&&S.lastT.fuel_left||null;
