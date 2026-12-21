@@ -2582,6 +2582,7 @@ function btnIcon(t){t=t.toLowerCase();
   if(/^\+|^add\b|^new\b|^log\b/.test(t))return ['plus',''];
   if(/payment returned|un-approve|never mind|^later$|^close$/.test(t))return [/payment|approve/.test(t)?'undo':'x',''];
   if(/^pause/.test(t))return ['pause',''];
+  if(/^(arrived|left |got the|parked|started the|finished the|done with)/.test(t))return ['pin',''];
   if(/^go to|review booking|see it in|^open$|open report|sign out|^use this|reopen|all hosts|activity log|other charge|block this day|estimate/.test(t))return ['go',''];
   if(/delete|remove|discard|close my|clear/.test(t))return ['trash','r'];
   if(/cancel|decline|reject|^no\b|stop|pause/.test(t))return ['x','r'];
