@@ -1421,14 +1421,14 @@ async function offerDrives(day,list){
   return google?'google':(Object.keys(S.drvO).length?'osm':'flat')}
 function dayLine(P1,P0,newId,meta,head,day){
   if(!P1||!P1.length)return '';
-  const old={};(P0||[]).forEach(p=>old[p.b.id]=p);const a=S.set.start_min,z=S.set.end_min,span=Math.max(60,z-a);
+  const old={};(P0||[]).forEach(p=>old[p.b.id]=p);const a=Math.min(S.set.start_min,Math.floor(Math.min(...P1.map(p=>p.st-(p.drive||0)))/30)*30),z=Math.max(S.set.end_min,Math.ceil(Math.max(...P1.map(p=>Math.max(p.en,p.b.deadline||0)))/30)*30),span=Math.max(60,z-a);
   const info=P1.map(p=>{const m=meta[p.b.id]||{},o=old[p.b.id],isNew=[].concat(newId||[]).includes(p.b.id),moved=o?Math.round(p.st-o.st):0;
     const cls=p.late>0?'r':isNew?'n':moved>=10?'a':'g';return {p,m,o,isNew,moved,cls}});
   const TW=100,tk=(m)=>Math.max(0,Math.min(100,(m-a)/span*100));
-  const hrs=[];for(let m=Math.ceil(a/120)*120;m<=z;m+=120)hrs.push(m);
+  const hrs=[];const stp=span>840?240:120;for(let m=Math.ceil(a/stp)*stp;m<=z;m+=stp)hrs.push(m);
   const nowT=(day&&day===todayS())?nowMin():null;
   const gcol={g:'#2fa866',a:'#e0a63a',r:'#e5484d',n:'#5b9dff'};
-  const bar='<div class="gt"><div style="position:absolute;left:66px;right:0;top:0;bottom:0">'+hrs.filter(m=>tk(m)<88).map(m=>`<div class="gh" style="left:${tk(m)}%"><span>${fmt(m)}</span></div>`).join('')+(nowT!=null&&nowT>=a&&nowT<=z?`<div class="gn" style="left:${tk(nowT)}%"></div>`:'')+'</div>'+info.map((x,ix)=>{const p=x.p,pv=ix?info[ix-1].p:null,l=tk(p.st),w=Math.max(1.5,p.b.mins/span*100),nm=((x.m.car||'Shop run').trim().split(/\s+/).pop()),dl=p.b.deadline?tk(p.b.deadline):null;
+  const bar='<div class="gt"><div style="position:absolute;left:66px;right:0;top:0;bottom:0">'+hrs.filter(m=>tk(m)<90).map(m=>`<div class="gh" style="left:${tk(m)}%"><span>${fmt(m)}</span></div>`).join('')+(nowT!=null&&nowT>=a&&nowT<=z?`<div class="gn" style="left:${tk(nowT)}%"></div>`:'')+'</div>'+info.map((x,ix)=>{const p=x.p,pv=ix?info[ix-1].p:null,l=tk(p.st),w=Math.max(1.5,p.b.mins/span*100),nm=((x.m.car||'Shop run').trim().split(/\s+/).pop()),dl=p.b.deadline?tk(p.b.deadline):null;
     const dr=((pv||p.fromHere)&&p.drive>0)?`<div class="gd" style="left:${tk(Math.max(a,p.st-p.drive))}%;width:${Math.min(l,p.drive/span*100)}%"></div>`:'';
     return `<div class="gr${x.isNew?' fitrow':''}"><div class="gl">${x.isNew?'<span class="plus">+</span>':''}${esc(nm)}</div><div class="gk">${dr}<div class="gb${x.isNew?' fitbar':''}" style="left:${l}%;width:${w}%;background:${gcol[x.cls]}"></div><div style="position:absolute;top:5px;font-size:10px;color:#ddd;white-space:nowrap;${l+w>62?'right:'+(100-l+1)+'%':'left:'+(l+w+1)+'%'}">${fmt(p.st).replace(':00','').replace(' ','')}–${fmt(p.en).replace(':00','').replace(' ','')}${p.late>0?' · '+Math.round(p.late)+' late':''}</div>${dl!=null?`<div class="gf" style="left:${dl}%"></div>`:''}</div></div>`}).join('')+'</div><div class="gleg">Colored bar = the work. Dotted gray = drive from the stop before. White flag = the time it must be done by. Blue line = now.</div>';
   const rows=info.map(x=>{const {p,m,o,isNew,moved,cls}=x,host=m.host||'Host',who=esc(m.car||'Shop run')+(m.host?' · '+esc(host):'');
