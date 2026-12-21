@@ -1890,7 +1890,7 @@ function turnCard(t){
   ${(t.charges||[]).map(x=>`<div class="kv"><span>${esc(x.label)}</span><span>${money(+x.price)}</span></div>`).join('')}${(t.charges||[]).length?`<div class="kv"><b>Extra charges</b><b>${money(tot)}</b></div>`:''}
   ${t.notes?`<div class="sub" style="color:var(--ink);margin-top:6px">Notes: ${esc(t.notes)}</div>`:''}
   ${repThumbs(t.id)}${(S.photos[t.id]||[]).length&&t.finished_at?`<div class="row" style="margin-top:6px"><span class="sub grow">${t.keep?'Photos are being kept.':'Photos delete on '+dlab(dstr(new Date(new Date(t.finished_at).getTime()+15*864e5)))+'.'}</span><button class="btn ghost sm" onclick="keepToggle('${t.id}',${!t.keep})">${t.keep?'Stop keeping':'Keep photos'}</button></div>`:''}
-  ${t.finished_at?`<div class="row" style="margin-top:8px"><button class="btn ghost sm" onclick="turnReportPdf('${t.id}')">Download report PDF</button></div>`:''}
+  ${t.finished_at?`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:8px"><button class="btn ghost sm" onclick="turnReportPdf('${t.id}')">Download report PDF</button><button class="btn ghost sm" onclick="turnPhotosZip('${t.id}')">Download all photos</button></div>`:''}
   <details style="margin-top:6px"><summary class="sub">Timeline</summary>${(t.timeline||[]).map(x=>`<div class="kv"><span>${fmtT(x.t)}</span><span>${esc(x.label)}</span></div>`).join('')}</details></div>`}
 
 /* ---------- admin: settings ---------- */
@@ -2298,8 +2298,8 @@ function pdfTable(D,cols,rows,opt){
   D.__y=D.lastAutoTable.finalY+22}
 function pdfFoot(D){const n=D.getNumberOfPages(),W=D.internal.pageSize.getWidth(),H=D.internal.pageSize.getHeight();for(let p=1;p<=n;p++){D.setPage(p);D.setFont('helvetica','normal');D.setFontSize(8);D.setTextColor(130);D.text('Reese Consulting LLC',40,H-24);D.text('Page '+p+' of '+n,W-40,H-24,{align:'right'})}}
 const pdfBlob=D=>{pdfFoot(D);return D.output('blob')};
-async function pdfDeliver(name,blob,subject,text){
-  const f=new File([blob],name,{type:'application/pdf'});
+async function pdfDeliver(name,blob,subject,text,mime){
+  const f=new File([blob],name,{type:mime||'application/pdf'});
   try{if(subject&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:subject,text:text||''});return 'shared'}}catch(e){if(e&&e.name==='AbortError')return 'cancelled'}
   saveBlob(name,blob);return 'saved'}
 function invDoc(i){
@@ -2426,11 +2426,27 @@ async function turnReportPdf(tidOrT,fromPost){
     S.pdfJob.blob=blob;S.pdfJob.state='ready';S.pdfJob.mb=(blob.size/1048576).toFixed(1)}
   catch(e){S.pdfJob.state='error';S.pdfJob.err=String(e&&e.message||e).slice(0,120)}
   render()}
+
+async function turnPhotosZip(tid){
+  const t=[...(S.turns||[]),...(S.hist||[])].find(x=>x.id===tid);if(!t)return say('Could not find that report.',1);
+  if(S.pdfJob&&S.pdfJob.state==='building')return say('Something is already being built. Wait for it to finish.',1);
+  S.pdfJob={tid,state:'building',n:0,total:0,what:'photos',name:pdfFileOf(t).replace('.pdf','-photos.zip'),car:(t.cars||{}).name};render();
+  try{await loadPhotos([tid]);await loadZip();const ph=S.photos[tid]||[];
+    if(!ph.length){S.pdfJob=null;render();return say('There are no photos on this report. They are deleted 15 days after the job, except the proof photos.',1)}
+    S.pdfJob.total=ph.length;window.__pdfT=t;const z=new JSZip();let n=0,miss=0;const used=new Set();
+    for(const g of pdfGroups(ph)){const dir=g.title.replace(/[^A-Za-z0-9 ,.-]+/g,'').trim().slice(0,60)||'Photos';let k=0;
+      for(const p of g.items){k++;n++;S.pdfJob.n=n;const e=$('pdfn');if(e)e.textContent=n+' of '+ph.length;
+        try{const b=await (await fetch(p.url)).blob();let nm=dir+'/'+String(k).padStart(2,'0')+(p.at?' '+new Date(p.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(/[: ]/g,'-'):'')+'.jpg';while(used.has(nm))nm=nm.replace('.jpg','b.jpg');used.add(nm);z.file(nm,b)}catch(e){miss++}}}
+    z.file('README.txt','Photos from Reese Consulting LLC\n'+(t.cars?(t.cars.name||''):'')+'\n'+dlab(t.day)+'\n'+(miss?miss+' photo(s) could not be added.\n':''));
+    const blob=await z.generateAsync({type:'blob',compression:'STORE'});
+    S.pdfJob.blob=blob;S.pdfJob.state='ready';S.pdfJob.mb=(blob.size/1048576).toFixed(1);if(miss)say(miss+' photo'+(miss>1?'s':'')+' could not be added.',1)}
+  catch(e){S.pdfJob={tid,state:'error',what:'photos',err:String(e&&e.message||e).slice(0,120)}}
+  render()}
 const pdfBar=()=>{const j=S.pdfJob;if(!j)return '';
-  if(j.state==='building')return `<div class="msg ok">Building the report PDF for ${esc(j.car||'')}. Keep the app open. <b id="pdfn">${j.n} of ${j.total}</b></div>`;
+  if(j.state==='building')return `<div class="msg ok">Building the ${j.what==='photos'?'photo download':'report PDF'} for ${esc(j.car||'')}. Keep the app open. <b id="pdfn">${j.n} of ${j.total}</b></div>`;
   if(j.state==='error')return `<div class="msg err">The report PDF did not build (${esc(j.err||'')}). <button class="link" onclick="S.pdfJob=null;render()">Close</button></div>`;
-  return `<div class="card"><b>Report PDF ready</b><div class="sub">${esc(j.car||'')} \u00b7 ${j.mb} MB</div><div class="btns" style="margin-top:8px"><button class="btn sm" onclick="pdfJobShare()">Send or save PDF</button><button class="btn ghost sm" onclick="S.pdfJob=null;render()">Close</button></div></div>`};
-async function pdfJobShare(){const j=S.pdfJob;if(!j||!j.blob)return;const r=await pdfDeliver(j.name,j.blob,'Turn report: '+(j.car||''),'Your turn report from Reese Consulting LLC is attached.');if(r==='saved')say('PDF saved. Attach it from your Files.')}
+  return `<div class="card"><b>${j.what==='photos'?'Photos ready':'Report PDF ready'}</b><div class="sub">${esc(j.car||'')} \u00b7 ${j.mb} MB</div><div class="btns" style="margin-top:8px"><button class="btn sm" onclick="pdfJobShare()">${j.what==='photos'?'Save the photos':'Send or save PDF'}</button>${j.what==='photos'?'':`<button class="btn ghost sm" onclick="turnPhotosZip('${j.tid}')">Download all photos</button>`}<button class="btn ghost sm" onclick="S.pdfJob=null;render()">Close</button></div></div>`};
+async function pdfJobShare(){const j=S.pdfJob;if(!j||!j.blob)return;const ph=j.what==='photos',r=await pdfDeliver(j.name,j.blob,(ph?'Photos: ':'Turn report: ')+(j.car||''),ph?'Photos from Reese Consulting LLC.':'Your turn report from Reese Consulting LLC is attached.',ph?'application/zip':null);if(r==='saved')say(ph?'Saved. Open it from your Downloads or Files, tap the zip to open it.':'PDF saved. Attach it from your Files.')}
 const dayOf=iso=>iso?new Date(iso).toLocaleDateString('en-CA'):'';
 function recFilterQ(q,col,R,dateIsTs){if(R.car&&col.car)q=q.eq(col.car,R.car);if(R.host&&col.host)q=q.eq(col.host,R.host);const d=col.date;if(R.from)q=q.gte(d,dateIsTs?R.from+'T00:00:00':R.from);if(R.to)q=q.lte(d,dateIsTs?R.to+'T23:59:59':R.to);return q}
 async function gatherExport(R,all){
